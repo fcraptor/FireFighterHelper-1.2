@@ -176,7 +176,8 @@ export default function KalendarzPspScreen() {
         result: 'tmpfile',
       });
       const finalName = `kalendarz-psp-${year}-${String(month + 1).padStart(2, '0')}.jpg`;
-      const cacheDir = FileSystem.cacheDirectory || FileSystem.documentDirectory || '';
+      const fsAny = FileSystem as any;
+      const cacheDir = fsAny.cacheDirectory || fsAny.documentDirectory || '';
       const dest = `${cacheDir}${finalName}`;
       try {
         await FileSystem.copyAsync({ from: uri, to: dest });

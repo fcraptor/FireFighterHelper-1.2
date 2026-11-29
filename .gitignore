@@ -80,3 +80,5 @@ memory/
 design_guidelines.json
 frontend/.tmp_download_test/
 frontend/app-example/
+
+node_modules/

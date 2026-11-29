@@ -4,7 +4,6 @@
 // ============================================================
 
 import axios from 'axios';
-import Constants from 'expo-constants';
 import {
   KnowledgeNode,
   KnowledgeIndexItem,
@@ -33,49 +32,31 @@ const KNOWLEDGE_SYNC_PATH = '/api/baza-wiedzy';
 // For external API, set full URL: 'https://ffh-api.vercel.app/api/baza-wiedzy'
 // =========================
 
+const DEFAULT_PUBLIC_BACKEND_URL = 'https://firefighter-helper-backend.onrender.com';
+
 const normalizeKnowledgeEndpoint = (value?: string): string | null => {
   if (!value) return null;
   const trimmed = value.trim();
   if (!trimmed) return null;
-  if (trimmed.endsWith(KNOWLEDGE_SYNC_PATH)) return trimmed;
-  return `${trimmed.replace(/\/+$/, '')}${KNOWLEDGE_SYNC_PATH}`;
-};
 
-const getExpoHost = (): string | null => {
-  const hostUri = Constants.expoConfig?.hostUri;
+  const normalized = trimmed.replace(/\/+$/, '');
+  if (normalized.endsWith(KNOWLEDGE_SYNC_PATH)) return normalized;
+  if (/\/api(?:\/)?$/i.test(normalized)) return `${normalized.replace(/\/+$/, '')}${KNOWLEDGE_SYNC_PATH}`;
 
-  if (!hostUri) return null;
-
-  const host = hostUri.split(':')[0];
-  if (!host) return null;
-
-  return host.startsWith('[') && host.endsWith(']') ? host.slice(1, -1) : host;
+  return `${normalized}${KNOWLEDGE_SYNC_PATH}`;
 };
 
 const getKnowledgeSyncUrlCandidates = (): string[] => {
-  const explicitUrl = normalizeKnowledgeEndpoint(process.env.EXPO_PUBLIC_BACKEND_URL);
-  if (explicitUrl) {
-    return [explicitUrl];
-  }
+  const configuredUrls = [
+    process.env.EXPO_PUBLIC_BACKEND_URL || DEFAULT_PUBLIC_BACKEND_URL,
+    DEFAULT_PUBLIC_BACKEND_URL,
+  ];
 
-  // Fallback logic for local development when EXPO_PUBLIC_BACKEND_URL is not set
-  const candidates = new Set<string>();
-  const expoHost = getExpoHost();
-  const fallbackPorts = ['8000', '8001', '3000', '5001'];
+  const candidates = configuredUrls
+    .map(value => normalizeKnowledgeEndpoint(value))
+    .filter((url): url is string => Boolean(url));
 
-  if (expoHost) {
-    fallbackPorts.forEach(port => {
-      const endpoint = normalizeKnowledgeEndpoint(`http://${expoHost}:${port}`);
-      if (endpoint) candidates.add(endpoint);
-    });
-  }
-
-  ['http://127.0.0.1:8000', 'http://localhost:8000', 'http://10.0.2.2:8000'].forEach(base => {
-    const endpoint = normalizeKnowledgeEndpoint(base);
-    if (endpoint) candidates.add(endpoint);
-  });
-
-  return Array.from(candidates);
+  return [...new Set(candidates)];
 };
 
 const SYNC_TIMEOUT = 180000; // 180 seconds (3 minutes) - scraping takes time, free servers have cold starts
@@ -218,7 +199,43 @@ export const syncKnowledgeData = async (): Promise<SyncResult> => {
     };
   }
 
-  // No cached data and fetch failed
+  // No cached data and fetch failed — try bundled snapshot as a last-resort fallback
+  try {
+    // Bundled snapshot included at build time
+    // Note: path relative to this file; bundler will include JSON in the app bundle
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const snapshot = require('../../assets/knowledge_snapshot.json') as KnowledgeApiResponse;
+    if (snapshot && Array.isArray(snapshot.nodes) && snapshot.nodes.length > 0) {
+      console.warn('[KnowledgeSync] Using bundled snapshot fallback with', snapshot.nodes.length, 'nodes');
+
+      const tree = buildTreeFromFlatList(snapshot.nodes);
+      const index = buildSearchIndex(tree);
+      const counts = countTreeItems(tree);
+
+      const meta: KnowledgeSyncMeta = {
+        lastSync: null,
+        lastSyncSuccess: false,
+        itemCount: counts.files + counts.links,
+        version: snapshot.version,
+      };
+
+      // Save into cache so subsequent launches use this
+      await saveFullCache({ tree, index, meta });
+
+      return {
+        success: true,
+        fromCache: true,
+        tree,
+        index,
+        meta,
+        error: 'Użyto wbudowanej kopii zasad (snapshot).',
+      };
+    }
+  } catch (err) {
+    console.warn('[KnowledgeSync] No bundled snapshot available or failed to load it:', err);
+  }
+
+  // Final failure: nothing available
   return {
     success: false,
     fromCache: false,
@@ -229,7 +246,7 @@ export const syncKnowledgeData = async (): Promise<SyncResult> => {
       lastSyncSuccess: false,
       itemCount: 0,
     },
-    error: 'Brak połączenia z internetem i brak danych lokalnych.',
+    error: 'Serwer bazy wiedzy nie odpowiada i nie ma lokalnej kopii danych. Sprawdź połączenie z internetem i dostępność backendu.',
   };
 };
 

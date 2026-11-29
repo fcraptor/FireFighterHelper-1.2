@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Tabs, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ThemeProvider, useTheme } from '../src/contexts/ThemeContext';
@@ -8,8 +8,69 @@ import { AirManagementProvider } from '../src/contexts/AirManagementContext';
 import { CalendarPspProvider } from '../src/contexts/CalendarPspContext';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
-import { View, StyleSheet, Platform } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppUpdateDialog } from '../src/components/AppUpdateDialog';
+import {
+  compareVersions,
+  fetchLatestAppVersion,
+  getCurrentAppVersion,
+} from '../src/services/appUpdateService';
+
+function AppUpdateGate() {
+  const [showUpdateDialog, setShowUpdateDialog] = useState(false);
+  const [latestVersion, setLatestVersion] = useState<string | null>(null);
+  const [dialogMessage, setDialogMessage] = useState<string | undefined>();
+  const [storeUrl, setStoreUrl] = useState<string | undefined>();
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const runVersionCheck = async () => {
+      const latestVersionPayload = await fetchLatestAppVersion();
+      if (!latestVersionPayload?.version || !isMounted) {
+        return;
+      }
+
+      const currentVersion = getCurrentAppVersion();
+      const targetVersion = latestVersionPayload.version;
+
+      if (compareVersions(currentVersion, targetVersion) >= 0) {
+        return;
+      }
+
+      setLatestVersion(targetVersion);
+      setDialogMessage(latestVersionPayload.message);
+      setStoreUrl(latestVersionPayload.storeUrl);
+      setShowUpdateDialog(true);
+    };
+
+    runVersionCheck();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const handleDismiss = () => {
+    setShowUpdateDialog(false);
+  };
+
+  const handleUpdate = () => {
+    setShowUpdateDialog(false);
+  };
+
+  return (
+    <AppUpdateDialog
+      visible={showUpdateDialog}
+      latestVersion={latestVersion}
+      message={dialogMessage}
+      storeUrl={storeUrl}
+      onClose={handleDismiss}
+      onUpdate={handleUpdate}
+    />
+  );
+}
 
 function TabLayout() {
   const { colors, theme } = useTheme();
@@ -139,6 +200,7 @@ export default function RootLayout() {
             <UsageProvider>
               <AirManagementProvider>
                 <CalendarPspProvider>
+                  <AppUpdateGate />
                   <TabLayout />
                 </CalendarPspProvider>
               </AirManagementProvider>

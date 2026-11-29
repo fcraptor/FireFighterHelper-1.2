@@ -113,18 +113,20 @@ export default function ZarzadzaniePowietrzem() {
 
   const handleAddRota = () => {
     animateLayout();
-    const success = addRota();
-    if (!success) {
+    if (rotas.length >= 30) {
       Alert.alert('Limit osiągnięty', 'Możesz mieć maksymalnie 30 rot roboczych.');
+      return;
     }
+    addRota();
   };
 
   const handleActivateRit = () => {
     animateLayout();
-    const success = activateRit();
-    if (!success) {
+    if (ritRotas.length >= 3) {
       Alert.alert('Limit osiągnięty', 'Możesz uruchomić maksymalnie 3 roty RIT.');
+      return;
     }
+    activateRit();
   };
 
   const handleToggleExpanded = (rotaId: string) => {

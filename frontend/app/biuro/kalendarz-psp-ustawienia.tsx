@@ -115,7 +115,8 @@ export default function KalendarzPspUstawieniaScreen() {
       const backup = exportBackup();
       const json = JSON.stringify(backup, null, 2);
       const fileName = `kalendarz-psp-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      const dir = FileSystem.cacheDirectory ?? FileSystem.documentDirectory ?? '';
+      const fsAny = FileSystem as any;
+      const dir = fsAny.cacheDirectory ?? fsAny.documentDirectory ?? '';
       const path = `${dir}${fileName}`;
       await FileSystem.writeAsStringAsync(path, json, { encoding: 'utf8' as any });
       const sharingAvailable = await Sharing.isAvailableAsync();
@@ -447,7 +448,7 @@ export default function KalendarzPspUstawieniaScreen() {
                   >
                     <Text
                       style={[
-                        modalStyles.yearText,
+                        modalStyles.yearLabel,
                         { color: sel ? '#FFFFFF' : colors.text },
                       ]}
                     >

@@ -410,29 +410,39 @@ export const evaluateAllResults = (
     }
     
     const value = evalResult.value;
-    
+
+    // Normalize boolean values to strings so they match ComputedResult.value type
+    let normalizedValue: number | string | null;
+    if (value === null || value === undefined) {
+      normalizedValue = null;
+    } else if (typeof value === 'boolean') {
+      normalizedValue = value ? 'true' : 'false';
+    } else {
+      normalizedValue = value as number | string;
+    }
+
     // Add to computed values for subsequent calculations
     if (resultDef.result_name) {
-      if (typeof value === 'number') {
-        computedValues[resultDef.result_name] = value;
-      } else if (typeof value === 'string') {
-        computedValues[resultDef.result_name] = value;
+      if (typeof normalizedValue === 'number') {
+        computedValues[resultDef.result_name] = normalizedValue;
+      } else if (typeof normalizedValue === 'string') {
+        computedValues[resultDef.result_name] = normalizedValue;
       }
     }
-    
+
     // Format value
     let formattedValue: string;
-    if (value === null || value === undefined) {
+    if (normalizedValue === null || normalizedValue === undefined) {
       formattedValue = extResult.empty_value_text || '—';
-    } else if (typeof value === 'number') {
-      formattedValue = Number.isFinite(value) ? value.toFixed(decimals) : '—';
+    } else if (typeof normalizedValue === 'number') {
+      formattedValue = Number.isFinite(normalizedValue) ? normalizedValue.toFixed(decimals) : '—';
     } else {
-      formattedValue = String(value);
+      formattedValue = String(normalizedValue);
     }
-    
+
     computedResults.push({
       result: extResult,
-      value,
+      value: normalizedValue,
       formattedValue,
       visible,
     });

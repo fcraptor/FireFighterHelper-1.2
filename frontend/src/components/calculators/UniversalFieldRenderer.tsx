@@ -74,7 +74,7 @@ export function UniversalFieldRenderer({
 
   // Wrapper style based on width setting
   const getWrapperStyle = () => {
-    const baseStyle = [styles.wrapper];
+    const baseStyle: any[] = [styles.wrapper];
     if (compact) baseStyle.push(styles.wrapperCompact);
     
     switch (field.style_width) {

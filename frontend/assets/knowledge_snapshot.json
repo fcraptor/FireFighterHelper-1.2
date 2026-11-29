@@ -1,0 +1,25 @@
+{
+  "version": "snapshot-1",
+  "updated_at": "2026-08-16T00:00:00Z",
+  "nodes": [
+    {
+      "id": "root",
+      "parent_id": null,
+      "title": "Baza Wiedzy",
+      "type": "folder",
+      "path": "Baza Wiedzy",
+      "sort_order": 1
+    },
+    {
+      "id": "doc1",
+      "parent_id": "root",
+      "title": "Przykładowy dokument",
+      "type": "file",
+      "url": "https://example.com/sample.pdf",
+      "path": "Baza Wiedzy/Przykładowy dokument",
+      "extension": "pdf",
+      "description": "Przykładowy dokument wbudowany w aplikację.",
+      "sort_order": 1
+    }
+  ]
+}

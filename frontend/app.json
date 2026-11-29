@@ -2,7 +2,7 @@
   "expo": {
     "name": "FireFighter Helper",
     "slug": "firefighter-helper",
-    "version": "1.0.4",
+    "version": "1.0.17",
     "sdkVersion": "54.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -38,7 +38,8 @@
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.USE_FULL_SCREEN_INTENT",
         "android.permission.WAKE_LOCK"
-      ]
+      ],
+      "versionCode": 17
     },
     "web": {
       "bundler": "metro",
@@ -64,7 +65,8 @@
           "sounds": [],
           "enableBackgroundRemoteNotifications": true
         }
-      ]
+      ],
+      "react-native-blob-util"
     ],
     "experiments": {
       "typedRoutes": true
@@ -73,7 +75,14 @@
       "router": {},
       "eas": {
         "projectId": "eb2ab0a7-68a1-4e51-8aec-de4e3197b5e0"
-      }
+      },
+      "appUpdateCheckUrl": "https://firefighter-helper-backend.onrender.com/api/app-version"
+    },
+    "updates": {
+      "fallbackToCacheTimeout": 0
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
     }
   }
 }

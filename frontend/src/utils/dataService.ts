@@ -24,7 +24,8 @@ const CACHE_KEYS = {
   HAS_INITIAL_DATA: '@firefighter_has_initial_data',
 };
 
-const OFFLINE_ROOT = `${FileSystem.documentDirectory}firefighter-offline`;
+const fsAny = FileSystem as any;
+const OFFLINE_ROOT = `${fsAny.documentDirectory || fsAny.cacheDirectory || ''}firefighter-offline`;
 const OFFLINE_IMAGES_DIR = `${OFFLINE_ROOT}/images`;
 const OFFLINE_PDFS_DIR = `${OFFLINE_ROOT}/pdfs`;
 
@@ -368,7 +369,7 @@ const parseSzybkiPomocnikCSV = (csvText: string): SzybkiPomocnikData => {
           ikona: ikona || 'folder-outline', // Take icon from first row of category
         },
       };
-    } else if (ikona && !result[kategoriaKey]._meta.ikona) {
+    } else if (ikona && result[kategoriaKey] && result[kategoriaKey]._meta && !result[kategoriaKey]._meta.ikona) {
       // If first row didn't have icon but this one does, use it
       result[kategoriaKey]._meta.ikona = ikona;
     }

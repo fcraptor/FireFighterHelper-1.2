@@ -92,6 +92,7 @@ export interface CategoryMetaData {
   title: string;
   key: string;
   tabs: { key: string; title: string }[];
+  ikona?: string;
 }
 
 export interface CategoryContent {

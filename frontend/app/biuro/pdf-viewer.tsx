@@ -1,68 +1,97 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, Platform, TouchableOpacity, Linking } from 'react-native';
 import { useLocalSearchParams, Stack } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { WebView } from 'react-native-webview';
+import Pdf from 'react-native-pdf';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../src/contexts/ThemeContext';
 
 export default function BiuroPDFViewerScreen() {
   const { url, title } = useLocalSearchParams<{ url: string; title: string }>();
   const { colors } = useTheme();
+  const [pdfError, setPdfError] = useState<string | null>(null);
+  const resolvedUrl = Array.isArray(url) ? url[0] ?? '' : url ?? '';
 
   const openInBrowser = () => {
-    if (url) {
-      Linking.openURL(url);
+    if (resolvedUrl) {
+      Linking.openURL(resolvedUrl);
     }
   };
 
-  // Convert Google Drive link to preview URL
-  const getPreviewUrl = (originalUrl: string) => {
+  const pdfSource = useMemo(() => {
+    if (!resolvedUrl) {
+      return null;
+    }
+
+    const originalUrl = resolvedUrl.trim();
+    if (!originalUrl) {
+      return null;
+    }
+
     if (originalUrl.includes('drive.google.com')) {
-      const match = originalUrl.match(/id=([^&]+)/);
+      const match = originalUrl.match(/(?:id=|\/d\/)([^&/]+)/);
       if (match) {
-        return `https://drive.google.com/file/d/${match[1]}/preview`;
+        return { uri: `https://drive.google.com/file/d/${match[1]}/preview`, cache: true };
       }
     }
-    return originalUrl;
-  };
 
-  const previewUrl = url ? getPreviewUrl(url) : '';
+    return { uri: originalUrl, cache: true };
+  }, [resolvedUrl]);
+
+  const isWebFallback = Platform.OS === 'web';
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: title || 'Dokument' }} />
-      
-      {Platform.OS === 'web' ? (
+
+      {isWebFallback ? (
         <View style={styles.webFallback}>
-          <Ionicons name="document-text" size={80} color="#1565C0" />
+          <Ionicons name="document-text" size={80} color={colors.primary} />
           <Text style={[styles.webFallbackTitle, { color: colors.text }]}>{title}</Text>
           <Text style={[styles.webFallbackText, { color: colors.textSecondary }]}>
-            Aby otworzyć dokument PDF, kliknij przycisk poniżej
+            Aby otworzyć dokument PDF, kliknij przycisk poniżej.
           </Text>
-          <TouchableOpacity 
-            style={[styles.openButton, { backgroundColor: '#1565C0' }]} 
+          <TouchableOpacity
+            style={[styles.openButton, { backgroundColor: colors.primary }]}
             onPress={openInBrowser}
           >
             <Ionicons name="open-outline" size={24} color="#FFFFFF" />
             <Text style={styles.openButtonText}>Otwórz PDF</Text>
           </TouchableOpacity>
         </View>
-      ) : (
-        <WebView
-          source={{ uri: previewUrl }}
+      ) : pdfSource ? (
+        <Pdf
+          source={pdfSource}
           style={styles.webview}
-          startInLoadingState={true}
-          renderLoading={() => (
+          trustAllCerts={false}
+          onError={(error) => {
+            setPdfError(error?.message || 'Nie udało się otworzyć dokumentu PDF.');
+          }}
+          onLoadComplete={() => setPdfError(null)}
+          renderActivityIndicator={() => (
             <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color="#1565C0" />
+              <ActivityIndicator size="large" color={colors.primary} />
               <Text style={[styles.loadingText, { color: colors.textSecondary }]}>
                 Ładowanie dokumentu...
               </Text>
             </View>
           )}
         />
-      )}
+      ) : null}
+
+      {pdfError ? (
+        <View style={styles.errorContainer}>
+          <Ionicons name="alert-circle-outline" size={44} color={colors.primary} />
+          <Text style={[styles.errorText, { color: colors.text }]}>{pdfError}</Text>
+          <TouchableOpacity
+            style={[styles.openButton, { backgroundColor: colors.primary, marginTop: 16 }]}
+            onPress={openInBrowser}
+          >
+            <Ionicons name="open-outline" size={24} color="#FFFFFF" />
+            <Text style={styles.openButtonText}>Spróbuj w przeglądarce</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -117,5 +146,17 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '600',
+  },
+  errorContainer: {
+    ...StyleSheet.absoluteFillObject,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 32,
+    backgroundColor: 'rgba(0, 0, 0, 0.15)',
+  },
+  errorText: {
+    fontSize: 16,
+    textAlign: 'center',
+    marginTop: 12,
   },
 });
