@@ -1,5 +1,5 @@
-import * as FileSystem from 'expo-file-system';
-import { Alert } from 'react-native';
+import * as FileSystem from 'expo-file-system/legacy';
+import { Platform } from 'react-native';
 
 // Debug receiver: allows UI to register a callback to receive debug messages from this module
 let debugReceiver: ((msg: string) => void) | null = null;
@@ -12,15 +12,11 @@ function sendDebug(msg: string) {
     try { debugReceiver(msg); } catch {}
   }
 }
-// Używamy rzutowania na any, aby TS nie zgłaszał błędów braku właściwości
-const fsAny = FileSystem as any;
-
 const getGeojsonDirectory = (): string => {
-  const rootDir = fsAny.documentDirectory || fsAny.cacheDirectory || '';
+  if (Platform.OS === 'web') return '';
+  const rootDir = FileSystem.documentDirectory || FileSystem.cacheDirectory || '';
   return rootDir ? `${rootDir}hydrants_geojson/` : '';
 };
-
-const POWIAT_GEOJSON_FOLDER = getGeojsonDirectory();
 
 // ============================================================================
 // 1. ORYGINALNY KOD Z GITHUBA
@@ -299,7 +295,6 @@ async function tryFetchAndWriteGeojson(url: string, localFilePath: string): Prom
     const attemptMsg = `Próba pobrania z: ${url}`;
     console.log(`[Hydranty] ${attemptMsg}`);
     sendDebug(attemptMsg);
-    try { Alert.alert('Hydranty - pobieranie', `Pobieram: ${url}`); } catch (e) { /* ignore alert failures */ }
     const response = await fetch(url, {
       method: 'GET',
       headers: {
@@ -327,7 +322,6 @@ async function tryFetchAndWriteGeojson(url: string, localFilePath: string): Prom
     const errMsg = `Błąd pobierania z ${url}: ${error?.message || error}`;
     console.warn(`[Hydranty] ${errMsg}`);
     sendDebug(errMsg);
-    try { Alert.alert('Hydranty - błąd pobierania', `${url}\n${error?.message || error}`); } catch (e) { /* ignore */ }
     return false;
   }
 }

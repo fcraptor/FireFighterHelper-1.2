@@ -12,7 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, Stack } from 'expo-router';
-import * as FileSystem from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 
@@ -34,7 +34,7 @@ export default function KalendarzPspUstawieniaScreen() {
     runAutofill,
     autofill,
     clearAllData,
-    exportBackup,
+    exportBackupWithPhotos,
     importBackup,
   } = useCalendarPsp();
 
@@ -112,13 +112,15 @@ export default function KalendarzPspUstawieniaScreen() {
 
   const handleExportBackup = async () => {
     try {
-      const backup = exportBackup();
+      const backup = await exportBackupWithPhotos();
       const json = JSON.stringify(backup, null, 2);
       const fileName = `kalendarz-psp-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      const fsAny = FileSystem as any;
-      const dir = fsAny.cacheDirectory ?? fsAny.documentDirectory ?? '';
+      const dir = FileSystem.cacheDirectory ?? FileSystem.documentDirectory ?? '';
+      if (!dir) {
+        throw new Error('Brak dostępnego katalogu zapisu na urządzeniu.');
+      }
       const path = `${dir}${fileName}`;
-      await FileSystem.writeAsStringAsync(path, json, { encoding: 'utf8' as any });
+      await FileSystem.writeAsStringAsync(path, json, { encoding: FileSystem.EncodingType.UTF8 });
       const sharingAvailable = await Sharing.isAvailableAsync();
       if (sharingAvailable) {
         try {

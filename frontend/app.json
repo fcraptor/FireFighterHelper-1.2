@@ -13,9 +13,12 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.firefighter.helper",
       "infoPlist": {
-        "NSCameraUsageDescription": "Robienie zdjęcia grafiku miesiąca",
-        "NSPhotoLibraryUsageDescription": "Wybór zdjęcia grafiku miesiąca",
+        "NSCameraUsageDescription": "Robienie zdjęć z akcji do Informacji ze zdarzenia",
+        "NSPhotoLibraryUsageDescription": "Wybór zdjęć z akcji do Informacji ze zdarzenia",
         "NSPhotoLibraryAddUsageDescription": "Zapis kalendarza jako JPG",
+        "NSMicrophoneUsageDescription": "Rozpoznawanie dyktowanej notatki z akcji",
+        "NSSpeechRecognitionUsageDescription": "Automatyczne uzupełnianie pól notatki na podstawie dyktowania",
+        "NSLocationWhenInUseUsageDescription": "Wyznaczenie adresu zdarzenia i aktualnych warunków pogodowych",
         "UIBackgroundModes": [
           "fetch",
           "remote-notification"
@@ -31,6 +34,9 @@
       "package": "com.firefighter.helper",
       "permissions": [
         "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.READ_MEDIA_IMAGES",
         "android.permission.VIBRATE",
         "android.permission.RECEIVE_BOOT_COMPLETED",
@@ -39,7 +45,7 @@
         "android.permission.USE_FULL_SCREEN_INTENT",
         "android.permission.WAKE_LOCK"
       ],
-      "versionCode": 17
+      "versionCode": 18
     },
     "web": {
       "bundler": "metro",
@@ -66,7 +72,8 @@
           "enableBackgroundRemoteNotifications": true
         }
       ],
-      "react-native-blob-util"
+      "react-native-blob-util",
+      "expo-speech-recognition"
     ],
     "experiments": {
       "typedRoutes": true

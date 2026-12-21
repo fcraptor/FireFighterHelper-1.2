@@ -65,21 +65,47 @@ export const getElapsedSeconds = (entryTimestamp: number | null, now: number) =>
   return Math.max(0, Math.floor((now - entryTimestamp) / 1000));
 };
 
-export const getRemainingMinutes = (rota: Rota, now: number) => {
+export const getRotaPressureModel = (
+  rota: Rota,
+  now: number,
+): { estimatedPressure: number; consumptionRateBarPerMin: number; remainingMinutes: number } | null => {
   if (rota.state !== 'active' || !rota.entryTimestamp) {
     return null;
   }
 
-  const elapsedMinutes = (now - rota.entryTimestamp) / 60000;
+  const bottleVolume = rota.bottleVolume > 0 ? rota.bottleVolume : DEFAULT_BOTTLE;
 
   if (rota.lastControl && rota.consumptionRateBarPerMin && rota.consumptionRateBarPerMin > 0) {
-    const minutesSinceControl = (now - rota.lastControl.timestamp) / 60000;
+    const minutesSinceControl = Math.max(0, (now - rota.lastControl.timestamp) / 60000);
+    const estimatedPressure = Math.max(
+      0,
+      rota.lastControl.pressure - minutesSinceControl * rota.consumptionRateBarPerMin,
+    );
     const timeAtControl = (rota.lastControl.pressure - PAL) / rota.consumptionRateBarPerMin;
-    return Math.max(0, timeAtControl - minutesSinceControl);
+    const remainingMinutes = Math.max(0, timeAtControl - minutesSinceControl);
+    return {
+      estimatedPressure,
+      consumptionRateBarPerMin: rota.consumptionRateBarPerMin,
+      remainingMinutes,
+    };
   }
 
-  const plannedMinutes = ((rota.selectedPressure - PAL) * rota.bottleVolume) / DEFAULT_Q0;
-  return Math.max(0, plannedMinutes - elapsedMinutes);
+  const consumptionRateBarPerMin = DEFAULT_Q0 / bottleVolume;
+  const elapsedMinutes = Math.max(0, (now - rota.entryTimestamp) / 60000);
+  const estimatedPressure = Math.max(0, rota.selectedPressure - elapsedMinutes * consumptionRateBarPerMin);
+  const plannedMinutes = ((rota.selectedPressure - PAL) * bottleVolume) / DEFAULT_Q0;
+  const remainingMinutes = Math.max(0, plannedMinutes - elapsedMinutes);
+
+  return {
+    estimatedPressure,
+    consumptionRateBarPerMin,
+    remainingMinutes,
+  };
+};
+
+export const getRemainingMinutes = (rota: Rota, now: number) => {
+  const model = getRotaPressureModel(rota, now);
+  return model ? model.remainingMinutes : null;
 };
 
 export const getForecast = (rota: Rota, now: number) => {
@@ -95,7 +121,8 @@ export const getForecast = (rota: Rota, now: number) => {
     };
   }
 
-  if (rota.state === 'exited' || !rota.entryTimestamp) {
+  const model = getRotaPressureModel(rota, now);
+  if (rota.state === 'exited' || !model) {
     return {
       usageText: null,
       pressureText: null,
@@ -107,35 +134,20 @@ export const getForecast = (rota: Rota, now: number) => {
     };
   }
 
-  const elapsedMinutes = (now - rota.entryTimestamp) / 60000;
-
-  if (rota.lastControl && rota.consumptionRateBarPerMin && rota.consumptionRateBarPerMin > 0) {
-    const minutesSinceControl = (now - rota.lastControl.timestamp) / 60000;
-    const estimatedPressure = Math.max(0, rota.lastControl.pressure - minutesSinceControl * rota.consumptionRateBarPerMin);
-    const remainingMinutes = getRemainingMinutes(rota, now);
-
-    return {
-      usageText: `${Math.round(rota.consumptionRateBarPerMin * rota.bottleVolume)} l/min`,
-      pressureText: `~${Math.round(estimatedPressure)} bar`,
-      timeText: `~${Math.round(remainingMinutes ?? 0)} min`,
-      hintText: 'Szacunkowo',
-      remainingMinutes,
-      estimatedPressureValue: estimatedPressure,
-      alarmReached: estimatedPressure <= PAL,
-    };
-  }
-
-  const estimatedPressure = Math.max(0, rota.selectedPressure - (elapsedMinutes * DEFAULT_Q0) / rota.bottleVolume);
-  const remainingMinutes = getRemainingMinutes(rota, now);
+  const bottleVolume = rota.bottleVolume > 0 ? rota.bottleVolume : DEFAULT_BOTTLE;
+  const usageLpm =
+    rota.lastControl && rota.consumptionRateBarPerMin && rota.consumptionRateBarPerMin > 0
+      ? Math.round(rota.consumptionRateBarPerMin * bottleVolume)
+      : DEFAULT_Q0;
 
   return {
-    usageText: `${DEFAULT_Q0} l/min`,
-    pressureText: `~${Math.round(estimatedPressure)} bar`,
-    timeText: `~${Math.round(remainingMinutes ?? 0)} min`,
+    usageText: `${usageLpm} l/min`,
+    pressureText: `~${Math.round(model.estimatedPressure)} bar`,
+    timeText: `~${Math.round(model.remainingMinutes)} min`,
     hintText: 'Szacunkowo',
-    remainingMinutes,
-    estimatedPressureValue: estimatedPressure,
-    alarmReached: estimatedPressure <= PAL,
+    remainingMinutes: model.remainingMinutes,
+    estimatedPressureValue: model.estimatedPressure,
+    alarmReached: model.estimatedPressure <= PAL,
   };
 };
 

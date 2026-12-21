@@ -6,15 +6,15 @@ import {
   StyleSheet,
   TouchableOpacity,
   Pressable,
-  ScrollView,
   Alert,
+  Platform,
   useWindowDimensions,
-  Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ZoomableImage } from './ZoomableImage';
+import { resolvePhotoDisplayUri } from '../../utils/localPhotoStorage';
 
 interface Props {
   visible: boolean;
@@ -46,14 +46,17 @@ export function MonthPhotoModal({
         Alert.alert('Brak uprawnień', 'Aplikacja potrzebuje dostępu do galerii zdjęć.');
         return;
       }
+      const includeBase64 = Platform.OS === 'web';
       const res = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        mediaTypes: ['images'],
         allowsEditing: false,
         quality: 0.7,
-        base64: true,
+        base64: includeBase64,
       });
-      if (!res.canceled && res.assets && res.assets[0] && res.assets[0].base64) {
-        onPickFromGallery(res.assets[0].base64);
+      if (!res.canceled && res.assets && res.assets[0]) {
+        const asset = res.assets[0];
+        const value = includeBase64 ? (asset.base64 || asset.uri) : asset.uri;
+        if (value) onPickFromGallery(value);
       }
     } catch (err) {
       console.error(err);
@@ -68,13 +71,17 @@ export function MonthPhotoModal({
         Alert.alert('Brak uprawnień', 'Aplikacja potrzebuje dostępu do aparatu.');
         return;
       }
+      const includeBase64 = Platform.OS === 'web';
       const res = await ImagePicker.launchCameraAsync({
+        mediaTypes: ['images'],
         allowsEditing: false,
         quality: 0.7,
-        base64: true,
+        base64: includeBase64,
       });
-      if (!res.canceled && res.assets && res.assets[0] && res.assets[0].base64) {
-        onTakePhoto(res.assets[0].base64);
+      if (!res.canceled && res.assets && res.assets[0]) {
+        const asset = res.assets[0];
+        const value = includeBase64 ? (asset.base64 || asset.uri) : asset.uri;
+        if (value) onTakePhoto(value);
       }
     } catch (err) {
       console.error(err);
@@ -82,10 +89,12 @@ export function MonthPhotoModal({
     }
   };
 
-  if (photoBase64) {
+  const displayUri = resolvePhotoDisplayUri(photoBase64);
+
+  if (displayUri) {
     // Tryb pełnoekranowy ze zoomem
     // Oblicz wysokość dla zdjęcia - zostawiam miejsce na header, przyciski zoom i akcje
-    const imageHeight = screenH - 280;
+    const imageHeight = Math.max(200, screenH - 280);
     
     return (
       <Modal visible={visible} animationType="fade" onRequestClose={onClose}>
@@ -101,7 +110,7 @@ export function MonthPhotoModal({
 
           <View style={styles.zoomArea}>
             <ZoomableImage
-              uri={`data:image/jpeg;base64,${photoBase64}`}
+              uri={displayUri}
               width={screenW - 16}
               height={imageHeight}
             />

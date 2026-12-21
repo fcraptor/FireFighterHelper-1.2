@@ -55,6 +55,12 @@ const getDriveDownloadUrl = (url: string): string => {
   return `https://drive.google.com/uc?export=download&id=${fileId}`;
 };
 
+const getDriveViewUrl = (url: string): string => {
+  const fileId = extractDriveFileId(url);
+  if (!fileId) return url;
+  return `https://drive.google.com/file/d/${fileId}/view?usp=sharing`;
+};
+
 const hashString = (value: string): string => {
   let hash = 0;
   for (let i = 0; i < value.length; i += 1) {
@@ -79,6 +85,19 @@ const ensureOfflineDirectories = async (): Promise<void> => {
   }
 };
 
+const isPdfFile = async (uri: string): Promise<boolean> => {
+  try {
+    const sample = await FileSystem.readAsStringAsync(uri, {
+      encoding: FileSystem.EncodingType.Base64,
+      length: 128,
+      position: 0,
+    });
+    return sample.startsWith('JVBERi');
+  } catch {
+    return false;
+  }
+};
+
 const downloadFileIfNeeded = async (sourceUrl: string, directory: string, fallbackExtension: string): Promise<string> => {
   if (!sourceUrl || sourceUrl.startsWith('file://')) return sourceUrl;
   if (Platform.OS === 'web') return sourceUrl;
@@ -92,10 +111,18 @@ const downloadFileIfNeeded = async (sourceUrl: string, directory: string, fallba
 
   const fileInfo = await FileSystem.getInfoAsync(targetUri);
   if (fileInfo.exists) {
-    return targetUri;
+    if (fallbackExtension !== '.pdf' || await isPdfFile(targetUri)) {
+      return targetUri;
+    }
+    await FileSystem.deleteAsync(targetUri, { idempotent: true });
   }
 
   const downloadResult = await FileSystem.downloadAsync(sourceUrl, targetUri);
+  if (fallbackExtension === '.pdf' && !(await isPdfFile(downloadResult.uri))) {
+    await FileSystem.deleteAsync(downloadResult.uri, { idempotent: true });
+    return getDriveViewUrl(sourceUrl);
+  }
+
   return downloadResult.uri;
 };
 
@@ -395,9 +422,9 @@ const parseSzybkiPomocnikCSV = (csvText: string): SzybkiPomocnikData => {
         subContent.url = convertGDriveUrl(tresc);
       } else if (typ === 'pdf_link' || typ === 'pdf') {
         let pdfUrl = tresc;
-        const pdfMatch = tresc.match(/\/d\/([^/]+)\//);
+        const pdfMatch = tresc.match(/(?:\/d\/|[?&]id=)([^/&]+)/);
         if (pdfMatch) {
-          pdfUrl = `https://drive.google.com/file/d/${pdfMatch[1]}/preview`;
+          pdfUrl = `https://drive.google.com/uc?export=download&id=${pdfMatch[1]}`;
         }
         subContent.url = pdfUrl;
       } else {
@@ -458,9 +485,9 @@ const parseSzybkiPomocnikCSV = (csvText: string): SzybkiPomocnikData => {
       }
     } else if (typ === 'pdf_link' || typ === 'pdf') {
       let pdfUrl = tresc;
-      const pdfMatch = tresc.match(/\/d\/([^/]+)\//);
+      const pdfMatch = tresc.match(/(?:\/d\/|[?&]id=)([^/&]+)/);
       if (pdfMatch) {
-        pdfUrl = `https://drive.google.com/file/d/${pdfMatch[1]}/preview`;
+        pdfUrl = `https://drive.google.com/uc?export=download&id=${pdfMatch[1]}`;
       }
       result[kategoriaKey][klucz] = {
         type: 'pdf_link',
@@ -517,13 +544,12 @@ const parseProceduryCSV = (csvText: string): any[] => {
   const rows = parseCSV(csvText);
   return rows.map(row => {
     const pdfLink = row['pdf_link'] || '';
-    // Convert Google Drive link to preview format
     let processedPdfLink = pdfLink;
-    const pdfMatch = pdfLink.match(/\/d\/([^/]+)\//);
+    const pdfMatch = pdfLink.match(/(?:\/d\/|[?&]id=)([^/&]+)/);
     if (pdfMatch) {
-      processedPdfLink = `https://drive.google.com/file/d/${pdfMatch[1]}/preview`;
+      processedPdfLink = `https://drive.google.com/uc?export=download&id=${pdfMatch[1]}`;
     }
-    
+
     return {
       tytul: row['tytul'] || '',
       pdf_link: processedPdfLink,
@@ -617,11 +643,11 @@ const parseBiuroCSV = (csvText: string): any => {
     // Skip entries without valid PDF link
     if (!pdfLink || pdfLink === 'brak') continue;
     
-    // Convert Google Drive link to preview format
+    // Convert Google Drive link to direct download format
     let processedPdfLink = pdfLink;
-    const pdfMatch = pdfLink.match(/\/d\/([^/]+)\//);
+    const pdfMatch = pdfLink.match(/(?:\/d\/|[?&]id=)([^/&]+)/);
     if (pdfMatch) {
-      processedPdfLink = `https://drive.google.com/file/d/${pdfMatch[1]}/preview`;
+      processedPdfLink = `https://drive.google.com/uc?export=download&id=${pdfMatch[1]}`;
     }
     
     result[klucz] = {

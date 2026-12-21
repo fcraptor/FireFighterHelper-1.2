@@ -1,0 +1,205 @@
+const PL_WORD_CHAR = 'A-Za-z0-9_ĄąĆćĘęŁłŃńÓóŚśŹźŻż';
+const PL_END = `(?=$|[^${PL_WORD_CHAR}])`;
+const plWord = (inner: string, flags = 'i'): RegExp =>
+  new RegExp(`(?:^|[^${PL_WORD_CHAR}])(?:${inner})${PL_END}`, flags);
+
+// Słowa kończące wolne pola tekstowe (adres, pogoda, obiekt, przyczyna)
+const FIELD_STOP_KEYWORDS =
+  'właściciel[a-ząćęłńóśźż]*|użytkownik[a-ząćęłńóśźż]*|zarządc[a-ząćęłńóśźż]*|' +
+  'adres[a-ząćęłńóśźż]*|pogod[a-ząćęłńóśźż]*|obiekt(?:em|u|cie)?|obiekcie|' +
+  'wielkość\\s+(?:pożaru|zagrożenia|zdarzenia)|rodzaj\\s+obiektu|instalacj[a-ząćęłńóśźż]*\\s+ochronn[a-ząćęłńóśźż]*|' +
+  'powierzchni[a-ząćęłńóśźż]*|kubatur[a-ząćęłńóśźż]*|wymiar[a-ząćęłńóśźż]*|o\\s+wymiarach|' +
+  'długość|szerokość|wysokość|liczba\\s+(?:kondygnacji|podanych\\s+prądów|prądów)|' +
+  'strat[a-ząćęłńóśźż]*|w\\s+tym\\s+budynk[a-ząćęłńóśźż]*|uratowan[a-ząćęłńóśźż]*|' +
+  'zużycie\\s+wody|środek\\s+pianotwórczy|neutralizator[a-ząćęłńóśźż]*|sorbent[a-ząćęłńóśźż]*|' +
+  'na\\s+miejscu|podano|użyto|policj[a-ząćęłńóśźż]*|pogotowi[a-ząćęłńóśźż]*|zrm|karetk[a-ząćęłńóśźż]*|' +
+  'wojsk[a-ząćęłńóśźż]*|wioś|ewakuowan[a-ząćęłńóśźż]*|przekazano|koordynacj[a-ząćęłńóśźż]*|koordynator[a-ząćęłńóśźż]*|' +
+  'przypuszczaln[a-ząćęłńóśźż]*\\s+przyczyn[a-ząćęłńóśźż]*|przyczyn[a-ząćęłńóśźż]*';
+
+export const kdrParserConfig = {
+  numberWords: {
+    jeden: 1, jedna: 1, jedno: 1, jednego: 1,
+    dwa: 2, dwie: 2, dwóch: 2, dwoch: 2, dwu: 2,
+    trzy: 3, trzech: 3, cztery: 4, czterech: 4,
+    pięć: 5, piec: 5, pieciu: 5, pięciu: 5, sześć: 6, szesc: 6, sześciu: 6, szesciu: 6,
+    siedem: 7, siedmiu: 7, osiem: 8, ośmiu: 8, osmiu: 8,
+    dziewięć: 9, dziewiec: 9, dziewięciu: 9, dziewieciu: 9,
+    dziesięć: 10, dziesiec: 10, dziesięciu: 10, dziesieciu: 10,
+    jedenaście: 11, jedenascie: 11, jedenastu: 11,
+    dwanaście: 12, dwanascie: 12, dwunastu: 12,
+    trzynaście: 13, trzynascie: 13, trzynastu: 13,
+    czternaście: 14, czternascie: 14, czternastu: 14,
+    piętnaście: 15, pietnascie: 15, piętnastu: 15, pietnastu: 15,
+    szesnaście: 16, szesnascie: 16, szesnastu: 16,
+    siedemnaście: 17, siedemnascie: 17, siedemnastu: 17,
+    osiemnaście: 18, osiemnascie: 18, osiemnastu: 18,
+    dziewiętnaście: 19, dziewietnascie: 19, dziewiętnastu: 19,
+    dwadzieścia: 20, dwadziescia: 20, dwudziestu: 20,
+    pół: 0.5, pol: 0.5,
+  } as Record<string, number>,
+
+  incidentTypes: {
+    AF_EXPLICIT: plWord('alarm\\s+fałszyw[a-ząćęłńóśźż]*|fałszyw[a-ząćęłńóśźż]*\\s+alarm[a-ząćęłńóśźż]*|af'),
+    MZ_EXPLICIT: plWord('miejscowe\\s+zagrożeni[a-ząćęłńóśźż]*|mz'),
+    POŻAR: plWord('pożar[a-ząćęłńóśźż]*|płonie|pali\\s+się|zapalen[a-ząćęłńóśźż]*|sadz[a-ząćęłńóśźż]*\\s+w\\s+kominie|podpalen[a-ząćęłńóśźż]*|zadymieni[a-ząćęłńóśźż]*'),
+    MZ: plWord('miejscowe\\s+zagrożeni[a-ząćęłńóśźż]*|wypad(?:ek|ku)|kolizj[a-ząćęłńóśźż]*|powalon[a-ząćęłńóśźż]*\\s+drzew[a-ząćęłńóśźż]*|wiatrołom[a-ząćęłńóśźż]*|wyciek[a-ząćęłńóśźż]*|plama\\s+oleju|podtopien[a-ząćęłńóśźż]*|zalani[a-ząćęłńóśźż]*|otwarci[a-ząćęłńóśźż]*\\s+mieszkania|tlenek\\s+węgla|czad[a-ząćęłńóśźż]*|owad[a-ząćęłńóśźż]*|szerszen[a-ząćęłńóśźż]*|osy|izm'),
+  },
+
+  textAndNumberPatterns: {
+    nrOnz: new RegExp(`(?:nr\\s*)?(?:onz|un|numer\\s+substancji|kod\\s+onz)\\s*[:\\-]?\\s*(\\d{4})${PL_END}`, 'i'),
+    straty: /(?:straty|szkody|zniszczenia)(?!\s+(?:w\s+)?budynk)(?:\s+(?:oszacowano|wyniosły|wynoszą|około|ok\.|na|ogółem))*\s*[:\-]?\s*(\d{1,3}(?:\s\d{3})+|\d+(?:[.,]\d+)?)\s*(tys(?:iąc|iące|ięcy|\.)?|mln|milion[a-ząćęłńóśźż]*|zł(?:otych)?|pln)?/i,
+    stratyBudynki: /(?:w\s+tym\s+(?:w\s+)?budynk(?:i|ach|u)|straty\s+(?:w\s+)?budynk(?:i|ach|u))(?:\s+(?:oszacowano|wyniosły|wynoszą|około|ok\.|na))*\s*[:\-]?\s*(\d{1,3}(?:\s\d{3})+|\d+(?:[.,]\d+)?)\s*(tys(?:iąc|iące|ięcy|\.)?|mln|milion[a-ząćęłńóśźż]*|zł(?:otych)?|pln)?/i,
+    uratowaneMienie: /(?:uratowan[oe]|mienie\s+uratowane)(?:\s+(?:mienie|na|około|ok\.|wartość|kwotę))*\s*[:\-]?\s*(\d{1,3}(?:\s\d{3})+|\d+(?:[.,]\d+)?)\s*(tys(?:iąc|iące|ięcy|\.)?|mln|milion[a-ząćęłńóśźż]*|zł(?:otych)?|pln)?/i,
+    wielkoscZdarzeniaPowierzchnia: new RegExp(
+      `(?:(?:powierzchni[aę](?:\\s+zdarzenia)?|spaleniu\\s+uległ[oa]?|teren\\s+działań|wielkość\\s+zdarzenia)\\s*(?:około|ok\\.|na|wynosi)?\\s*[:\\-]?\\s*(\\d+(?:[.,]\\d+)?)\\s*(m2|m²|metr(?:y|ów)?\\s*kwadratow(?:e|ych)|ha|hektar(?:a|y|ów)?|ar(?:a|y|ów)?)?${PL_END}|(\\d+(?:[.,]\\d+)?)\\s*(m2|m²|metr(?:y|ów)?\\s*kwadratow(?:e|ych)|ha|hektar(?:a|y|ów)?|ar(?:a|y|ów)?)${PL_END})`,
+      'i',
+    ),
+    wielkoscZdarzeniaKubatura: new RegExp(
+      `(?:kubatur[aęy](?:\\s+zdarzenia)?|objętość)\\s*(?:około|ok\\.|wynosi)?\\s*[:\\-]?\\s*(\\d+(?:[.,]\\d+)?)\\s*(m3|m³|metr(?:y|ów)?\\s*sześcienn(?:e|ych))?${PL_END}`,
+      'i',
+    ),
+    wielkoscObiektu: /(?:(?:o\s+)?wymiar(?:y|ach)(?:\s+obiektu)?|obiekt|budynek|hala|stodoła|garaż)\s*(?:o\s+wymiarach)?\s*[:\-]?\s*(\d+(?:[.,]\d+)?)\s*(?:x|×|na)\s*(\d+(?:[.,]\d+)?)(?:\s*(?:x|×|na)\s*(\d+(?:[.,]\d+)?))?/i,
+    wymiarDl: new RegExp(`(?:^|[^${PL_WORD_CHAR}])(?:długoś(?:ć|ci)|dł\\.?)\\s*[:\\-]?\\s*(\\d+(?:[.,]\\d+)?)`, 'i'),
+    wymiarSzer: new RegExp(`(?:^|[^${PL_WORD_CHAR}])(?:szerokoś(?:ć|ci)|szer\\.?)\\s*[:\\-]?\\s*(\\d+(?:[.,]\\d+)?)`, 'i'),
+    wymiarWys: new RegExp(`(?:^|[^${PL_WORD_CHAR}])(?:wysokoś(?:ć|ci)|wys\\.?)\\s*[:\\-]?\\s*(\\d+(?:[.,]\\d+)?)`, 'i'),
+    liczbaKondygnacji: new RegExp(`(?:(?:liczba\\s+)?kondygnacj[aieę]\\s*[:\\-]?\\s*(\\d+)|(\\d+)\\s*(?:kondygnacj[aieę]|piętr[aoy]?))${PL_END}`, 'i'),
+    liczbaPradow: new RegExp(`(?:(?:liczba\\s+(?:podanych\\s+)?)?prąd(?:y|ów)\\s*(?:wody|gaśnicz(?:y|e|ych)|piany)?\\s*[:\\-]?\\s*(\\d+)|(\\d+)\\s*prąd(?:y|ów)?(?:\\s+(?:wody|gaśnicz(?:y|e|ych)|piany|proszku|w\\s+natarciu|w\\s+obronie))?)${PL_END}`, 'i'),
+    zuzycieWody: /(?:zużyci[eu]\s+wody\s*[:\-]?\s*(\d+(?:[.,]\d+)?)\s*(m3|m³|l|litr(?:y|ów)?)?|wod[ayę].{0,15}?(\d+(?:[.,]\d+)?)\s*(m3|m³|l|litr(?:y|ów)?)|(\d+(?:[.,]\d+)?)\s*(m3|m³|l|litr(?:y|ów)?)\s*wody)/i,
+    zuzyciePiany: /(?:pian[ayę]|środ(?:ek|ka|ku)\s+pianotwórcz[a-ząćęłńóśźż]*).{0,15}?(\d+(?:[.,]\d+)?)\s*(l|litr(?:y|ów)?|dm3|m3|m³)?/i,
+    zuzycieNeutralizatorow: /(?:neutralizator[a-ząćęłńóśźż]*).{0,15}?(\d+(?:[.,]\d+)?)\s*(kg|kilogram[a-ząćęłńóśźż]*|l|litr(?:y|ów)?|ml|work(?:i|ów))?/i,
+    zuzycieSorbentu: /(?:sorbent[a-ząćęłńóśźż]*).{0,15}?(\d+(?:[.,]\d+)?)\s*(kg|kilogram[a-ząćęłńóśźż]*|l|litr(?:y|ów)?|work(?:i|ów))?/i,
+    medyczneRazem: /(?:(?:osoby\s+objęte\s+(?:medycznymi\s+)?działaniami(?:\s+medycznymi)?|działania\s+medyczne|medyczne\s+razem)\s*[:\-]?\s*(\d+)|(\d+)\s*(?:osob[aeyó]|osób)\s+poszkodowan[a-ząćęłńóśźż]*|poszkodowan[a-ząćęłńóśźż]*\s*[:\-]?\s*(\d+)|(\d+)\s*poszkodowan[a-ząćęłńóśźż]*)/i,
+    medyczneKpp: /(?:udzielono\s+)?(?:kpp|kwalifikowan[a-ząćęłńóśźż]*\s+pierwsz[a-ząćęłńóśźż]*\s+pomoc[a-ząćęłńóśźż]*|w\s+tym\s+przez\s+strażaków(?:\s*\(?kpp\)?)?).{0,20}?(\d+)|(\d+)\s*(?:osob[a-ząćęłńóśźż]*|poszkodowan[a-ząćęłńóśźż]*).{0,15}?(?:kpp|pierwsz[a-ząćęłńóśźż]*\s+pomoc)/i,
+    medycznePrzekazanoZrm: /(?:przekazano|oddano).{0,35}?(?:zrm|pogotowi[a-ząćęłńóśźż]*|jednostk[a-ząćęłńóśźż]*\s+ochrony\s+zdrowia|ratownik[a-ząćęłńóśźż]*\s+medyczn[a-ząćęłńóśźż]*|karet[a-ząćęłńóśźż]*|lpr).{0,15}?(\d+)|(\d+)\s*(?:osob[a-ząćęłńóśźż]*|poszkodowan[a-ząćęłńóśźż]*).{0,20}?przekazano\s+(?:zrm|pogotowi[a-ząćęłńóśźż]*|lpr)/i,
+    medyczneEwakuowano: /(?:ewakuowano|wyprowadzono).{0,35}?(\d+)\s*(?:osob[a-ząćęłńóśźż]*|ludzi|mieszkańc[a-ząćęłńóśźż]*|pracownik[a-ząćęłńóśźż]*)?/i,
+    koordynatorMedyczny: /(?:[Kk]oordynacj[aę]\s+medyczn[aą]|[Kk]oordynator\s+medyczn[a-ząćęłńóśźż]*|KAM|kam|[Ll]ekarz|[Rr]atownik\s+medyczny)\s*[:\-]?\s*([A-ZĄĆĘŁŃÓŚŹŻ][a-ząćęłńóśźż]+(?:\s+[A-ZĄĆĘŁŃÓŚŹŻ][a-ząćęłńóśźż]+)?)/,
+    adres: new RegExp(`(?:(?:adres(?:em)?\\s*[:\\-]?\\s*)?(?:ul\\.|ulic[ayę]|al\\.|alej[ai]|os\\.|osiedl[eu]|pl\\.|plac[u]?)\\s+([A-ZĄĆĘŁŃÓŚŹŻa-ząćęłńóśźż0-9\\-\\s]{2,40}?\\s*\\d*[a-zA-Z]?)|adres\\s*[:\\-]?\\s*([A-ZĄĆĘŁŃÓŚŹŻa-ząćęłńóśźż0-9\\-\\s]{2,45}?))(?=[.,;\\n]|$|\\s+(?:${FIELD_STOP_KEYWORDS}))`, 'i'),
+    pogoda: new RegExp(`(?:^|[^${PL_WORD_CHAR}])pogod[aę]\\s*[:\\-]?\\s*([A-ZĄĆĘŁŃÓŚŹŻa-ząćęłńóśźż0-9°%,\\.\\-\\/\\s]{2,60}?)(?=[.;\\n]|$|\\s+(?:${FIELD_STOP_KEYWORDS}))`, 'i'),
+    obiekt: new RegExp(`(?:^|[^${PL_WORD_CHAR}])(?:obiekt|obiekcie)(?:\\s*(?:to|stanowi))?(?:\\s*[:\\-]\\s*|\\s+)([A-ZĄĆĘŁŃÓŚŹŻa-ząćęłńóśźż0-9][A-ZĄĆĘŁŃÓŚŹŻa-ząćęłńóśźż0-9\\-\\/\\s]{1,60}?)(?=[.,;\\n]|$|\\s+(?:${FIELD_STOP_KEYWORDS}))`, 'i'),
+    wlasciciel: /(?:[Ww]łaściciel(?:em)?|[Uu]żytkownik(?:iem)?|[Zz]arządc[aą])\s*(?:jest|obiektu)?\s*[:\-]?\s*([A-ZĄĆĘŁŃÓŚŹŻ][a-ząćęłńóśźż-]+(?:\s+[A-ZĄĆĘŁŃÓŚŹŻ][a-ząćęłńóśźż-]+){0,3})(?=[.,;]|$|\s)/,
+    przyczynaOpis: new RegExp(`(?:^|[^${PL_WORD_CHAR}])(?:przypuszczaln[aą]\\s+przyczyn[aą](?:\\s+zdarzenia)?|przyczyn[aą](?:\\s+zdarzenia)?)\\s*(?:jest|był[oa]?)?\\s*[:\\-]?\\s*([A-ZĄĆĘŁŃÓŚŹŻa-ząćęłńóśźż0-9][A-ZĄĆĘŁŃÓŚŹŻa-ząćęłńóśźż0-9\\-,\\/\\s]{2,90}?)(?=[.;\\n]|$|\\s+(?:${FIELD_STOP_KEYWORDS}))`, 'i'),
+  },
+
+  keywordMaps: {
+    wielkoscPozaru: {
+      'Bardzo duży': plWord('(?:wielkość\\s+pożaru\\s*[:\\-]?\\s*|pożar\\s+)bardzo\\s+duż[ya]'),
+      'Mały': plWord('(?:wielkość\\s+pożaru\\s*[:\\-]?\\s*|pożar\\s+)mał[ya]'),
+      'Średni': plWord('(?:wielkość\\s+pożaru\\s*[:\\-]?\\s*|pożar\\s+)średni[a]?'),
+      'Duży': plWord('(?:wielkość\\s+pożaru\\s*[:\\-]?\\s*|pożar\\s+)duż[ya]'),
+    },
+    wielkoscMz: {
+      'Małe': plWord('(?:wielkość\\s+zagrożenia\\s*[:\\-]?\\s*|zagrożeni[ae]\\s+)małe'),
+      'Lokalne': plWord('(?:wielkość\\s+zagrożenia\\s*[:\\-]?\\s*|zagrożeni[ae]\\s+)lokalne'),
+      'Średnie': plWord('(?:wielkość\\s+zagrożenia\\s*[:\\-]?\\s*|zagrożeni[ae]\\s+)średnie'),
+      'Duże': plWord('(?:wielkość\\s+zagrożenia\\s*[:\\-]?\\s*|zagrożeni[ae]\\s+)duże'),
+      'Gigantyczne / klęska żywiołowa': plWord('gigantyczne|klęsk[aą]\\s+żywiołow[aą]'),
+    },
+    rodzajObiektuPozar: {
+      'Dom jednorodzinny': plWord('dom[a-ząćęłńóśźż]*\\s+jednorodzinn[a-ząćęłńóśźż]*|budyn(?:ek|ku)\\s+jednorodzinn[a-ząćęłńóśźż]*'),
+      'Budynek wielorodzinny': plWord('budyn(?:ek|ku)\\s+wielorodzinn[a-ząćęłńóśźż]*|blok[a-ząćęłńóśźż]*\\s+mieszkaln[a-ząćęłńóśźż]*|kamienic[a-ząćęłńóśźż]*'),
+      'Budynki gospodarcze': plWord('budyn(?:ek|ki|ków|ku)\\s+gospodarcz[a-ząćęłńóśźż]*|stodoł[a-ząćęłńóśźż]*|obor[a-ząćęłńóśźż]*|chlewni[a-ząćęłńóśźż]*'),
+      'Obiekt przemysłowy': plWord('obiekt[a-ząćęłńóśźż]*\\s+przemysłow[a-ząćęłńóśźż]*|zakład[a-ząćęłńóśźż]*\\s+przemysłow[a-ząćęłńóśźż]*'),
+      'Obiekt publiczny': plWord('obiekt[a-ząćęłńóśźż]*\\s+publiczn[a-ząćęłńóśźż]*|użyteczności\\s+publicznej|szkoł[a-ząćęłńóśźż]*|urz(?:ąd|ędu)'),
+      'Sklep': plWord('sklep[a-ząćęłńóśźż]*|market[a-ząćęłńóśźż]*'),
+      'Hotel': plWord('hotel[a-ząćęłńóśźż]*|pensjonat[a-ząćęłńóśźż]*'),
+      'Szpital': plWord('szpital[a-ząćęłńóśźż]*'),
+      'Biurowiec': plWord('biurow(?:iec|ca|cu)'),
+      'Magazyn': plWord('magazyn[a-ząćęłńóśźż]*'),
+      'Hala produkcyjna': plWord('hal[aieę]\\s+produkcyjn[a-ząćęłńóśźż]*'),
+      'Las / teren leśny': plWord('las[u]?|teren[a-ząćęłńóśźż]*\\s+leśn[a-ząćęłńóśźż]*|poszyci[ae]'),
+      'Pole / łąka': plWord('pol[aeu]|łąk[aię]|traw[ayę]|nieużytk[a-ząćęłńóśźż]*|rżysk[ao]'),
+      'Śmieci / składowisko': plWord('śmieci|składowisk[ao]|wysypisk[ao]|kontener[a-ząćęłńóśźż]*\\s+na\\s+śmieci'),
+      'Pojazd': plWord('pojazd[a-ząćęłńóśźż]*|samoch[óo]d[a-ząćęłńóśźż]*|ciężarówk[a-ząćęłńóśźż]*|autobus[a-ząćęłńóśźż]*'),
+    },
+    instalacjeOchronne: {
+      'Istniejąca': plWord('instalacj[a-ząćęłńóśźż]*\\s+(?:ochronn[a-ząćęłńóśźż]*\\s+)?istniejąc[aą]|istniejąc[aą]\\s+instalacj[a-ząćęłńóśźż]*'),
+      'Sprawna': plWord('instalacj[a-ząćęłńóśźż]*[^.;\\n]{0,45}sprawn[aą]|ssp\\s+sprawn[aą]'),
+      'Zadziałała': plWord('instalacj[a-ząćęłńóśźż]*[^.;\\n]{0,55}zadziałał[ao]|zadziałał[ao]\\s+(?:instalacj[a-ząćęłńóśźż]*|ssp|czujk[ai])'),
+      'Korzystano': plWord('korzystano\\s+z\\s+(?:instalacji|hydrantu\\s+wewnętrznego|pionu)|instalacj[a-ząćęłńóśźż]*[^.;\\n]{0,65}korzystano'),
+    },
+    podrodzajeMz: {
+      'komunikacja drogowa': plWord('komunikacj[aą]\\s+drogow[aą]|wypad(?:ek|ku)\\s+drogow[a-ząćęłńóśźż]*|kolizj[a-ząćęłńóśźż]*|zderzeni[a-ząćęłńóśźż]*|dachowani[a-ząćęłńóśźż]*|potrąceni[a-ząćęłńóśźż]*|samoch[óo]d[a-ząćęłńóśźż]*\\s+w\\s+rowie'),
+      'komunikacja kolejowa': plWord('komunikacj[aą]\\s+kolejow[aą]|wypad(?:ek|ku)\\s+kolejow[a-ząćęłńóśźż]*|pociąg[a-ząćęłńóśźż]*|torowisk[ao]'),
+      'komunikacja lotnicza': plWord('komunikacj[aą]\\s+lotnicz[aą]|wypad(?:ek|ku)\\s+lotnicz[a-ząćęłńóśźż]*|samolot[a-ząćęłńóśźż]*|szybow(?:iec|ca)'),
+      'silne wiatry': plWord('siln[a-ząćęłńóśźż]*\\s+wiatr[a-ząćęłńóśźż]*|wichur[a-ząćęłńóśźż]*|powalon[a-ząćęłńóśźż]*\\s+drzew[a-ząćęłńóśźż]*|konar[a-ząćęłńóśźż]*|zerwany\\s+dach|wiatrołom[a-ząćęłńóśźż]*'),
+      'opady śniegu': plWord('opad[a-ząćęłńóśźż]*\\s+śniegu|śnieżyc[a-ząćęłńóśźż]*|zasp[ay]|sopl[ei]'),
+      'opady deszczu': plWord('podtopien[a-ząćęłńóśźż]*|zalani[a-ząćęłńóśźż]*|ulew[a-ząćęłńóśźż]*|opad[a-ząćęłńóśźż]*\\s+deszczu'),
+      'przybór wód': plWord('powódź|powodzi[a-ząćęłńóśźż]*|przybór\\s+w[óo]d|wylani[a-ząćęłńóśźż]*\\s+rzeki'),
+      'obszary wodne': plWord('obszar[a-ząćęłńóśźż]*\\s+wodn[a-ząćęłńóśźż]*|tonąc[a-ząćęłńóśźż]*|utonięci[ae]|załamani[ae]\\s+lodu'),
+      'chemiczne': plWord('chemiczn[a-ząćęłńóśźż]*|wyciek\\s+gazu|ulatnia\\s+się\\s+gaz|tlenek\\s+węgla|czad[a-ząćęłńóśźż]*|substancj[a-ząćęłńóśźż]*\\s+niebezpieczn[a-ząćęłńóśźż]*|onz|amoniak|chlor|kwas'),
+      'ekologiczne': plWord('ekologiczn[a-ząćęłńóśźż]*|plama\\s+oleju|ropopochodn[a-ząćęłńóśźż]*|wyciek\\s+paliwa|skażeni[a-ząćęłńóśźż]*'),
+      'radiacyjne': plWord('radiacyjn[a-ząćęłńóśźż]*|promieniowani[ae]|źródł[ao]\\s+promieniowania'),
+      'medyczne': plWord('medyczn[a-ząćęłńóśźż]*|izm|izolowane|nzks?|zatrzymani[a-ząćęłńóśźż]*\\s+krążenia|zasłabnięci[a-ząćęłńóśźż]*|reanimacj[a-ząćęłńóśźż]*|rko'),
+      'budowlane': plWord('budowlan[a-ząćęłńóśźż]*|zawalen[a-ząćęłńóśźż]*|osunięci[a-ząćęłńóśźż]*\\s+ściany|pęknięt[a-ząćęłńóśźż]*\\s+konstrukcj[a-ząćęłńóśźż]*'),
+      'infrastruktury komunalnej': plWord('infrastruktur[ay]\\s+komunaln[a-ząćęłńóśźż]*|awari[aę]\\s+(?:wodociąg[a-ząćęłńóśźż]*|ciepłociąg[a-ząćęłńóśźż]*|kanalizacj[a-ząćęłńóśźż]*|sieci\\s+energetycznej)'),
+    },
+    podmioty: {
+      'ZRM': plWord('zrm|pogotowi[a-ząćęłńóśźż]*\\s+ratunkow[a-ząćęłńóśźż]*|pogotowi[a-ząćęłńóśźż]*(?!\\s+(?:energetyczn|gazow|wodociągow|ciepłownicz|technicz))|karetk[a-ząćęłńóśźż]*|ambulans[a-ząćęłńóśźż]*|zesp(?:ół|ołu|oły|ołów)\\s+ratownictwa|lpr|śmigłow(?:iec|ca|ce)\\s+lpr|helikopter\\s+lpr'),
+      'Policja': plWord('policj[a-ząćęłńóśźż]*|patrol[a-ząćęłńóśźż]*\\s+policji|radiow(?:óz|ozu|ozy|ozów|ozem)|wrd|drogówk[a-ząćęłńóśźż]*'),
+      'Pogotowie Energetyczne': plWord('energetyk[a-ząćęłńóśźż]*|energetycy|pogotowi[a-ząćęłńóśźż]*\\s+energetyczn[a-ząćęłńóśźż]*|zakład[a-ząćęłńóśźż]*\\s+energetyczn[a-ząćęłńóśźż]*|tauron|energa|pge|enea|stoen'),
+      'Pogotowie Gazowe': plWord('gazowni[a-ząćęłńóśźż]*|gazownic[a-ząćęłńóśźż]*|pogotowi[a-ząćęłńóśźż]*\\s+gazow[a-ząćęłńóśźż]*|zakład[a-ząćęłńóśźż]*\\s+gazow[a-ząćęłńóśźż]*|psg|pgnig'),
+      'Służby Leśne': plWord('lasy\\s+państwowe|leśnicz[a-ząćęłńóśźż]*|leśnik[a-ząćęłńóśźż]*|nadleśnictw[a-ząćęłńóśźż]*|straż[a-ząćęłńóśźż]*\\s+leśn[a-ząćęłńóśźż]*|służb[a-ząćęłńóśźż]*\\s+leśn[a-ząćęłńóśźż]*'),
+      'Straż Gminna/Miejska': plWord('straż[a-ząćęłńóśźż]*\\s+(?:miejsk[a-ząćęłńóśźż]*|gminn[a-ząćęłńóśźż]*)|strażnic[a-ząćęłńóśźż]*\\s+(?:miejsc[a-ząćęłńóśźż]*|gminn[a-ząćęłńóśźż]*)'),
+      'Wojsko': plWord('wojsk[a-ząćęłńóśźż]*|żołnierz[a-ząćęłńóśźż]*|żandarmeri[a-ząćęłńóśźż]*|żw|wot|obron[a-ząćęłńóśźż]*\\s+terytorialn[a-ząćęłńóśźż]*'),
+      'WIOŚ': plWord('wioś|wios|inspekcj[a-ząćęłńóśźż]*\\s+ochrony\\s+środowiska|inspektor(?:at[a-ząćęłńóśźż]*)?\\s+ochrony\\s+środowiska'),
+      'Inne służby pomocnicze': plWord('zarządc[a-ząćęłńóśźż]*\\s+drogi|gddkia|zdm|służb[a-ząćęłńóśźż]*\\s+komunaln[a-ząćęłńóśźż]*|pogotowi[a-ząćęłńóśźż]*\\s+(?:wodociągow[a-ząćęłńóśźż]*|ciepłownicz[a-ząćęłńóśźż]*)|wodociąg[a-ząćęłńóśźż]*|pomoc[a-ząćęłńóśźż]*\\s+drogow[a-ząćęłńóśźż]*|lawet[a-ząćęłńóśźż]*|weterynarz[a-ząćęłńóśźż]*|nadz[óo]r[a-ząćęłńóśźż]*\\s+budowlan[a-ząćęłńóśźż]*|pinb|prokurat[a-ząćęłńóśźż]*|koroner[a-ząćęłńóśźż]*|straż[a-ząćęłńóśźż]*\\s+ochrony\\s+kolei|sok'),
+    },
+    dzialania: {
+      'Podawanie środków gaśniczych w natarciu': plWord('w\\s+natarciu|podano\\s+\\d*\\s*prąd[a-ząćęłńóśźż]*|gaszen[a-ząćęłńóśźż]*|ugaszono'),
+      'Podawanie środków gaśniczych w obronie': plWord('w\\s+obronie|obron[aęy]\\s+sąsiedni[a-ząćęłńóśźż]*'),
+      'Zabezpieczenie miejsca zdarzenia': plWord('zabezpiecz[a-ząćęłńóśźż]*\\s+miejsc[a-ząćęłńóśźż]*|zabezpieczeni[a-ząćęłńóśźż]*\\s+terenu|kierowani[a-ząćęłńóśźż]*\\s+ruchem|wahadłow[a-ząćęłńóśźż]*'),
+      'Wykonanie dostępu do osób': plWord('wykonan[a-ząćęłńóśźż]*\\s+dostępu|uwalnian[a-ząćęłńóśźż]*\\s+poszkodowan[a-ząćęłńóśźż]*|wycinani[a-ząćęłńóśźż]*\\s+drzwi|odginani[a-ząćęłńóśźż]*\\s+dachu'),
+      'Ewakuacja ludzi': plWord('ewakuacj[a-ząćęłńóśźż]*\\s+(?:ludzi|osób|mieszkańców)|ewakuowano\\s+\\d*\\s*os[óo]b'),
+      'Oddymianie, przewietrzanie': plWord('oddymian[a-ząćęłńóśźż]*|przewietrzan[a-ząćęłńóśźż]*|wentylacj[a-ząćęłńóśźż]*\\s+nadciśnieniow[a-ząćęłńóśźż]*'),
+      'Neutralizacja, sorpcja': plWord('sorpcj[a-ząćęłńóśźż]*|neutralizacj[a-ząćęłńóśźż]*|zasypano\\s+sorbent[a-ząćęłńóśźż]*|zebrano\\s+sorbent[a-ząćęłńóśźż]*|plam[a-ząćęłńóśźż]*\\s+oleju'),
+      'Wypompowywanie wody': plWord('wypompow[a-ząćęłńóśźż]*|odpompow[a-ząćęłńóśźż]*|pompowan[a-ząćęłńóśźż]*\\s+wody'),
+      'Wycinanie, usuwanie drzew': plWord('wycinan[a-ząćęłńóśźż]*\\s+drzew|pocięto\\s+(?:drzewo|konar)|usunięto\\s+(?:drzewo|wiatrołom)'),
+      'Otwieranie pomieszczeń': plWord('otwarci[a-ząćęłńóśźż]*\\s+(?:mieszkania|drzwi|pomieszczen[a-ząćęłńóśźż]*)|wyważen[a-ząćęłńóśźż]*\\s+drzwi'),
+      'Rozcinanie, rozginanie konstrukcji': plWord('rozcinan[a-ząćęłńóśźż]*|rozginan[a-ząćęłńóśźż]*|rozpierani[a-ząćęłńóśźż]*'),
+      'Prace rozbiórkowe': plWord('rozbiórk[a-ząćęłńóśźż]*|rozebrano\\s+(?:dach|ścian[a-ząćęłńóśźż]*|konstrukcj[a-ząćęłńóśźż]*)'),
+      'KPP – RKO / masaż serca': plWord('rko|masaż[a-ząćęłńóśźż]*\\s+serca|uciśnięci[a-ząćęłńóśźż]*\\s+klatki|resuscytacj[a-ząćęłńóśźż]*'),
+      'KPP – tamowanie krwotoków / opatrunki': plWord('tamowan[a-ząćęłńóśźż]*\\s+krwotok[a-ząćęłńóśźż]*|opatrun[a-ząćęłńóśźż]*|opatrzen[a-ząćęłńóśźż]*\\s+ran[a-ząćęłńóśźż]*|staz[a-ząćęłńóśźż]*'),
+      'KPP – tlenoterapia': plWord('tlenoterapi[a-ząćęłńóśźż]*|podano\\s+tlen|mask[a-ząćęłńóśźż]*\\s+z\\s+rezerwuar[a-ząćęłńóśźż]*'),
+      'KPP – unieruchamianie złamań': plWord('unieruchom[a-ząćęłńóśźż]*|szyn[a-ząćęłńóśźż]*\\s+kramer[a-ząćęłńóśźż]*|kołnierz[a-ząćęłńóśźż]*\\s+szyjn[a-ząćęłńóśźż]*|desk[a-ząćęłńóśźż]*\\s+ortopedyczn[a-ząćęłńóśźż]*'),
+      'KPP – wsparcie psychiczne': plWord('wsparci[a-ząćęłńóśźż]*\\s+psychiczn[a-ząćęłńóśźż]*'),
+      'KPP – termoizolacja': plWord('termoizolacj[a-ząćęłńóśźż]*|foli[a-ząćęłńóśźż]*\\s+nrc|koc[a-ząćęłńóśźż]*\\s+termiczn[a-ząćęłńóśźż]*'),
+    },
+    sprzet: {
+      'Aparaty ochrony układu oddechowego': plWord('odo|aouo|aparat[a-ząćęłńóśźż]*\\s+(?:powietrzn[a-ząćęłńóśźż]*|oddechow[a-ząćęłńóśźż]*|odo)'),
+      'Narzędzia hydrauliczne': plWord('hydraulik[a-ząćęłńóśźż]*|narzędzi[a-ząćęłńóśźż]*\\s+hydrauliczn[a-ząćęłńóśźż]*|nożyc[a-ząćęłńóśźż]*|rozpierak[a-ząćęłńóśźż]*|lukas|weber|holmatro'),
+      'Urządzenia pomiarowe': plWord('detektor[a-ząćęłńóśźż]*|miernik[a-ząćęłńóśźż]*|kamer[a-ząćęłńóśźż]*\\s+termowizyjn[a-ząćęłńóśźż]*|termowizj[a-ząćęłńóśźż]*|pirometr[a-ząćęłńóśźż]*|explosimetr'),
+      'Podręczny sprzęt gaśniczy': plWord('gaśnic[a-ząćęłńóśźż]*|tłumic[a-ząćęłńóśźż]*|hydronetk[a-ząćęłńóśźż]*'),
+      'Podręczny sprzęt burzący': plWord('hooligan[a-ząćęłńóśźż]*|łom[a-ząćęłńóśźż]*|bosak[a-ząćęłńóśźż]*|siekier[a-ząćęłńóśźż]*|sprzęt[a-ząćęłńóśźż]*\\s+burząc[a-ząćęłńóśźż]*'),
+      'Mechaniczne piły do drewna': plWord('pilark[a-ząćęłńóśźż]*|pił[a-ząćęłńóśźż]*\\s+(?:spalinow[a-ząćęłńóśźż]*|łańcuchow[a-ząćęłńóśźż]*|do\\s+drewna)'),
+      'Mechaniczne piły do betonu i stali': plWord('przecinark[a-ząćęłńóśźż]*|pił[a-ząćęłńóśźż]*\\s+do\\s+(?:stali|betonu)|tarczówk[a-ząćęłńóśźż]*'),
+      'Pompy szlamowe / pożarnicze': plWord('pomp[a-ząćęłńóśźż]*\\s+(?:szlamow[a-ząćęłńóśźż]*|pływając[a-ząćęłńóśźż]*|zanurzeniow[a-ząćęłńóśźż]*|pożarnicz[a-ząćęłńóśźż]*)|motopomp[a-ząćęłńóśźż]*|niagara'),
+      'Drabiny przenośne': plWord('drabin[a-ząćęłńóśźż]*\\s+(?:przenośn[a-ząćęłńóśźż]*|nasadkow[a-ząćęłńóśźż]*|wysuwn[a-ząćęłńóśźż]*|dwuprzęsłow[a-ząćęłńóśźż]*)'),
+      'Drabiny mechaniczne i podnośniki': plWord('drabin[a-ząćęłńóśźż]*\\s+mechaniczn[a-ząćęłńóśźż]*|podnośnik[a-ząćęłńóśźż]*|sd-?\\d+|sh-?\\d+|scd'),
+      'Agregaty prądotwórcze': plWord('agregat[a-ząćęłńóśźż]*\\s+prądotwórcz[a-ząćęłńóśźż]*'),
+      'Sprzęt oświetleniowy': plWord('maszt[a-ząćęłńóśźż]*\\s+oświetleniow[a-ząćęłńóśźż]*|najaśnic[a-ząćęłńóśźż]*|oświetlen[a-ząćęłńóśźż]*\\s+terenu'),
+      'Zestaw opatrunkowy / sprzęt medyczny': plWord('torb[a-ząćęłńóśźż]*\\s+r1|psp\\s*r1|zestaw[a-ząćęłńóśźż]*\\s+opatrunkow[a-ząćęłńóśźż]*|aed|defibrylator[a-ząćęłńóśźż]*|deska\\s+ortopedyczn[a-ząćęłńóśźż]*|worek\\s+ambu'),
+    },
+    miejsca: {
+      'Wewnątrz obiektów w piwnicach': plWord('w\\s+piwnic[a-ząćęłńóśźż]*|piwnic[ayę]|suteren[a-ząćęłńóśźż]*|kotłowni[a-ząćęłńóśźż]*\\s+w\\s+piwnicy'),
+      'Wewnątrz obiektów na parterze': plWord('na\\s+parterze|parter[a-ząćęłńóśźż]*'),
+      'Wewnątrz obiektów na piętrach 1-3': plWord('(?:1|2|3|pierwszym|drugim|trzecim)\\s+piętrze'),
+      'Wewnątrz obiektów na piętrach 4-7': plWord('(?:4|5|6|7|czwartym|piątym|szóstym|siódmym)\\s+piętrze'),
+      'Na dachach, poddaszach': plWord('na\\s+dachu|dach(?:u|y|em|ów|ach|ami)?|poddasz[a-ząćęłńóśźż]*|strych[a-ząćęłńóśźż]*'),
+      'Wewnątrz szybów, kominów, wind': plWord('w\\s+kominie|przew[óo]d\\s+kominow[a-ząćęłńóśźż]*|szyb[a-ząćęłńóśźż]*\\s+wind[a-ząćęłńóśźż]*|wind[a-ząćęłńóśźż]*'),
+      'Na wysokości': plWord('na\\s+wysokości|na\\s+słupie|na\\s+drzewie|z\\s+drabiny|z\\s+podnośnika|alpinistyczn[a-ząćęłńóśźż]*'),
+      'W wykopach, na osuwiskach, zawałach': plWord('w\\s+wykopie|osuwisk[a-ząćęłńóśźż]*|zawał[a-ząćęłńóśźż]*'),
+      'Pod wodą / pod lodem': plWord('pod\\s+wodą|pod\\s+lodem|nurkow[a-ząćęłńóśźż]*'),
+    },
+    zrodlaWody: {
+      'Hydranty zewnętrzne': plWord('hydrant[a-ząćęłńóśźż]*(?:\\s+(?:zewnętrzn[a-ząćęłńóśźż]*|nadziemn[a-ząćęłńóśźż]*|podziemn[a-ząćęłńóśźż]*))?'),
+      'Zbiorniki naturalne': plWord('rzek[aię]|staw[a-ząćęłńóśźż]*|jezior[a-ząćęłńóśźż]*|potok[a-ząćęłńóśźż]*|ciek[a-ząćęłńóśźż]*\\s+wodn[a-ząćęłńóśźż]*'),
+      'Zbiorniki sztuczne': plWord('zbiornik[a-ząćęłńóśźż]*\\s+(?:ppoz|ppoż|przeciwpożarow[a-ząćęłńóśźż]*|sztuczn[a-ząćęłńóśźż]*|retencyjn[a-ząćęłńóśźż]*)|basen[a-ząćęłńóśźż]*'),
+    },
+  },
+
+  fireSizes: ['Mały', 'Średni', 'Duży', 'Bardzo duży'],
+  mzSizes: ['Małe', 'Lokalne', 'Średnie', 'Duże', 'Gigantyczne / klęska żywiołowa'],
+  fireObjectTypes: ['Dom jednorodzinny', 'Budynek wielorodzinny', 'Budynki gospodarcze', 'Obiekt przemysłowy', 'Obiekt publiczny', 'Sklep', 'Hotel', 'Szpital', 'Biurowiec', 'Magazyn', 'Hala produkcyjna', 'Las / teren leśny', 'Pole / łąka', 'Śmieci / składowisko', 'Pojazd', 'Inny'],
+  fireCauses: ['Paliwa i materiały łatwopalne', 'Urządzenia grzewcze', 'Urządzenia elektryczne', 'Nieostrożność', 'Celowe podpalenie', 'Piorun', 'Samozapłon', 'Przyczyna techniczna', 'Nieustalona'],
+  mzCauses: ['Warunki atmosferyczne', 'Awaria infrastruktury', 'Awaria pojazdu', 'Kolizja / wypadek', 'Wyciek substancji', 'Przyczyna budowlana', 'Interwencja medyczna', 'Zdarzenie przestępcze', 'Nieustalona'],
+};

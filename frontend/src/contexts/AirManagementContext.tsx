@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import { Platform, Vibration } from 'react-native';
 import { Rota, AppTemplate } from '../types/air-management';
-import { APP_TEMPLATE_STORAGE_KEY, createDefaultTemplate, createStandardRota, createRitRota, getForecast, PAL } from '../utils/air-management';
+import { APP_TEMPLATE_STORAGE_KEY, createDefaultTemplate, createStandardRota, createRitRota, getForecast, getRotaPressureModel, PAL } from '../utils/air-management';
 
 // Próg alertu 170 bar
 const LOW_PRESSURE_ALERT_THRESHOLD = 170;
@@ -35,12 +35,13 @@ interface AirManagementContextType extends AirManagementState {
   setRotas: React.Dispatch<React.SetStateAction<Rota[]>>;
   addRota: () => void;
   activateRit: () => void;
-  clearAllData: () => void;
+  clearAllData: () => Promise<void>;
   startActionTime: () => void;
   resetLowPressureAlert: (rotaId: string) => void;
   rotasWithLowPressureAlert: string[];
-  // Nowa funkcja do planowania powiadomień
+  // Planowanie i anulowanie powiadomień dla roty
   scheduleRotaNotifications: (rota: Rota) => Promise<void>;
+  cancelRotaNotifications: (rotaId: string) => Promise<void>;
 }
 
 const AirManagementContext = createContext<AirManagementContextType | null>(null);
@@ -70,54 +71,59 @@ async function setupNotificationChannel(): Promise<void> {
   }
 }
 
-// Funkcja do obliczania czasu osiągnięcia danego ciśnienia
-function calculateTimeToReachPressure(
-  currentPressure: number,
-  targetPressure: number,
-  consumptionRateBarPerMin: number,
-  entryTimestamp: number,
-): number | null {
-  if (!consumptionRateBarPerMin || consumptionRateBarPerMin <= 0) {
-    // Domyślne zużycie ~7.35 bar/min (50 l/min dla butli 6.8L)
-    consumptionRateBarPerMin = 50 / 6.8;
-  }
-  
-  const pressureDrop = currentPressure - targetPressure;
-  if (pressureDrop <= 0) return null; // Już poniżej progu
-  
-  const minutesToTarget = pressureDrop / consumptionRateBarPerMin;
-  const msToTarget = minutesToTarget * 60 * 1000;
-  
-  return entryTimestamp + msToTarget;
+// Kolejka serializująca operacje na zaplanowanych powiadomieniach i AsyncStorage
+// Eliminuje wyścigi przy równoczesnym planowaniu/anulowaniu dla tej samej roty.
+let notificationOpsQueue: Promise<void> = Promise.resolve();
+
+function enqueueNotificationOp<T>(operation: () => Promise<T>): Promise<T> {
+  const run = notificationOpsQueue.then(operation, operation);
+  notificationOpsQueue = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
 }
 
-// Funkcja do anulowania zaplanowanych powiadomień dla roty
-async function cancelScheduledNotificationsForRota(rotaId: string): Promise<void> {
+// Funkcja do anulowania zaplanowanych powiadomień dla roty (wszystkich lub konkretnego typu)
+async function cancelScheduledNotificationsForRotaInternal(
+  rotaId: string,
+  type?: ScheduledNotification['type'],
+): Promise<void> {
   try {
     const stored = await AsyncStorage.getItem(SCHEDULED_NOTIFICATIONS_KEY);
     const scheduled: ScheduledNotification[] = stored ? JSON.parse(stored) : [];
-    
-    const toCancel = scheduled.filter(n => n.rotaId === rotaId);
-    const remaining = scheduled.filter(n => n.rotaId !== rotaId);
-    
+
+    const matches = (n: ScheduledNotification) =>
+      n.rotaId === rotaId && (type ? n.type === type : true);
+
+    const toCancel = scheduled.filter(matches);
+    const remaining = scheduled.filter((n) => !matches(n));
+
     for (const notification of toCancel) {
       try {
         await Notifications.cancelScheduledNotificationAsync(notification.notificationId);
       } catch {}
     }
-    
+
     await AsyncStorage.setItem(SCHEDULED_NOTIFICATIONS_KEY, JSON.stringify(remaining));
   } catch {}
 }
 
-// Funkcja do zapisywania zaplanowanego powiadomienia
-async function saveScheduledNotification(notification: ScheduledNotification): Promise<void> {
+// Funkcja do zapisywania zaplanowanego powiadomienia (wywoływana wewnątrz kolejki)
+async function saveScheduledNotificationInternal(notification: ScheduledNotification): Promise<void> {
   try {
     const stored = await AsyncStorage.getItem(SCHEDULED_NOTIFICATIONS_KEY);
     const scheduled: ScheduledNotification[] = stored ? JSON.parse(stored) : [];
     scheduled.push(notification);
     await AsyncStorage.setItem(SCHEDULED_NOTIFICATIONS_KEY, JSON.stringify(scheduled));
   } catch {}
+}
+
+function cancelScheduledNotificationsForRota(
+  rotaId: string,
+  type?: ScheduledNotification['type'],
+): Promise<void> {
+  return enqueueNotificationOp(() => cancelScheduledNotificationsForRotaInternal(rotaId, type));
 }
 
 export function AirManagementProvider({ children }: { children: React.ReactNode }) {
@@ -137,25 +143,28 @@ export function AirManagementProvider({ children }: { children: React.ReactNode 
   // Setup notifications - MUSI być przed planowaniem powiadomień
   useEffect(() => {
     const initNotifications = async () => {
-      // 1. Ustaw handler
-      Notifications.setNotificationHandler({
-        handleNotification: async () => ({
-          shouldPlaySound: true,
-          shouldSetBadge: true,
-          shouldShowBanner: true,
-          shouldShowList: true,
-          priority: Notifications.AndroidNotificationPriority.MAX,
-        }),
-      });
+      if (Platform.OS === 'web') return;
+      try {
+        // 1. Ustaw handler
+        Notifications.setNotificationHandler({
+          handleNotification: async () => ({
+            shouldPlaySound: true,
+            shouldSetBadge: true,
+            shouldShowBanner: true,
+            shouldShowList: true,
+            priority: Notifications.AndroidNotificationPriority.MAX,
+          }),
+        });
 
-      // 2. Utwórz kanał Android (PRZED planowaniem powiadomień)
-      await setupNotificationChannel();
-      notificationChannelReady.current = true;
+        // 2. Utwórz kanał Android (PRZED planowaniem powiadomień)
+        await setupNotificationChannel();
+        notificationChannelReady.current = true;
 
-      // 3. Poproś o uprawnienia
-      if (Platform.OS !== 'web') {
+        // 3. Poproś o uprawnienia
         const { status } = await Notifications.requestPermissionsAsync();
         console.log('[NOTIFICATIONS] Permission status:', status);
+      } catch (err) {
+        console.error('[NOTIFICATIONS] Initialization failed:', err);
       }
     };
 
@@ -224,274 +233,294 @@ export function AirManagementProvider({ children }: { children: React.ReactNode 
     }
   }, [rotas, actionStartTimestamp, actionTimeRunning, loading]);
 
-  // Funkcja do planowania powiadomień dla roty
-  // Jeśli ciśnienie już jest poniżej progu - wyślij natychmiast
-  // Jeśli jest powyżej - zaplanuj na przyszłość
+  // Funkcja do planowania powiadomień dla roty (spójna z getForecast i uwzględniająca lastControl)
   const scheduleRotaNotifications = useCallback(async (rota: Rota) => {
     if (Platform.OS === 'web') return;
     if (rota.state !== 'active' || !rota.entryTimestamp) return;
 
-    // Anuluj poprzednie powiadomienia dla tej roty
-    await cancelScheduledNotificationsForRota(rota.id);
+    await enqueueNotificationOp(async () => {
+      // Anuluj poprzednie powiadomienia dla tej roty (oba typy, bo przeplanowujemy komplet)
+      await cancelScheduledNotificationsForRotaInternal(rota.id);
 
-    const currentPressure = rota.selectedPressure;
-    const consumptionRate = rota.consumptionRateBarPerMin || (50 / rota.bottleVolume);
-    const entryTimestamp = rota.entryTimestamp;
+      const currentNow = Date.now();
+      const model = getRotaPressureModel(rota, currentNow);
+      if (!model) return;
 
-    // Oblicz czas od wejścia do teraz
-    const elapsedMs = Date.now() - entryTimestamp;
-    const elapsedMin = elapsedMs / 60000;
-    const estimatedCurrentPressure = currentPressure - (consumptionRate * elapsedMin);
+      const { estimatedPressure: estimatedCurrentPressure, consumptionRateBarPerMin: consumptionRate } = model;
 
-    console.log(`[AIR] Scheduling notifications for ${rota.label}:`);
-    console.log(`  - Initial pressure: ${currentPressure} bar`);
-    console.log(`  - Consumption rate: ${consumptionRate.toFixed(2)} bar/min`);
-    console.log(`  - Estimated pressure now: ${estimatedCurrentPressure.toFixed(1)} bar`);
+      console.log(`[AIR] Scheduling notifications for ${rota.label}:`);
+      console.log(`  - Base: ${rota.lastControl ? `control ${rota.lastControl.pressure} bar` : `initial ${rota.selectedPressure} bar`}`);
+      console.log(`  - Consumption rate: ${consumptionRate.toFixed(2)} bar/min`);
+      console.log(`  - Estimated pressure now: ${estimatedCurrentPressure.toFixed(1)} bar`);
 
-    // 1. Powiadomienie 170 bar - tylko jeśli jeszcze nie było wysłane
-    if (estimatedCurrentPressure <= LOW_PRESSURE_ALERT_THRESHOLD) {
-      // Ciśnienie już poniżej 170 bar
-      if (!rota.lowPressureAlertShown) {
-        // Jeszcze nie było powiadomienia - wyślij natychmiast
-        console.log(`  ⚡ 170bar: sending immediately (already at ${estimatedCurrentPressure.toFixed(0)} bar)`);
+      // 1. Powiadomienie 170 bar - tylko jeśli jeszcze nie było wysłane
+      if (estimatedCurrentPressure <= LOW_PRESSURE_ALERT_THRESHOLD) {
+        if (!rota.lowPressureAlertShown && !lowPressureNotifiedRef.current.has(rota.id)) {
+          // Oznacz synchronicznie przed await, aby pętla 1s nie zdublowała alertu
+          lowPressureNotifiedRef.current.add(rota.id);
+          setRotasWithLowPressureAlert((prev) => (prev.includes(rota.id) ? prev : [...prev, rota.id]));
+          setRotas((currentRotas) =>
+            currentRotas.map((r) =>
+              r.id === rota.id ? { ...r, lowPressureAlertShown: true } : r,
+            ),
+          );
+          console.log(`  ⚡ 170bar: sending immediately (already at ${estimatedCurrentPressure.toFixed(0)} bar)`);
+          try {
+            await Notifications.scheduleNotificationAsync({
+              content: {
+                title: '⚠️ Sprawdź ciśnienie!',
+                body: `${rota.label} - ciśnienie spadło do ${Math.round(estimatedCurrentPressure)} bar`,
+                sound: 'default',
+                priority: Notifications.AndroidNotificationPriority.MAX,
+                data: { rotaId: rota.id, type: '170bar' },
+              },
+              trigger: Platform.OS === 'android'
+                ? { channelId: 'air-management-alerts' }
+                : null,
+            });
+          } catch (err) {
+            console.error('  ✗ Failed to send immediate 170bar notification:', err);
+          }
+        } else {
+          console.log(`  - 170bar: already notified, skipping`);
+        }
+      } else {
+        const minutesTo170 = (estimatedCurrentPressure - LOW_PRESSURE_ALERT_THRESHOLD) / consumptionRate;
+        const secondsUntil170 = Math.max(5, Math.floor(minutesTo170 * 60));
+
+        console.log(`  → 170bar in ${minutesTo170.toFixed(1)} min (${secondsUntil170}s)`);
+
         try {
-          await Notifications.scheduleNotificationAsync({
+          const targetDate = new Date(currentNow + secondsUntil170 * 1000);
+
+          const trigger: Notifications.NotificationTriggerInput = Platform.OS === 'android'
+            ? {
+                type: Notifications.SchedulableTriggerInputTypes.DATE,
+                date: targetDate,
+                channelId: 'air-management-alerts',
+              }
+            : {
+                type: Notifications.SchedulableTriggerInputTypes.DATE,
+                date: targetDate,
+              };
+
+          const notificationId = await Notifications.scheduleNotificationAsync({
             content: {
               title: '⚠️ Sprawdź ciśnienie!',
-              body: `${rota.label} - ciśnienie spadło do ${Math.round(estimatedCurrentPressure)} bar`,
+              body: `${rota.label} - szacowane ciśnienie: 170 bar`,
               sound: 'default',
               priority: Notifications.AndroidNotificationPriority.MAX,
               data: { rotaId: rota.id, type: '170bar' },
             },
-            trigger: Platform.OS === 'android' 
-              ? { channelId: 'air-management-alerts' } 
-              : null,
+            trigger,
           });
+
+          await saveScheduledNotificationInternal({
+            rotaId: rota.id,
+            notificationId,
+            type: '170bar',
+            scheduledFor: targetDate.getTime(),
+          });
+
+          console.log(`  ✓ 170bar scheduled for ${targetDate.toLocaleTimeString()}`);
         } catch (err) {
-          console.error('  ✗ Failed to send immediate 170bar notification:', err);
-        }
-      } else {
-        console.log(`  - 170bar: already notified, skipping`);
-      }
-    } else {
-      // Ciśnienie powyżej 170 bar - zaplanuj na przyszłość
-      const minutesTo170 = (estimatedCurrentPressure - LOW_PRESSURE_ALERT_THRESHOLD) / consumptionRate;
-      const secondsUntil170 = Math.max(5, Math.floor(minutesTo170 * 60));
-      
-      console.log(`  → 170bar in ${minutesTo170.toFixed(1)} min (${secondsUntil170}s)`);
-      
-      try {
-        const targetDate = new Date(Date.now() + secondsUntil170 * 1000);
-        
-        const trigger: Notifications.NotificationTriggerInput = Platform.OS === 'android'
-          ? {
-              type: Notifications.SchedulableTriggerInputTypes.DATE,
-              date: targetDate,
-              channelId: 'air-management-alerts',
-            }
-          : {
-              type: Notifications.SchedulableTriggerInputTypes.DATE,
-              date: targetDate,
-            };
-
-        const notificationId = await Notifications.scheduleNotificationAsync({
-          content: {
-            title: '⚠️ Sprawdź ciśnienie!',
-            body: `${rota.label} - szacowane ciśnienie: 170 bar`,
-            sound: 'default',
-            priority: Notifications.AndroidNotificationPriority.MAX,
-            data: { rotaId: rota.id, type: '170bar' },
-          },
-          trigger,
-        });
-
-        await saveScheduledNotification({
-          rotaId: rota.id,
-          notificationId,
-          type: '170bar',
-          scheduledFor: Date.now() + secondsUntil170 * 1000,
-        });
-
-        console.log(`  ✓ 170bar scheduled for ${targetDate.toLocaleTimeString()}`);
-      } catch (err) {
-        console.error('  ✗ Failed to schedule 170bar notification:', err);
-      }
-    }
-
-    // 2. Powiadomienie 50 bar (alarm)
-    if (estimatedCurrentPressure <= ALARM_THRESHOLD) {
-      // Ciśnienie już poniżej 50 bar - wyślij natychmiast
-      console.log(`  ⚡ 50bar ALARM: sending immediately (already at ${estimatedCurrentPressure.toFixed(0)} bar)`);
-      try {
-        await Notifications.scheduleNotificationAsync({
-          content: {
-            title: '🚨 ALARM ROTY!',
-            body: `${rota.label} - ciśnienie ${Math.round(estimatedCurrentPressure)} bar!`,
-            sound: 'default',
-            priority: Notifications.AndroidNotificationPriority.MAX,
-            data: { rotaId: rota.id, type: '50bar' },
-          },
-          trigger: Platform.OS === 'android' 
-            ? { channelId: 'air-management-alerts' } 
-            : null,
-        });
-      } catch (err) {
-        console.error('  ✗ Failed to send immediate 50bar notification:', err);
-      }
-    } else {
-      // Ciśnienie powyżej 50 bar - zaplanuj na przyszłość
-      const minutesTo50 = (estimatedCurrentPressure - ALARM_THRESHOLD) / consumptionRate;
-      const secondsUntil50 = Math.max(5, Math.floor(minutesTo50 * 60));
-      
-      console.log(`  → 50bar in ${minutesTo50.toFixed(1)} min (${secondsUntil50}s)`);
-      
-      try {
-        const targetDate = new Date(Date.now() + secondsUntil50 * 1000);
-        
-        const trigger: Notifications.NotificationTriggerInput = Platform.OS === 'android'
-          ? {
-              type: Notifications.SchedulableTriggerInputTypes.DATE,
-              date: targetDate,
-              channelId: 'air-management-alerts',
-            }
-          : {
-              type: Notifications.SchedulableTriggerInputTypes.DATE,
-              date: targetDate,
-            };
-
-        const notificationId = await Notifications.scheduleNotificationAsync({
-          content: {
-            title: '🚨 ALARM ROTY!',
-            body: `${rota.label} - ciśnienie osiągnęło 50 bar!`,
-            sound: 'default',
-            priority: Notifications.AndroidNotificationPriority.MAX,
-            data: { rotaId: rota.id, type: '50bar' },
-          },
-          trigger,
-        });
-
-        await saveScheduledNotification({
-          rotaId: rota.id,
-          notificationId,
-          type: '50bar',
-          scheduledFor: Date.now() + secondsUntil50 * 1000,
-        });
-
-        console.log(`  ✓ 50bar scheduled for ${targetDate.toLocaleTimeString()}`);
-      } catch (err) {
-        console.error('  ✗ Failed to schedule 50bar notification:', err);
-      }
-    }
-  }, []);
-
-  // Monitorowanie na żywo (gdy aplikacja jest aktywna)
-  // Wysyła powiadomienie NATYCHMIAST gdy ciśnienie spadnie poniżej progu
-  useEffect(() => {
-    const checkLowPressureAlerts = async () => {
-      const newAlertsToAdd: string[] = [];
-      
-      for (const rota of rotas) {
-        if (rota.state !== 'active') continue;
-        
-        const forecast = getForecast(rota, now);
-        const estimatedPressure = forecast.estimatedPressureValue;
-        
-        if (estimatedPressure === null || estimatedPressure === undefined) continue;
-        
-        // Sprawdzanie 170 bar
-        if (estimatedPressure <= LOW_PRESSURE_ALERT_THRESHOLD) {
-          if (!lowPressureNotifiedRef.current.has(rota.id) && !rota.lowPressureAlertShown) {
-            // Wibracja + powiadomienie natychmiast
-            if (Platform.OS !== 'web') {
-              Vibration.vibrate([0, 500, 200, 500]);
-              
-              // Anuluj zaplanowane powiadomienia i wyślij natychmiast
-              await cancelScheduledNotificationsForRota(rota.id);
-              
-              try {
-                await Notifications.scheduleNotificationAsync({
-                  content: {
-                    title: '⚠️ Sprawdź ciśnienie!',
-                    body: `${rota.label} - ciśnienie ${Math.round(estimatedPressure)} bar`,
-                    sound: 'default',
-                    priority: Notifications.AndroidNotificationPriority.MAX,
-                    data: { rotaId: rota.id, type: '170bar' },
-                  },
-                  trigger: Platform.OS === 'android' 
-                    ? { channelId: 'air-management-alerts' } 
-                    : null,
-                });
-              } catch (err) {
-                console.error('Failed to send 170bar notification:', err);
-              }
-            }
-            
-            lowPressureNotifiedRef.current.add(rota.id);
-            newAlertsToAdd.push(rota.id);
-            
-            setRotas((currentRotas) =>
-              currentRotas.map((r) =>
-                r.id === rota.id ? { ...r, lowPressureAlertShown: true } : r
-              )
-            );
-          } else if (rota.lowPressureAlertShown && !rotasWithLowPressureAlert.includes(rota.id)) {
-            newAlertsToAdd.push(rota.id);
-          }
+          console.error('  ✗ Failed to schedule 170bar notification:', err);
         }
       }
-      
-      if (newAlertsToAdd.length > 0) {
-        setRotasWithLowPressureAlert((prev) => {
-          const combined = new Set([...prev, ...newAlertsToAdd]);
-          return Array.from(combined);
-        });
-      }
-    };
 
-    checkLowPressureAlerts();
-  }, [now, rotas, rotasWithLowPressureAlert]);
-
-  // Check 50 bar alarm - wysyła powiadomienie NATYCHMIAST gdy ciśnienie spadnie
-  useEffect(() => {
-    const checkAlarmNotifications = async () => {
-      const activeAlarms = rotas
-        .filter((rota) => rota.state === 'active' && getForecast(rota, now).alarmReached)
-        .map((rota) => rota.id);
-
-      for (const rotaId of activeAlarms) {
-        if (!notifiedRotaIdsRef.current.includes(rotaId) && Platform.OS !== 'web') {
-          const rota = rotas.find(r => r.id === rotaId);
-          
-          // Wibracja alarm
-          Vibration.vibrate([0, 500, 500, 500, 500, 500]);
-          
-          // Anuluj zaplanowane i wyślij powiadomienie natychmiast
-          await cancelScheduledNotificationsForRota(rotaId);
-          
+      // 2. Powiadomienie 50 bar (alarm)
+      if (estimatedCurrentPressure <= ALARM_THRESHOLD) {
+        if (!notifiedRotaIdsRef.current.includes(rota.id)) {
+          notifiedRotaIdsRef.current = [...notifiedRotaIdsRef.current, rota.id];
+          console.log(`  ⚡ 50bar ALARM: sending immediately (already at ${estimatedCurrentPressure.toFixed(0)} bar)`);
           try {
-            const forecast = getForecast(rota!, now);
             await Notifications.scheduleNotificationAsync({
               content: {
                 title: '🚨 ALARM ROTY!',
-                body: `${rota?.label || 'Rota'} - ciśnienie ${Math.round(forecast.estimatedPressureValue || 50)} bar!`,
+                body: `${rota.label} - ciśnienie ${Math.round(estimatedCurrentPressure)} bar!`,
                 sound: 'default',
                 priority: Notifications.AndroidNotificationPriority.MAX,
-                data: { rotaId, type: '50bar' },
+                data: { rotaId: rota.id, type: '50bar' },
               },
-              trigger: Platform.OS === 'android' 
-                ? { channelId: 'air-management-alerts' } 
+              trigger: Platform.OS === 'android'
+                ? { channelId: 'air-management-alerts' }
+                : null,
+            });
+          } catch (err) {
+            console.error('  ✗ Failed to send immediate 50bar notification:', err);
+          }
+        }
+      } else {
+        notifiedRotaIdsRef.current = notifiedRotaIdsRef.current.filter((id) => id !== rota.id);
+        const minutesTo50 = (estimatedCurrentPressure - ALARM_THRESHOLD) / consumptionRate;
+        const secondsUntil50 = Math.max(5, Math.floor(minutesTo50 * 60));
+
+        console.log(`  → 50bar in ${minutesTo50.toFixed(1)} min (${secondsUntil50}s)`);
+
+        try {
+          const targetDate = new Date(currentNow + secondsUntil50 * 1000);
+
+          const trigger: Notifications.NotificationTriggerInput = Platform.OS === 'android'
+            ? {
+                type: Notifications.SchedulableTriggerInputTypes.DATE,
+                date: targetDate,
+                channelId: 'air-management-alerts',
+              }
+            : {
+                type: Notifications.SchedulableTriggerInputTypes.DATE,
+                date: targetDate,
+              };
+
+          const notificationId = await Notifications.scheduleNotificationAsync({
+            content: {
+              title: '🚨 ALARM ROTY!',
+              body: `${rota.label} - ciśnienie osiągnęło 50 bar!`,
+              sound: 'default',
+              priority: Notifications.AndroidNotificationPriority.MAX,
+              data: { rotaId: rota.id, type: '50bar' },
+            },
+            trigger,
+          });
+
+          await saveScheduledNotificationInternal({
+            rotaId: rota.id,
+            notificationId,
+            type: '50bar',
+            scheduledFor: targetDate.getTime(),
+          });
+
+          console.log(`  ✓ 50bar scheduled for ${targetDate.toLocaleTimeString()}`);
+        } catch (err) {
+          console.error('  ✗ Failed to schedule 50bar notification:', err);
+        }
+      }
+    });
+  }, []);
+
+  // Anulowanie powiadomień oraz czyszczenie stanu alertów przy wyjściu lub usunięciu roty
+  const cancelRotaNotifications = useCallback(async (rotaId: string) => {
+    lowPressureNotifiedRef.current.delete(rotaId);
+    notifiedRotaIdsRef.current = notifiedRotaIdsRef.current.filter((id) => id !== rotaId);
+    setRotasWithLowPressureAlert((prev) => prev.filter((id) => id !== rotaId));
+
+    if (Platform.OS === 'web') return;
+    await cancelScheduledNotificationsForRota(rotaId);
+  }, []);
+
+  // Monitorowanie na żywo (gdy aplikacja jest aktywna)
+  // Wysyła powiadomienie NATYCHMIAST gdy ciśnienie spadnie poniżej progu 170 bar,
+  // NIE kasując zaplanowanego w tle alarmu 50 bar.
+  useEffect(() => {
+    const toNotify: { rota: Rota; estimatedPressure: number }[] = [];
+    const newAlertsToAdd: string[] = [];
+
+    for (const rota of rotas) {
+      if (rota.state !== 'active') continue;
+
+      const forecast = getForecast(rota, now);
+      const estimatedPressure = forecast.estimatedPressureValue;
+
+      if (estimatedPressure === null || estimatedPressure === undefined) continue;
+
+      if (estimatedPressure <= LOW_PRESSURE_ALERT_THRESHOLD) {
+        if (!lowPressureNotifiedRef.current.has(rota.id) && !rota.lowPressureAlertShown) {
+          // Oznacz synchronicznie PRZED operacjami async, żeby kolejny tick 1s nie zdublował alertu
+          lowPressureNotifiedRef.current.add(rota.id);
+          toNotify.push({ rota, estimatedPressure });
+          newAlertsToAdd.push(rota.id);
+        } else if (rota.lowPressureAlertShown && !rotasWithLowPressureAlert.includes(rota.id)) {
+          newAlertsToAdd.push(rota.id);
+        }
+      }
+    }
+
+    if (toNotify.length > 0) {
+      const notifiedIds = new Set(toNotify.map((item) => item.rota.id));
+      setRotas((currentRotas) =>
+        currentRotas.map((r) =>
+          notifiedIds.has(r.id) ? { ...r, lowPressureAlertShown: true } : r,
+        ),
+      );
+    }
+
+    if (newAlertsToAdd.length > 0) {
+      setRotasWithLowPressureAlert((prev) => {
+        const combined = new Set([...prev, ...newAlertsToAdd]);
+        return Array.from(combined);
+      });
+    }
+
+    if (toNotify.length > 0 && Platform.OS !== 'web') {
+      (async () => {
+        for (const { rota, estimatedPressure } of toNotify) {
+          Vibration.vibrate([0, 500, 200, 500]);
+
+          // Anuluj WYŁĄCZNIE zaplanowane powiadomienie 170bar — alarm 50bar w tle pozostaje aktywny!
+          await cancelScheduledNotificationsForRota(rota.id, '170bar');
+
+          try {
+            await Notifications.scheduleNotificationAsync({
+              content: {
+                title: '⚠️ Sprawdź ciśnienie!',
+                body: `${rota.label} - ciśnienie ${Math.round(estimatedPressure)} bar`,
+                sound: 'default',
+                priority: Notifications.AndroidNotificationPriority.MAX,
+                data: { rotaId: rota.id, type: '170bar' },
+              },
+              trigger: Platform.OS === 'android'
+                ? { channelId: 'air-management-alerts' }
+                : null,
+            });
+          } catch (err) {
+            console.error('Failed to send 170bar notification:', err);
+          }
+        }
+      })();
+    }
+  }, [now, rotas, rotasWithLowPressureAlert]);
+
+  // Check 50 bar alarm - wysyła powiadomienie NATYCHMIAST gdy ciśnienie spadnie <= 50 bar
+  useEffect(() => {
+    const activeAlarmRotas = rotas.filter(
+      (rota) => rota.state === 'active' && getForecast(rota, now).alarmReached,
+    );
+    const activeAlarmIds = activeAlarmRotas.map((rota) => rota.id);
+
+    const newlyAlarmed = activeAlarmRotas.filter(
+      (rota) => !notifiedRotaIdsRef.current.includes(rota.id),
+    );
+
+    // Zaktualizuj ref synchronicznie PRZED await, aby zapobiec duplikatom na kolejnym ticku
+    notifiedRotaIdsRef.current = activeAlarmIds;
+
+    if (newlyAlarmed.length > 0 && Platform.OS !== 'web') {
+      (async () => {
+        for (const rota of newlyAlarmed) {
+          Vibration.vibrate([0, 500, 500, 500, 500, 500]);
+
+          // Anuluj zaplanowany alarm 50bar i wyślij natychmiast
+          await cancelScheduledNotificationsForRota(rota.id, '50bar');
+
+          try {
+            const forecast = getForecast(rota, now);
+            await Notifications.scheduleNotificationAsync({
+              content: {
+                title: '🚨 ALARM ROTY!',
+                body: `${rota.label || 'Rota'} - ciśnienie ${Math.round(forecast.estimatedPressureValue ?? PAL)} bar!`,
+                sound: 'default',
+                priority: Notifications.AndroidNotificationPriority.MAX,
+                data: { rotaId: rota.id, type: '50bar' },
+              },
+              trigger: Platform.OS === 'android'
+                ? { channelId: 'air-management-alerts' }
                 : null,
             });
           } catch (err) {
             console.error('Failed to send 50bar alarm notification:', err);
           }
         }
-      }
-
-      notifiedRotaIdsRef.current = activeAlarms;
-    };
-
-    checkAlarmNotifications();
+      })();
+    }
   }, [now, rotas]);
 
   const updateRota = useCallback((rotaId: string, updater: (rota: Rota) => Rota) => {
@@ -518,7 +547,7 @@ export function AirManagementProvider({ children }: { children: React.ReactNode 
     setActionTimeRunning(true);
   }, []);
 
-  const resetLowPressureAlert = useCallback(async (rotaId: string) => {
+  const resetLowPressureAlert = useCallback((rotaId: string) => {
     setRotasWithLowPressureAlert((prev) => prev.filter((id) => id !== rotaId));
     lowPressureNotifiedRef.current.delete(rotaId);
     setRotas((currentRotas) =>
@@ -526,26 +555,24 @@ export function AirManagementProvider({ children }: { children: React.ReactNode 
         rota.id === rotaId ? { ...rota, lowPressureAlertShown: false } : rota
       )
     );
-    
-    // Przeplanuj powiadomienia po kontroli
-    const rota = rotas.find(r => r.id === rotaId);
-    if (rota) {
-      await scheduleRotaNotifications(rota);
-    }
-  }, [rotas, scheduleRotaNotifications]);
+  }, []);
 
   const clearAllData = useCallback(async () => {
-    // Anuluj wszystkie zaplanowane powiadomienia
-    try {
-      const stored = await AsyncStorage.getItem(SCHEDULED_NOTIFICATIONS_KEY);
-      const scheduled: ScheduledNotification[] = stored ? JSON.parse(stored) : [];
-      for (const notification of scheduled) {
+    // Anuluj wszystkie zaplanowane powiadomienia w kolejce
+    if (Platform.OS !== 'web') {
+      await enqueueNotificationOp(async () => {
         try {
-          await Notifications.cancelScheduledNotificationAsync(notification.notificationId);
+          const stored = await AsyncStorage.getItem(SCHEDULED_NOTIFICATIONS_KEY);
+          const scheduled: ScheduledNotification[] = stored ? JSON.parse(stored) : [];
+          for (const notification of scheduled) {
+            try {
+              await Notifications.cancelScheduledNotificationAsync(notification.notificationId);
+            } catch {}
+          }
+          await AsyncStorage.removeItem(SCHEDULED_NOTIFICATIONS_KEY);
         } catch {}
-      }
-      await AsyncStorage.removeItem(SCHEDULED_NOTIFICATIONS_KEY);
-    } catch {}
+      });
+    }
 
     const template = createDefaultTemplate();
     setRotas(template.rotas);
@@ -578,6 +605,7 @@ export function AirManagementProvider({ children }: { children: React.ReactNode 
         resetLowPressureAlert,
         rotasWithLowPressureAlert,
         scheduleRotaNotifications,
+        cancelRotaNotifications,
       }}
     >
       {children}

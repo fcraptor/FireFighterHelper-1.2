@@ -43,6 +43,13 @@ export default function AkcjaLayout() {
         }}
       />
       <Stack.Screen
+        name="notatka-kdr"
+        options={{
+          title: 'Notatka z akcji KDR',
+          headerShown: false,
+        }}
+      />
+      <Stack.Screen
         name="ratownicze-webview"
         options={{
           title: 'Wyszukiwanie',
@@ -52,6 +59,13 @@ export default function AkcjaLayout() {
         name="pdf-viewer"
         options={{
           title: 'Dokument',
+        }}
+      />
+      <Stack.Screen
+        name="historia-akcji"
+        options={{
+          title: 'Historia akcji',
+          headerShown: true,
         }}
       />
     </Stack>

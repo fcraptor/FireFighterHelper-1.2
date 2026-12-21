@@ -13,26 +13,32 @@ export default function PDFViewerScreen() {
   const resolvedUrl = Array.isArray(url) ? url[0] ?? '' : url ?? '';
 
   const openInBrowser = () => {
-    if (resolvedUrl) {
-      Linking.openURL(resolvedUrl);
-    }
+    if (!resolvedUrl) return;
+
+    const match = resolvedUrl.match(/(?:\/d\/|[?&]id=)([^/&]+)/);
+    const browserUrl = match
+      ? `https://drive.google.com/file/d/${match[1]}/view?usp=sharing`
+      : resolvedUrl;
+
+    Linking.openURL(browserUrl);
   };
 
   const pdfSource = useMemo(() => {
-    if (!resolvedUrl) {
-      return null;
-    }
+    if (!resolvedUrl) return null;
 
     const originalUrl = resolvedUrl.trim();
-    if (!originalUrl) {
-      return null;
+    if (!originalUrl) return null;
+
+    if (originalUrl.startsWith('file://')) {
+      return { uri: originalUrl, cache: false };
     }
 
-    if (originalUrl.includes('drive.google.com')) {
-      const match = originalUrl.match(/(?:id=|\/d\/)([^&/]+)/);
-      if (match) {
-        return { uri: `https://drive.google.com/file/d/${match[1]}/preview`, cache: true };
-      }
+    const match = originalUrl.match(/(?:\/d\/|[?&]id=)([^/&]+)/);
+    if (match) {
+      return {
+        uri: `https://drive.google.com/uc?export=download&id=${match[1]}`,
+        cache: true,
+      };
     }
 
     return { uri: originalUrl, cache: true };

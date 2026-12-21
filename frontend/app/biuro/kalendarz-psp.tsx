@@ -15,7 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
-import * as FileSystem from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
 
 import { useTheme } from '../../src/contexts/ThemeContext';
 import { useCalendarPsp } from '../../src/contexts/CalendarPspContext';
@@ -176,13 +176,17 @@ export default function KalendarzPspScreen() {
         result: 'tmpfile',
       });
       const finalName = `kalendarz-psp-${year}-${String(month + 1).padStart(2, '0')}.jpg`;
-      const fsAny = FileSystem as any;
-      const cacheDir = fsAny.cacheDirectory || fsAny.documentDirectory || '';
-      const dest = `${cacheDir}${finalName}`;
-      try {
-        await FileSystem.copyAsync({ from: uri, to: dest });
-      } catch {}
-      const fileToShare = dest;
+      const cacheDir = FileSystem.cacheDirectory || FileSystem.documentDirectory || '';
+      let fileToShare = uri;
+      if (cacheDir) {
+        const dest = `${cacheDir}${finalName}`;
+        try {
+          await FileSystem.copyAsync({ from: uri, to: dest });
+          fileToShare = dest;
+        } catch (copyErr) {
+          console.warn('KalendarzPsp: copyAsync failed, falling back to capture URI', copyErr);
+        }
+      }
       const sharingAvailable = await Sharing.isAvailableAsync();
       if (sharingAvailable) {
         try {

@@ -130,6 +130,22 @@ export default function AkcjaScreen() {
               <Ionicons name="chevron-forward" size={24} color={colors.textSecondary} />
             </TouchableOpacity>
 
+            <TouchableOpacity
+              style={[styles.rescueCardsButton, { backgroundColor: colors.card, borderColor: colors.border }]}
+              onPress={() => router.push('/akcja/historia-akcji' as any)}
+              activeOpacity={0.85}
+              testID="open-kdr-note-button"
+            >
+              <View style={[styles.rescueCardsIcon, { backgroundColor: colors.primary }]}> 
+                <Ionicons name="create" size={24} color="#FFFFFF" />
+              </View>
+              <View style={styles.rescueCardsContent}>
+                <Text style={[styles.rescueCardsTitle, { color: colors.text }]}>Notatka z akcji</Text>
+                <Text style={[styles.rescueCardsSubtitle, { color: colors.textSecondary }]}>Dane KDR, dyktowanie i eksport do PDF</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={24} color={colors.textSecondary} />
+            </TouchableOpacity>
+
             <Text style={[styles.sectionTitle, { color: colors.text }]}>Szybki pomocnik</Text>
             <Text style={[styles.sectionSubtitle, { color: colors.textSecondary }]}>
               Wybierz kategorię aby zobaczyć materiały

@@ -14,35 +14,47 @@ import {
 // ============================================================
 
 export const buildTreeFromFlatList = (flatNodes: KnowledgeFlatNode[]): KnowledgeNode[] => {
-  // Create a map for quick lookup
+  if (!Array.isArray(flatNodes) || flatNodes.length === 0) return [];
+
+  // Create a map for quick lookup (deduplicating duplicate IDs)
   const nodeMap = new Map<string, KnowledgeNode>();
+  const uniqueFlatNodes: KnowledgeFlatNode[] = [];
   const rootNodes: KnowledgeNode[] = [];
 
-  // First pass: create all nodes with empty children arrays
   for (const flatNode of flatNodes) {
+    if (!flatNode || !flatNode.id || nodeMap.has(flatNode.id)) continue;
     const node: KnowledgeNode = {
       ...flatNode,
       children: [],
     };
     nodeMap.set(node.id, node);
+    uniqueFlatNodes.push(flatNode);
   }
 
-  // Second pass: build parent-child relationships
-  for (const flatNode of flatNodes) {
+  const wouldCreateCycle = (childId: string, parentId: string): boolean => {
+    let cursor: string | null | undefined = parentId;
+    const seen = new Set<string>([childId]);
+    while (cursor) {
+      if (seen.has(cursor)) return true;
+      seen.add(cursor);
+      cursor = nodeMap.get(cursor)?.parent_id;
+    }
+    return false;
+  };
+
+  // Second pass: build parent-child relationships safely without cycles
+  for (const flatNode of uniqueFlatNodes) {
     const node = nodeMap.get(flatNode.id);
     if (!node) continue;
 
     if (flatNode.parent_id === null || flatNode.parent_id === '') {
-      // Root node
       rootNodes.push(node);
     } else {
-      // Child node - find parent and add to children
       const parent = nodeMap.get(flatNode.parent_id);
-      if (parent) {
+      if (parent && !wouldCreateCycle(node.id, parent.id)) {
         parent.children = parent.children || [];
         parent.children.push(node);
       } else {
-        // Parent not found, treat as root
         rootNodes.push(node);
       }
     }
@@ -174,6 +186,9 @@ export const searchKnowledgeIndex = (
       if (!allWordsMatch) {
         return { item, score: 0 };
       }
+
+      // Base score for matching searchText (including description and extension)
+      score += 1;
 
       // Exact title match (highest score)
       if (item.title.toLowerCase().includes(normalizedQuery)) {

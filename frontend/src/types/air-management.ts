@@ -21,6 +21,7 @@ export interface RotaRestoreSnapshot {
   lastControl: ControlSnapshot | null;
   consumptionRateBarPerMin: number | null;
   previousConsumptionRateLpm: number | null;
+  lowPressureAlertShown?: boolean;
 }
 
 export interface Rota {
@@ -48,4 +49,5 @@ export interface AppTemplate {
   rotas: Rota[];
   createdAt: number;
   actionStartTimestamp: number;
+  actionTimeRunning?: boolean;
 }

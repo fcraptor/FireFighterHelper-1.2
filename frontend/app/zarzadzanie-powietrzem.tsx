@@ -56,6 +56,7 @@ export default function ZarzadzaniePowietrzem() {
     resetLowPressureAlert,
     rotasWithLowPressureAlert,
     scheduleRotaNotifications,
+    cancelRotaNotifications,
   } = useAirManagement();
 
   const [inputModal, setInputModal] = useState<InputModalState>(null);
@@ -244,6 +245,8 @@ export default function ZarzadzaniePowietrzem() {
     }
 
     const elapsedSeconds = Math.max(0, Math.floor((Date.now() - (rota.entryTimestamp ?? Date.now())) / 1000));
+    // Anuluj zaplanowane powiadomienia OS przy wyjściu roty ze strefy
+    void cancelRotaNotifications(rota.id);
     updateRota(rota.id, (currentRota) => ({
       ...currentRota,
       state: 'exited',
@@ -263,6 +266,7 @@ export default function ZarzadzaniePowietrzem() {
         lastControl: currentRota.lastControl,
         consumptionRateBarPerMin: currentRota.consumptionRateBarPerMin,
         previousConsumptionRateLpm: currentRota.previousConsumptionRateLpm,
+        lowPressureAlertShown: currentRota.lowPressureAlertShown,
       },
     }));
   };
@@ -270,16 +274,22 @@ export default function ZarzadzaniePowietrzem() {
   const handleRestorePress = (rota: Rota) => {
     if (!rota.restoreSnapshot) return;
     animateLayout();
-    updateRota(rota.id, (currentRota) =>
-      currentRota.restoreSnapshot
-        ? {
-            ...currentRota.restoreSnapshot,
-            id: currentRota.id,
-            entryTimestamp: Date.now() - (currentRota.exitDurationSeconds ?? 0) * 1000,
-            restoreSnapshot: null,
-          }
-        : currentRota,
-    );
+    const restoredEntryTimestamp = Date.now() - (rota.exitDurationSeconds ?? 0) * 1000;
+    const restoredLastControl = rota.restoreSnapshot.lastControl
+      ? {
+          ...rota.restoreSnapshot.lastControl,
+          timestamp: restoredEntryTimestamp + rota.restoreSnapshot.lastControl.elapsedSeconds * 1000,
+        }
+      : null;
+    const restoredRota: Rota = {
+      ...rota.restoreSnapshot,
+      id: rota.id,
+      entryTimestamp: restoredEntryTimestamp,
+      lastControl: restoredLastControl,
+      restoreSnapshot: null,
+    };
+    updateRota(rota.id, () => restoredRota);
+    void scheduleRotaNotifications(restoredRota);
   };
 
   const handleControlPress = (rota: Rota) => {
@@ -364,6 +374,7 @@ export default function ZarzadzaniePowietrzem() {
         style: 'destructive',
         onPress: () => {
           animateLayout();
+          void cancelRotaNotifications(rota.id);
           setRotas((currentRotas) => currentRotas.filter((item) => item.id !== rota.id));
         },
       },

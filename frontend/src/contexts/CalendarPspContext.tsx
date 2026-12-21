@@ -9,6 +9,7 @@ import React, {
   ReactNode,
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 import {
   AutofillConfig,
   CalendarBackup,
@@ -18,6 +19,13 @@ import {
   ShiftNumber,
 } from '../types/calendarPsp';
 import { addDays, dateKey, getShiftForDate } from '../utils/calendarPsp';
+import {
+  deleteLocalPhoto,
+  deleteLocalPhotoFolder,
+  isLocalFileUri,
+  photoUriToRawBase64,
+  savePhotoToDisk,
+} from '../utils/localPhotoStorage';
 
 const EVENTS_KEY = 'firefighter_calendar_events';
 const NOTES_KEY = 'firefighter_calendar_notes';
@@ -41,7 +49,7 @@ interface CalendarPspState {
   setNote(date: Date, text: string): Promise<void>;
   clearNote(date: Date): Promise<void>;
 
-  setPhotoForMonth(year: number, month: number, base64: string): Promise<void>;
+  setPhotoForMonth(year: number, month: number, photoInput: string): Promise<void>;
   removePhotoForMonth(year: number, month: number): Promise<void>;
   getPhotoForMonth(year: number, month: number): string | undefined;
 
@@ -55,6 +63,7 @@ interface CalendarPspState {
   clearAllData(includeColors: boolean): Promise<void>;
 
   exportBackup(): CalendarBackup;
+  exportBackupWithPhotos(): Promise<CalendarBackup>;
   importBackup(backup: CalendarBackup): Promise<void>;
 }
 
@@ -84,25 +93,72 @@ export const CalendarPspProvider = ({ children }: { children: ReactNode }) => {
   }, [photos]);
 
   useEffect(() => {
+    const safeLoadJson = async <T,>(key: string): Promise<T | null> => {
+      try {
+        const raw = await AsyncStorage.getItem(key);
+        return raw ? (JSON.parse(raw) as T) : null;
+      } catch (err) {
+        console.error(`CalendarPsp: load error for ${key}`, err);
+        return null;
+      }
+    };
+
     (async () => {
       try {
-        const [rawEv, rawNotes, rawPhotos, rawColors, rawAuto] = await Promise.all([
-          AsyncStorage.getItem(EVENTS_KEY),
-          AsyncStorage.getItem(NOTES_KEY),
-          AsyncStorage.getItem(PHOTOS_KEY),
-          AsyncStorage.getItem(COLORS_KEY),
-          AsyncStorage.getItem(AUTOFILL_KEY),
+        const [parsedEv, parsedNotes, parsedPhotos, parsedColors, parsedAuto] = await Promise.all([
+          safeLoadJson<Record<string, EventType>>(EVENTS_KEY),
+          safeLoadJson<Record<string, string>>(NOTES_KEY),
+          safeLoadJson<Record<string, string>>(PHOTOS_KEY),
+          safeLoadJson<Partial<ShiftColors>>(COLORS_KEY),
+          safeLoadJson<AutofillConfig>(AUTOFILL_KEY),
         ]);
-        if (rawEv) setEvents(JSON.parse(rawEv));
-        if (rawNotes) setNotes(JSON.parse(rawNotes));
-        if (rawPhotos) setPhotos(JSON.parse(rawPhotos));
-        if (rawColors) {
-          const parsed = JSON.parse(rawColors);
-          setShiftColorsState({ ...DEFAULT_SHIFT_COLORS, ...parsed });
+
+        if (parsedEv && typeof parsedEv === 'object' && !Array.isArray(parsedEv)) {
+          eventsRef.current = parsedEv;
+          setEvents(parsedEv);
         }
-        if (rawAuto) setAutofillState(JSON.parse(rawAuto));
-      } catch (err) {
-        console.error('CalendarPsp: load error', err);
+        if (parsedNotes && typeof parsedNotes === 'object' && !Array.isArray(parsedNotes)) {
+          notesRef.current = parsedNotes;
+          setNotes(parsedNotes);
+        }
+        if (parsedPhotos && typeof parsedPhotos === 'object' && !Array.isArray(parsedPhotos)) {
+          let nextPhotos: Record<string, string> = { ...parsedPhotos };
+          if (Platform.OS !== 'web') {
+            let migrated = false;
+            for (const [mKey, value] of Object.entries(parsedPhotos)) {
+              if (value && !isLocalFileUri(value)) {
+                try {
+                  const fileUri = await savePhotoToDisk(
+                    'calendar_photos',
+                    `month_${mKey}_${Date.now()}.jpg`,
+                    { base64: value },
+                  );
+                  if (fileUri && isLocalFileUri(fileUri)) {
+                    nextPhotos[mKey] = fileUri;
+                    migrated = true;
+                  }
+                } catch (migErr) {
+                  console.warn(`CalendarPsp: photo migration failed for ${mKey}`, migErr);
+                }
+              }
+            }
+            if (migrated) {
+              try {
+                await AsyncStorage.setItem(PHOTOS_KEY, JSON.stringify(nextPhotos));
+              } catch (saveErr) {
+                console.warn('CalendarPsp: failed to save migrated photo URIs', saveErr);
+              }
+            }
+          }
+          photosRef.current = nextPhotos;
+          setPhotos(nextPhotos);
+        }
+        if (parsedColors && typeof parsedColors === 'object') {
+          setShiftColorsState({ ...DEFAULT_SHIFT_COLORS, ...parsedColors });
+        }
+        if (parsedAuto && typeof parsedAuto === 'object') {
+          setAutofillState(parsedAuto);
+        }
       } finally {
         setReady(true);
       }
@@ -191,18 +247,38 @@ export const CalendarPspProvider = ({ children }: { children: ReactNode }) => {
     `${year}-${String(month + 1).padStart(2, '0')}`;
 
   const setPhotoForMonth = useCallback(
-    async (year: number, month: number, base64: string) => {
-      const next = { ...photosRef.current, [monthKeyFor(year, month)]: base64 };
+    async (year: number, month: number, photoInput: string) => {
+      const mKey = monthKeyFor(year, month);
+      const previous = photosRef.current[mKey];
+      const looksLikeUri =
+        photoInput.startsWith('file://') ||
+        photoInput.startsWith('content://') ||
+        photoInput.startsWith('http://') ||
+        photoInput.startsWith('https://');
+      const storedValue = await savePhotoToDisk(
+        'calendar_photos',
+        `month_${mKey}_${Date.now()}.jpg`,
+        looksLikeUri ? { uri: photoInput } : { base64: photoInput },
+      );
+      const next = { ...photosRef.current, [mKey]: storedValue };
       await persistPhotos(next);
+      if (previous && previous !== storedValue) {
+        await deleteLocalPhoto(previous);
+      }
     },
     [persistPhotos],
   );
 
   const removePhotoForMonth = useCallback(
     async (year: number, month: number) => {
+      const mKey = monthKeyFor(year, month);
+      const previous = photosRef.current[mKey];
       const next = { ...photosRef.current };
-      delete next[monthKeyFor(year, month)];
+      delete next[mKey];
       await persistPhotos(next);
+      if (previous) {
+        await deleteLocalPhoto(previous);
+      }
     },
     [persistPhotos],
   );
@@ -281,6 +357,7 @@ export const CalendarPspProvider = ({ children }: { children: ReactNode }) => {
       await persistEvents({});
       await persistNotes({});
       await persistPhotos({});
+      await deleteLocalPhotoFolder('calendar_photos');
       await setAutofill(null);
       if (includeColors) {
         await resetShiftColors();
@@ -301,14 +378,50 @@ export const CalendarPspProvider = ({ children }: { children: ReactNode }) => {
     };
   }, [shiftColors, autofill]);
 
+  const exportBackupWithPhotos = useCallback(async (): Promise<CalendarBackup> => {
+    const portablePhotos: Record<string, string> = {};
+    for (const [mKey, photo] of Object.entries(photosRef.current)) {
+      const b64 = await photoUriToRawBase64(photo);
+      if (b64) {
+        portablePhotos[mKey] = b64;
+      }
+    }
+    return {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      events: { ...eventsRef.current },
+      notes: { ...notesRef.current },
+      photos: portablePhotos,
+      shiftColors,
+      autofill,
+    };
+  }, [shiftColors, autofill]);
+
   const importBackup = useCallback(
     async (backup: CalendarBackup) => {
       if (!backup || backup.version !== 1) {
         throw new Error('Nieobsługiwana wersja kopii zapasowej.');
       }
-      await persistEvents(backup.events || {});
-      await persistNotes(backup.notes || {});
-      await persistPhotos(backup.photos || {});
+      await persistEvents(backup.events && !Array.isArray(backup.events) ? backup.events : {});
+      await persistNotes(backup.notes && !Array.isArray(backup.notes) ? backup.notes : {});
+
+      // Zapisz zdjęcia z kopii zapasowej jako pliki lokalne na dysku, zamiast w AsyncStorage
+      await deleteLocalPhotoFolder('calendar_photos');
+      const importedPhotos: Record<string, string> = {};
+      if (backup.photos && typeof backup.photos === 'object' && !Array.isArray(backup.photos)) {
+        for (const [mKey, value] of Object.entries(backup.photos)) {
+          if (typeof value === 'string' && value.trim()) {
+            const looksLikeUri = value.startsWith('file://') || value.startsWith('http');
+            importedPhotos[mKey] = await savePhotoToDisk(
+              'calendar_photos',
+              `month_${mKey}_${Date.now()}.jpg`,
+              looksLikeUri ? { uri: value } : { base64: value },
+            );
+          }
+        }
+      }
+      await persistPhotos(importedPhotos);
+
       if (backup.shiftColors) {
         await setShiftColors({ ...DEFAULT_SHIFT_COLORS, ...backup.shiftColors });
       }
@@ -340,6 +453,7 @@ export const CalendarPspProvider = ({ children }: { children: ReactNode }) => {
       runAutofill,
       clearAllData,
       exportBackup,
+      exportBackupWithPhotos,
       importBackup,
     }),
     [
@@ -364,6 +478,7 @@ export const CalendarPspProvider = ({ children }: { children: ReactNode }) => {
       runAutofill,
       clearAllData,
       exportBackup,
+      exportBackupWithPhotos,
       importBackup,
     ],
   );
