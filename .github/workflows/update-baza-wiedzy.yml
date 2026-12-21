@@ -1,0 +1,41 @@
+name: Update Baza Wiedzy KG JSON
+
+on:
+  schedule:
+    # Codziennie o 03:00 UTC (04:00/05:00 czasu polskiego)
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-baza-wiedzy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
+
+      - name: Scrape gov.pl/kgpsp and update knowledge_snapshot.json
+        run: python backend/scripts/generate_baza_wiedzy_json.py
+
+      - name: Commit and push if changed
+        run: |
+          if git diff --quiet frontend/assets/knowledge_snapshot.json; then
+            echo "Brak zmian w Bazie Wiedzy KG."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add frontend/assets/knowledge_snapshot.json
+          git commit -m "chore: automatyczna aktualizacja Bazy Wiedzy KG ($(date -u +'%Y-%m-%d'))"
+          git push
