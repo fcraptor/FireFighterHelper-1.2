@@ -1,17 +1,23 @@
 #!/usr/bin/env python3
 """
-Scrapes Baza Wiedzy KG (gov.pl/web/kgpsp/baza-wiedzy) and writes
-a static JSON file to frontend/assets/knowledge_snapshot.json.
+Updates frontend/assets/knowledge_snapshot.json with fresh Baza Wiedzy KG data.
 
-Intended to be executed automatically once per 24h by GitHub Actions
-(or manually on demand). If gov.pl is unreachable or returns too few
-nodes, the previous valid JSON file is kept untouched.
+Strategy:
+1. First fetches from the Render FastAPI backend (/api/baza-wiedzy?force=true),
+   because Polish gov.pl frequently drops/times out requests from GitHub Actions
+   (Azure US) IP ranges while allowing requests from Render.
+2. If Render is unreachable or returns invalid data, falls back to scraping
+   gov.pl/web/kgpsp/baza-wiedzy directly.
+3. If both fail or return too few nodes, keeps the previous valid snapshot untouched.
 """
 
 import asyncio
 import json
 import os
 import sys
+from typing import Any, Dict, Optional
+
+import aiohttp
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 BACKEND_DIR = os.path.join(REPO_ROOT, "backend")
@@ -21,7 +27,9 @@ if BACKEND_DIR not in sys.path:
 from routes.baza_wiedzy import scrape_baza_wiedzy  # noqa: E402
 
 OUTPUT_PATH = os.path.join(REPO_ROOT, "frontend", "assets", "knowledge_snapshot.json")
+DEFAULT_BACKEND_URL = "https://firefighter-helper-backend.onrender.com/api/baza-wiedzy?force=true"
 MIN_VALID_NODES = 5
+BACKEND_TIMEOUT_SECONDS = 180
 
 
 def load_existing(path: str):
@@ -32,16 +40,77 @@ def load_existing(path: str):
         return None
 
 
-async def main() -> int:
-    data = await scrape_baza_wiedzy()
-    nodes = data.get("nodes") if isinstance(data, dict) else None
+def is_valid_dataset(data: Any) -> bool:
+    if not isinstance(data, dict):
+        return False
+    nodes = data.get("nodes")
     if not isinstance(nodes, list) or len(nodes) < MIN_VALID_NODES:
+        return False
+    if data.get("version") == "snapshot-1":
+        return False
+    return True
+
+
+async def fetch_from_render_backend(url: str) -> Optional[Dict[str, Any]]:
+    timeout = aiohttp.ClientTimeout(total=BACKEND_TIMEOUT_SECONDS)
+    headers = {"Accept": "application/json", "Cache-Control": "no-cache"}
+
+    for attempt in range(1, 3):
+        try:
+            print(f"[INFO] Fetching Baza Wiedzy via backend (attempt {attempt}/2): {url}")
+            async with aiohttp.ClientSession(timeout=timeout) as session:
+                async with session.get(url, headers=headers) as response:
+                    if response.status != 200:
+                        body = await response.text()
+                        print(
+                            f"[WARN] Backend returned HTTP {response.status}: {body[:200]}",
+                            file=sys.stderr,
+                        )
+                    else:
+                        payload = await response.json()
+                        if is_valid_dataset(payload):
+                            print(f"[INFO] Backend returned {len(payload['nodes'])} nodes.")
+                            return payload
+                        print("[WARN] Backend returned invalid or too small dataset.", file=sys.stderr)
+        except Exception as exc:
+            print(f"[WARN] Backend fetch attempt {attempt} failed: {exc}", file=sys.stderr)
+
+        if attempt < 2:
+            await asyncio.sleep(5)
+
+    return None
+
+
+async def fetch_dataset() -> Optional[Dict[str, Any]]:
+    backend_url = os.getenv("BACKEND_BAZA_URL", DEFAULT_BACKEND_URL).strip()
+    if backend_url:
+        via_backend = await fetch_from_render_backend(backend_url)
+        if via_backend:
+            return via_backend
+
+    print("[INFO] Falling back to direct gov.pl scrape...")
+    try:
+        direct = await scrape_baza_wiedzy()
+        if is_valid_dataset(direct):
+            return direct
+    except Exception as exc:
+        print(f"[WARN] Direct gov.pl scrape failed: {exc}", file=sys.stderr)
+
+    return None
+
+
+async def main() -> int:
+    data = await fetch_dataset()
+    if not is_valid_dataset(data):
         print(
-            f"[ERROR] Scraped only {len(nodes) if isinstance(nodes, list) else 0} nodes "
-            f"(minimum required: {MIN_VALID_NODES}). Keeping previous snapshot untouched.",
+            f"[ERROR] Failed to obtain valid Baza Wiedzy dataset (minimum required: {MIN_VALID_NODES} nodes). "
+            "Keeping previous snapshot untouched.",
             file=sys.stderr,
         )
         return 1
+
+    assert data is not None
+    nodes = data["nodes"]
 
     existing = load_existing(OUTPUT_PATH)
     existing_nodes = existing.get("nodes") if isinstance(existing, dict) else None

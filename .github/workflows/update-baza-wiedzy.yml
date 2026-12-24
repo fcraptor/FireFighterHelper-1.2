@@ -15,17 +15,19 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.11'
 
       - name: Install backend dependencies
         run: pip install -r backend/requirements.txt
 
-      - name: Scrape gov.pl/kgpsp and update knowledge_snapshot.json
+      - name: Fetch Baza Wiedzy KG and update knowledge_snapshot.json
+        env:
+          BACKEND_BAZA_URL: https://firefighter-helper-backend.onrender.com/api/baza-wiedzy?force=true
         run: python backend/scripts/generate_baza_wiedzy_json.py
 
       - name: Commit and push if changed
