@@ -54,10 +54,19 @@ frontend/android/*.iml
 frontend/android/.cxx/
 frontend/.kotlin/
 frontend/*.orig.*
-frontend/*.jks
-frontend/*.p8
-frontend/*.p12
-frontend/*.mobileprovision
+
+# Klucze i certyfikaty (na dowolnej głębokości folderów)
+*.jks
+*.keystore
+*.p8
+*.p12
+*.mobileprovision
+credentials/
+*credentials.json
+
+# Lokalne paczki instalacyjne (żeby nie zapchać repozytorium)
+*.apk
+*.aab
 
 # Build artifacts
 frontend/*.jsbundle
@@ -69,7 +78,6 @@ frontend/*.tsbuildinfo
 .env
 .env.*
 frontend/.env*.local
-*credentials.json
 !/.env.example
 
 # Emergent / Generated files
