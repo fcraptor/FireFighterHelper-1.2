@@ -14,6 +14,7 @@ import json
 import logging
 import os
 import re
+import socket
 import time
 
 router = APIRouter()
@@ -47,7 +48,7 @@ _scrape_lock = asyncio.Lock()
 _background_refresh_task: Optional[asyncio.Task] = None
 
 # User agent to identify as a legitimate browser
-USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
 
 # ============================================================
@@ -161,26 +162,31 @@ def normalize_url(url: str, current_page_url: str = BASE_URL) -> str:
 # HTML SCRAPING FUNCTIONS
 # ============================================================
 
-async def fetch_page(session: aiohttp.ClientSession, url: str) -> Optional[str]:
-    """Fetch page HTML content"""
-    try:
-        headers = {
-            'User-Agent': USER_AGENT,
-            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-            'Accept-Language': 'pl-PL,pl;q=0.9,en;q=0.8',
-        }
-        async with session.get(url, headers=headers, timeout=aiohttp.ClientTimeout(total=REQUEST_TIMEOUT)) as response:
-            if response.status == 200:
-                return await response.text()
-            else:
-                logger.warning(f"Failed to fetch {url}: status {response.status}")
-                return None
-    except asyncio.TimeoutError:
-        logger.warning(f"Timeout fetching {url}")
-        return None
-    except Exception as e:
-        logger.error(f"Error fetching {url}: {str(e)}")
-        return None
+async def fetch_page(session: aiohttp.ClientSession, url: str, retries: int = 2) -> Optional[str]:
+    """Fetch page HTML content with retries for transient timeouts/5xx responses"""
+    headers = {
+        'User-Agent': USER_AGENT,
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+        'Accept-Language': 'pl-PL,pl;q=0.9,en-US;q=0.8,en;q=0.7',
+        'Cache-Control': 'no-cache',
+        'Upgrade-Insecure-Requests': '1',
+    }
+    for attempt in range(1, retries + 1):
+        try:
+            async with session.get(url, headers=headers, timeout=aiohttp.ClientTimeout(total=REQUEST_TIMEOUT)) as response:
+                if response.status == 200:
+                    return await response.text()
+                logger.warning(f"Failed to fetch {url}: status {response.status} (attempt {attempt}/{retries})")
+                if response.status < 500 and response.status != 429:
+                    return None
+        except asyncio.TimeoutError:
+            logger.warning(f"Timeout fetching {url} (attempt {attempt}/{retries})")
+        except Exception as e:
+            logger.error(f"Error fetching {url} (attempt {attempt}/{retries}): {str(e)}")
+
+        if attempt < retries:
+            await asyncio.sleep(2 * attempt)
+    return None
 
 
 def parse_main_categories(html: str) -> List[Dict[str, str]]:
@@ -466,7 +472,9 @@ async def scrape_baza_wiedzy() -> Dict[str, Any]:
     nodes: List[ScrapedNode] = []
     visited: Set[str] = set()
     
-    async with aiohttp.ClientSession() as session:
+    # Force IPv4 to avoid cloud IPv6 routing stalls against gov.pl
+    connector = aiohttp.TCPConnector(family=socket.AF_INET)
+    async with aiohttp.ClientSession(connector=connector) as session:
         # Fetch main page
         html = await fetch_page(session, BAZA_WIEDZY_URL)
         if not html:

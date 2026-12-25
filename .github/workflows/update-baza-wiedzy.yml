@@ -2,8 +2,8 @@ name: Update Baza Wiedzy KG JSON
 
 on:
   schedule:
-    # Codziennie o 03:00 UTC (04:00/05:00 czasu polskiego)
-    - cron: '0 3 * * *'
+    # Codziennie o 08:00 UTC (09:00/10:00 czasu polskiego — poza nocnymi pracami na gov.pl)
+    - cron: '0 8 * * *'
   workflow_dispatch:
 
 permissions:
@@ -28,6 +28,7 @@ jobs:
       - name: Fetch Baza Wiedzy KG and update knowledge_snapshot.json
         env:
           BACKEND_BAZA_URL: https://firefighter-helper-backend.onrender.com/api/baza-wiedzy?force=true
+          ALLOW_STALE_ON_FAILURE: ${{ github.event_name == 'schedule' && 'true' || 'false' }}
         run: python backend/scripts/generate_baza_wiedzy_json.py
 
       - name: Commit and push if changed

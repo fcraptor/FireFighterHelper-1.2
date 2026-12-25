@@ -99,9 +99,35 @@ async def fetch_dataset() -> Optional[Dict[str, Any]]:
     return None
 
 
+def write_step_summary(text: str) -> None:
+    summary_path = os.getenv("GITHUB_STEP_SUMMARY", "").strip()
+    if not summary_path:
+        return
+    try:
+        with open(summary_path, "a", encoding="utf-8") as handle:
+            handle.write(text + "\n")
+    except OSError:
+        pass
+
+
 async def main() -> int:
+    existing = load_existing(OUTPUT_PATH)
+    has_valid_existing = is_valid_dataset(existing)
+    allow_stale = os.getenv("ALLOW_STALE_ON_FAILURE", "false").strip().lower() == "true"
+
     data = await fetch_dataset()
     if not is_valid_dataset(data):
+        if allow_stale and has_valid_existing:
+            existing_count = len(existing["nodes"])
+            existing_updated = existing.get("updated_at", "nieznana data")
+            msg = (
+                f"[WARN] Źródło gov.pl/Render chwilowo niedostępne (timeout/503). "
+                f"Zachowano poprzedni poprawny snapshot ({existing_count} węzłów z {existing_updated})."
+            )
+            print(msg)
+            write_step_summary(f"⚠️ **Baza Wiedzy KG:** {msg}")
+            return 0
+
         print(
             f"[ERROR] Failed to obtain valid Baza Wiedzy dataset (minimum required: {MIN_VALID_NODES} nodes). "
             "Keeping previous snapshot untouched.",
@@ -112,12 +138,12 @@ async def main() -> int:
     assert data is not None
     nodes = data["nodes"]
 
-    existing = load_existing(OUTPUT_PATH)
     existing_nodes = existing.get("nodes") if isinstance(existing, dict) else None
     is_placeholder = isinstance(existing, dict) and existing.get("version") == "snapshot-1"
 
     if not is_placeholder and existing_nodes == nodes:
         print(f"[INFO] Baza Wiedzy unchanged ({len(nodes)} nodes). Skipping file write.")
+        write_step_summary(f"✅ **Baza Wiedzy KG:** brak zmian ({len(nodes)} węzłów).")
         return 0
 
     os.makedirs(os.path.dirname(OUTPUT_PATH), exist_ok=True)
@@ -128,10 +154,12 @@ async def main() -> int:
     os.replace(tmp_path, OUTPUT_PATH)
 
     stats = data.get("stats", {})
-    print(
+    summary_msg = (
         f"[OK] Updated {OUTPUT_PATH}: {stats.get('total', len(nodes))} nodes "
         f"(folders={stats.get('folders', '?')}, files={stats.get('files', '?')}, links={stats.get('links', '?')})"
     )
+    print(summary_msg)
+    write_step_summary(f"✅ **Baza Wiedzy KG zaktualizowana:** {stats.get('total', len(nodes))} węzłów.")
     return 0
 
 
