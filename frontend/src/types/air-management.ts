@@ -36,6 +36,7 @@ export interface Rota {
   state: RotaState;
   entryTimestamp: number | null;
   exitDurationSeconds: number | null;
+  exitTimestamp?: number | null;
   lastControl: ControlSnapshot | null;
   consumptionRateBarPerMin: number | null;
   previousConsumptionRateLpm: number | null;

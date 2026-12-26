@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -8,8 +8,8 @@ import {
   ActivityIndicator,
   Modal,
   Image,
-  PanResponder,
 } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,11 +17,17 @@ import { useTheme } from '../../../src/contexts/ThemeContext';
 import { useFavorites } from '../../../src/contexts/FavoritesContext';
 import { useUsage } from '../../../src/contexts/UsageContext';
 import { fetchSzybkiPomocnik, getFullImageUrl } from '../../../src/utils/dataService';
-import { getCategoryIcon, getCategoryColor } from '../../../src/utils/categoryConfig';
+import { getBuiltInCategoryDef, getCategoryIcon, getCategoryColor } from '../../../src/utils/categoryConfig';
 import { SzybkiPomocnikData, ContentItem, CategoryMetaData, SubItem } from '../../../src/types';
 import { DynamicCalculatorScreen } from '../../../src/components/calculators/DynamicCalculatorScreen';
 import { ZoomableImage } from '../../../src/components/ZoomableImage';
 import { MarkdownText } from '../../../src/components/MarkdownText';
+import {
+  findOfflineKppProcedure,
+  isOfflineKppKey,
+  KPP_OFFLINE_PROCEDURES,
+} from '../../../src/data/kppProcedures';
+import { KppProcedureCard } from '../../../src/components/kpp/KppProcedureCard';
 
 interface DynamicTab {
   key: string;
@@ -29,7 +35,13 @@ interface DynamicTab {
 }
 
 export default function CategoryDetailScreen() {
-  const { category } = useLocalSearchParams<{ category: string }>();
+  const { category, tab, tabTs } = useLocalSearchParams<{
+    category: string;
+    tab?: string;
+    tabTs?: string;
+  }>();
+  const requestedTab = Array.isArray(tab) ? tab[0] : tab;
+  const requestedTabTs = Array.isArray(tabTs) ? tabTs[0] : tabTs;
   const { colors } = useTheme();
   const { isFavorite, toggleFavorite } = useFavorites();
   const { trackUsage } = useUsage();
@@ -38,6 +50,9 @@ export default function CategoryDetailScreen() {
   const [activeTabIndex, setActiveTabIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const tabScrollRef = useRef<ScrollView>(null);
+  const contentScrollRef = useRef<ScrollView>(null);
+  const tabLayoutsRef = useRef<Record<number, { x: number; width: number }>>({});
+  const tabBarWidthRef = useRef(0);
   
   // State for fullscreen image modal in KPP
   const [kppModalVisible, setKppModalVisible] = useState(false);
@@ -66,6 +81,14 @@ export default function CategoryDetailScreen() {
 
   // Helper to show sub-item content
   const showSubItem = (subItem: SubItem) => {
+    if (subItem.type === 'pdf_link' && subItem.url) {
+      setKppModalVisible(false);
+      router.push({
+        pathname: '/akcja/pdf-viewer',
+        params: { url: subItem.url, title: subItem.label || kppModalTitle || 'PDF' },
+      } as any);
+      return;
+    }
     setActiveSubItem(subItem);
   };
 
@@ -74,9 +97,355 @@ export default function CategoryDetailScreen() {
     setActiveSubItem(null);
   };
 
+  const WATER_RELAY_TAB_KEY = 'kalkulator_przetlaczania';
+  const HOSE_TYPES_TAB_KEY = 'rodzaje węży';
+  const FOAM_AGENTS_TAB_KEY = 'Środki_pianotworcze';
+  const FOAM_USAGE_TAB_KEY = 'zuzycie_srodka_pianotworczego';
+  const ADR_UN_SEARCH_TAB_KEY = 'szukaj_po_un';
+  const ADR_PLACARD_TAB_KEY = 'Tablica ADR';
+  const LPR_SECURITY_TAB_KEY = 'Opis zabezpieczenia';
+  const KDR_RIGHTS_TAB_KEY = 'Uprawnienia';
+  const KDR_COMMAND_TAB_KEY = 'Kierowanie';
+  const KDR_INCIDENT_SIZE_TAB_KEY = 'Wielkość_zdarzeń';
+  const KDR_BUILDINGS_TAB_KEY = 'Klasyfikacja budynków';
+  const EXPLOSIVE_GAS_TAB_KEY = 'Przeliczenie gazu wybuchowego';
+  const ACETYLENE_TAB_KEY = 'acetylen';
+  const LPG_TAB_KEY = 'LPG';
+  const METHANE_TAB_KEY = 'metan';
+  const ODOR_TAB_KEY = 'Zapach';
+
   useEffect(() => {
-    loadData();
-  }, []);
+    let active = true;
+
+    const loadData = async () => {
+      setLoading(true);
+      tabLayoutsRef.current = {};
+      if (!requestedTab) {
+        setActiveTabIndex(0);
+      }
+
+      try {
+        const fetchedData = await fetchSzybkiPomocnik();
+        if (!active) return;
+        setData(fetchedData);
+
+        // Extract dynamic config from data (with built-in offline fallback so deleting rows in Google Sheets never hides a category)
+        if (category) {
+          const categoryData = fetchedData?.[category];
+          const builtInDef = getBuiltInCategoryDef(category);
+          const meta: CategoryMetaData | undefined =
+            (categoryData?._meta as CategoryMetaData | undefined) ||
+            (builtInDef
+              ? {
+                  key: builtInDef.key,
+                  title: builtInDef.title,
+                  ikona: builtInDef.icon,
+                  tabs: [],
+                }
+              : undefined);
+
+          if (meta) {
+            // Format tab titles
+            const formattedTabs = (meta.tabs || []).map(t => ({
+              key: t.key,
+              title: t.title
+                .split('_')
+                .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+                .join(' '),
+            }));
+
+            // Built-in offline tabs placed at the start of "Woda":
+            // "Przetłaczanie" and "Rodzaje węży"
+            // (deduplicates any legacy Google Sheets entries so removing them from Sheets is safe)
+            if (meta.key === 'woda') {
+              const isBuiltInWodaTab = (t: DynamicTab) => {
+                const keyLower = t.key.trim().toLowerCase();
+                const titleLower = t.title.trim().toLowerCase();
+                return (
+                  keyLower === WATER_RELAY_TAB_KEY ||
+                  keyLower === HOSE_TYPES_TAB_KEY ||
+                  keyLower === 'rodzaje_węży' ||
+                  keyLower === 'rodzaje wezy' ||
+                  keyLower === 'rodzaje_wezy' ||
+                  titleLower === 'rodzaje węży' ||
+                  titleLower === 'rodzaje wezy'
+                );
+              };
+              const filtered = formattedTabs.filter(t => !isBuiltInWodaTab(t));
+              formattedTabs.length = 0;
+              formattedTabs.push(
+                {
+                  key: WATER_RELAY_TAB_KEY,
+                  title: 'Przetłaczanie',
+                },
+                {
+                  key: HOSE_TYPES_TAB_KEY,
+                  title: 'Rodzaje węży',
+                },
+                ...filtered,
+              );
+            }
+
+            // Built-in offline tabs placed at the start of "Piana":
+            // "Środki pianotwórcze" and "Zużycie środka pianotwórczego" (replaces legacy "liczba_spienienia(LS)")
+            // (deduplicates any legacy Google Sheets entries so removing them from Sheets is safe)
+            if (meta.key === 'piana') {
+              const isBuiltInPianaTab = (t: DynamicTab) => {
+                const keyLower = t.key.trim().toLowerCase();
+                const titleLower = t.title.trim().toLowerCase();
+                return (
+                  keyLower === FOAM_AGENTS_TAB_KEY.toLowerCase() ||
+                  keyLower === 'środki_pianotwórcze' ||
+                  keyLower === 'srodki_pianotworcze' ||
+                  keyLower === 'środki pianotwórcze' ||
+                  keyLower === 'środki pianotworcze' ||
+                  titleLower === 'środki pianotwórcze' ||
+                  titleLower === 'środki pianotworcze' ||
+                  titleLower === 'srodki pianotworcze' ||
+                  keyLower === FOAM_USAGE_TAB_KEY ||
+                  keyLower.includes('liczba_spienienia') ||
+                  titleLower.includes('liczba spienienia') ||
+                  titleLower.includes('zużycie środka pianotw') ||
+                  titleLower.includes('zuzycie srodka pianotw')
+                );
+              };
+              const filtered = formattedTabs.filter(t => !isBuiltInPianaTab(t));
+              formattedTabs.length = 0;
+              formattedTabs.push(
+                {
+                  key: FOAM_AGENTS_TAB_KEY,
+                  title: 'Środki pianotwórcze',
+                },
+                {
+                  key: FOAM_USAGE_TAB_KEY,
+                  title: 'Zużycie środka pianotwórczego',
+                },
+                ...filtered,
+              );
+            }
+
+            // Built-in offline tabs placed at the start of "ADR":
+            // "Szukaj po kod UN" and "Tablica ADR"
+            // (deduplicates any legacy Google Sheets entries so removing them from Sheets is safe)
+            if (meta.key === 'adr') {
+              const isBuiltInAdrTab = (t: DynamicTab) => {
+                const keyLower = t.key.trim().toLowerCase();
+                const titleLower = t.title.trim().toLowerCase();
+                return (
+                  keyLower === ADR_UN_SEARCH_TAB_KEY ||
+                  keyLower === ADR_PLACARD_TAB_KEY.toLowerCase() ||
+                  keyLower === 'tablica_adr' ||
+                  titleLower === 'tablica adr'
+                );
+              };
+              const filtered = formattedTabs
+                .filter(t => !isBuiltInAdrTab(t))
+                .map(t => {
+                  const keyLower = t.key.trim().toLowerCase();
+                  const titleLower = t.title.trim().toLowerCase();
+                  if (
+                    keyLower === 'ostrzeżenia' ||
+                    keyLower === 'ostrzezenia' ||
+                    titleLower === 'ostrzeżenia' ||
+                    titleLower === 'ostrzezenia'
+                  ) {
+                    return { ...t, title: 'Znaki ostrzegawcze ADR' };
+                  }
+                  return t;
+                });
+              formattedTabs.length = 0;
+              formattedTabs.push(
+                {
+                  key: ADR_UN_SEARCH_TAB_KEY,
+                  title: 'Szukaj po kod UN',
+                },
+                {
+                  key: ADR_PLACARD_TAB_KEY,
+                  title: 'Tablica ADR',
+                },
+                ...filtered,
+              );
+            }
+
+            // Built-in offline "Opis zabezpieczenia" tab in "LPR"
+            // (deduplicates any legacy Google Sheets entry so removing it from Sheets is safe)
+            if (meta.key === 'lpr') {
+              const isBuiltInLprTab = (t: DynamicTab) => {
+                const keyLower = t.key.trim().toLowerCase();
+                const titleLower = t.title.trim().toLowerCase();
+                return (
+                  keyLower === LPR_SECURITY_TAB_KEY.toLowerCase() ||
+                  keyLower === 'opis_zabezpieczenia' ||
+                  titleLower === 'opis zabezpieczenia'
+                );
+              };
+              const filtered = formattedTabs.filter(t => !isBuiltInLprTab(t));
+              formattedTabs.length = 0;
+              formattedTabs.push(
+                ...filtered,
+                {
+                  key: LPR_SECURITY_TAB_KEY,
+                  title: 'Opis zabezpieczenia',
+                },
+              );
+            }
+
+            // Built-in offline KPP procedures (ERC 2025):
+            // keeps "Segregacja" and "Ile Uciśnięć" untouched from Google Sheets,
+            // replaces the remaining 11 text cases with offline ERC 2025 cards
+            if (meta.key === 'kpp') {
+              const keptFromSheets = formattedTabs.filter(t => !isOfflineKppKey(t.key, t.title));
+              formattedTabs.length = 0;
+              formattedTabs.push(
+                ...keptFromSheets,
+                ...KPP_OFFLINE_PROCEDURES.map(proc => ({
+                  key: proc.key,
+                  title: proc.title,
+                })),
+              );
+            }
+
+            // Built-in offline tabs placed at the start of "KDR":
+            // "Uprawnienia", "Kierowanie", "Wielkość zdarzeń" and "Klasyfikacja budynków"
+            // (deduplicates any legacy Google Sheets entries so removing them from Sheets is safe)
+            if (meta.key === 'kdr') {
+              const isBuiltInKdrTab = (t: DynamicTab) => {
+                const keyLower = t.key.trim().toLowerCase();
+                const titleLower = t.title.trim().toLowerCase();
+                return (
+                  keyLower === KDR_RIGHTS_TAB_KEY.toLowerCase() ||
+                  titleLower === KDR_RIGHTS_TAB_KEY.toLowerCase() ||
+                  keyLower === KDR_COMMAND_TAB_KEY.toLowerCase() ||
+                  titleLower === KDR_COMMAND_TAB_KEY.toLowerCase() ||
+                  keyLower === KDR_INCIDENT_SIZE_TAB_KEY.toLowerCase() ||
+                  keyLower === 'wielkość zdarzeń' ||
+                  keyLower === 'wielkosc_zdarzen' ||
+                  titleLower === 'wielkość zdarzeń' ||
+                  titleLower === 'wielkosc zdarzen' ||
+                  keyLower === KDR_BUILDINGS_TAB_KEY.toLowerCase() ||
+                  keyLower === 'klasyfikacja_budynków' ||
+                  keyLower === 'klasyfikacja budynkow' ||
+                  keyLower === 'klasyfikacja_budynkow' ||
+                  titleLower === 'klasyfikacja budynków' ||
+                  titleLower === 'klasyfikacja budynkow'
+                );
+              };
+              const filtered = formattedTabs.filter(t => !isBuiltInKdrTab(t));
+              formattedTabs.length = 0;
+              formattedTabs.push(
+                {
+                  key: KDR_RIGHTS_TAB_KEY,
+                  title: 'Uprawnienia',
+                },
+                {
+                  key: KDR_COMMAND_TAB_KEY,
+                  title: 'Kierowanie',
+                },
+                {
+                  key: KDR_INCIDENT_SIZE_TAB_KEY,
+                  title: 'Wielkość zdarzeń',
+                },
+                {
+                  key: KDR_BUILDINGS_TAB_KEY,
+                  title: 'Klasyfikacja budynków',
+                },
+                ...filtered,
+              );
+            }
+
+            // Built-in offline tabs placed at the start of "Chemia":
+            // "Przeliczenie gazu wybuchowego", "Acetylen", "LPG", "Metan" and "Zapach"
+            // (deduplicates any legacy Google Sheets entries so removing them from Sheets is safe)
+            if (meta.key === 'chemia') {
+              const isBuiltInChemiaTab = (t: DynamicTab) => {
+                const keyLower = t.key.trim().toLowerCase();
+                const titleLower = t.title.trim().toLowerCase();
+                return (
+                  keyLower === EXPLOSIVE_GAS_TAB_KEY.toLowerCase() ||
+                  keyLower === 'przeliczenie_gazu_wybuchowego' ||
+                  keyLower === 'gaz_lel_przelicznik' ||
+                  titleLower === EXPLOSIVE_GAS_TAB_KEY.toLowerCase() ||
+                  keyLower === ACETYLENE_TAB_KEY ||
+                  titleLower === ACETYLENE_TAB_KEY ||
+                  keyLower === LPG_TAB_KEY.toLowerCase() ||
+                  titleLower === LPG_TAB_KEY.toLowerCase() ||
+                  keyLower === METHANE_TAB_KEY ||
+                  titleLower === METHANE_TAB_KEY ||
+                  keyLower === ODOR_TAB_KEY.toLowerCase() ||
+                  titleLower === ODOR_TAB_KEY.toLowerCase()
+                );
+              };
+              const filtered = formattedTabs.filter(t => !isBuiltInChemiaTab(t));
+              formattedTabs.length = 0;
+              formattedTabs.push(
+                {
+                  key: EXPLOSIVE_GAS_TAB_KEY,
+                  title: 'Przeliczenie gazu wybuchowego',
+                },
+                {
+                  key: ACETYLENE_TAB_KEY,
+                  title: 'Acetylen',
+                },
+                {
+                  key: LPG_TAB_KEY,
+                  title: 'LPG',
+                },
+                {
+                  key: METHANE_TAB_KEY,
+                  title: 'Metan',
+                },
+                {
+                  key: ODOR_TAB_KEY,
+                  title: 'Zapach',
+                },
+                ...filtered,
+              );
+            }
+
+            setCategoryConfig({
+              key: meta.key,
+              title: meta.title.charAt(0).toUpperCase() + meta.title.slice(1),
+              icon: getCategoryIcon(meta.key),
+              color: getCategoryColor(meta.key, meta.title),
+              tabs: formattedTabs,
+            });
+
+            if (requestedTab) {
+              const targetIdx = formattedTabs.findIndex(t => t.key === requestedTab);
+              setActiveTabIndex(targetIdx >= 0 ? targetIdx : 0);
+            } else {
+              setActiveTabIndex(0);
+            }
+          }
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
+    void loadData();
+    return () => {
+      active = false;
+    };
+  }, [category, requestedTab]);
+
+  useEffect(() => {
+    if (!requestedTab || !categoryConfig) return;
+    const targetIdx = categoryConfig.tabs.findIndex((t) => t.key === requestedTab);
+    if (targetIdx >= 0) {
+      setActiveTabIndex(targetIdx);
+      contentScrollRef.current?.scrollTo({ y: 0, animated: false });
+      const layout = tabLayoutsRef.current[targetIdx];
+      if (layout && tabBarWidthRef.current > 0) {
+        const targetX = Math.max(0, layout.x + layout.width / 2 - tabBarWidthRef.current / 2);
+        tabScrollRef.current?.scrollTo({ x: targetX, animated: true });
+      } else {
+        tabScrollRef.current?.scrollTo({ x: Math.max(0, targetIdx * 120 - 24), animated: true });
+      }
+    }
+  }, [requestedTab, requestedTabTs, categoryConfig]);
 
   // Track category usage when the screen is loaded
   useEffect(() => {
@@ -85,53 +454,44 @@ export default function CategoryDetailScreen() {
     }
   }, [category, trackUsage]);
 
-  const loadData = async () => {
-    setLoading(true);
-    const fetchedData = await fetchSzybkiPomocnik();
-    setData(fetchedData);
-    
-    // Extract dynamic config from data
-    if (fetchedData && category) {
-      const categoryData = fetchedData[category];
-      if (categoryData && categoryData._meta) {
-        const meta = categoryData._meta as CategoryMetaData;
-        
-        // Format tab titles
-        const formattedTabs = meta.tabs.map(tab => ({
-          key: tab.key,
-          title: tab.title
-            .split('_')
-            .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-            .join(' '),
-        }));
-        
-        setCategoryConfig({
-          key: meta.key,
-          title: meta.title.charAt(0).toUpperCase() + meta.title.slice(1),
-          icon: getCategoryIcon(meta.key),
-          color: getCategoryColor(meta.key, meta.title),
-          tabs: formattedTabs,
-        });
-      }
-    }
-    
-    setLoading(false);
-  };
-
   const tabs = categoryConfig?.tabs ?? [];
 
-  const panResponder = useMemo(() => PanResponder.create({
-    onMoveShouldSetPanResponder: (_, gestureState) => (
-      Math.abs(gestureState.dx) > 24 && Math.abs(gestureState.dy) < 12
-    ),
-    onPanResponderRelease: (_, gestureState) => {
-      if (gestureState.dx < -50 && activeTabIndex < tabs.length - 1) {
-        handleTabPress(activeTabIndex + 1);
-      } else if (gestureState.dx > 50 && activeTabIndex > 0) {
-        handleTabPress(activeTabIndex - 1);
-      }
-    },
-  }), [activeTabIndex, tabs.length]);
+  const handleTabPress = useCallback((index: number) => {
+    setActiveTabIndex(index);
+    contentScrollRef.current?.scrollTo({ y: 0, animated: false });
+    const layout = tabLayoutsRef.current[index];
+    if (layout && tabBarWidthRef.current > 0) {
+      const targetX = Math.max(0, layout.x + layout.width / 2 - tabBarWidthRef.current / 2);
+      tabScrollRef.current?.scrollTo({ x: targetX, animated: true });
+    } else {
+      tabScrollRef.current?.scrollTo({ x: Math.max(0, index * 120 - 24), animated: true });
+    }
+  }, []);
+
+  const contentSwipeGesture = useMemo(() => {
+    const horizontalPan = Gesture.Pan()
+      .runOnJS(true)
+      .activeOffsetX([-18, 18])
+      .failOffsetY([-22, 22])
+      .onEnd((e) => {
+        const absX = Math.abs(e.translationX);
+        const absY = Math.abs(e.translationY);
+        if (absX <= absY * 1.1) return;
+
+        const swipedLeft =
+          e.translationX < -36 || (e.translationX < -18 && e.velocityX < -320);
+        const swipedRight =
+          e.translationX > 36 || (e.translationX > 18 && e.velocityX > 320);
+
+        if (swipedLeft && activeTabIndex < tabs.length - 1) {
+          handleTabPress(activeTabIndex + 1);
+        } else if (swipedRight && activeTabIndex > 0) {
+          handleTabPress(activeTabIndex - 1);
+        }
+      });
+
+    return Gesture.Simultaneous(horizontalPan, Gesture.Native());
+  }, [activeTabIndex, tabs.length, handleTabPress]);
 
   if (loading) {
     return (
@@ -157,8 +517,40 @@ export default function CategoryDetailScreen() {
   // Handle both old format (string URL) and new format (object with type)
   const rawContent = categoryData?.[currentTab?.key];
   let currentContent: ContentItem | undefined;
-  
-  if (rawContent && currentTab) {
+
+  if (categoryConfig.key === 'woda' && currentTab?.key === WATER_RELAY_TAB_KEY) {
+    currentContent = { type: 'calculator', calculator_id: 'water_relay' };
+  } else if (categoryConfig.key === 'woda' && currentTab?.key === HOSE_TYPES_TAB_KEY) {
+    currentContent = { type: 'calculator', calculator_id: 'hose_types' };
+  } else if (categoryConfig.key === 'piana' && currentTab?.key === FOAM_AGENTS_TAB_KEY) {
+    currentContent = { type: 'calculator', calculator_id: 'foam_agents' };
+  } else if (categoryConfig.key === 'piana' && currentTab?.key === FOAM_USAGE_TAB_KEY) {
+    currentContent = { type: 'calculator', calculator_id: 'foam_usage' };
+  } else if (categoryConfig.key === 'adr' && currentTab?.key === ADR_UN_SEARCH_TAB_KEY) {
+    currentContent = { type: 'calculator', calculator_id: 'adr_un_search' };
+  } else if (categoryConfig.key === 'adr' && currentTab?.key === ADR_PLACARD_TAB_KEY) {
+    currentContent = { type: 'calculator', calculator_id: 'adr_placard' };
+  } else if (categoryConfig.key === 'lpr' && currentTab?.key === LPR_SECURITY_TAB_KEY) {
+    currentContent = { type: 'calculator', calculator_id: 'lpr_landing_guide' };
+  } else if (categoryConfig.key === 'kdr' && currentTab?.key === KDR_RIGHTS_TAB_KEY) {
+    currentContent = { type: 'calculator', calculator_id: 'kdr_rights' };
+  } else if (categoryConfig.key === 'kdr' && currentTab?.key === KDR_COMMAND_TAB_KEY) {
+    currentContent = { type: 'calculator', calculator_id: 'kdr_command' };
+  } else if (categoryConfig.key === 'kdr' && currentTab?.key === KDR_INCIDENT_SIZE_TAB_KEY) {
+    currentContent = { type: 'calculator', calculator_id: 'kdr_incident_size' };
+  } else if (categoryConfig.key === 'kdr' && currentTab?.key === KDR_BUILDINGS_TAB_KEY) {
+    currentContent = { type: 'calculator', calculator_id: 'kdr_building_classification' };
+  } else if (categoryConfig.key === 'chemia' && currentTab?.key === EXPLOSIVE_GAS_TAB_KEY) {
+    currentContent = { type: 'calculator', calculator_id: 'gaz_lel_przelicznik' };
+  } else if (categoryConfig.key === 'chemia' && currentTab?.key === ACETYLENE_TAB_KEY) {
+    currentContent = { type: 'calculator', calculator_id: 'acetylen_guide' };
+  } else if (categoryConfig.key === 'chemia' && currentTab?.key === LPG_TAB_KEY) {
+    currentContent = { type: 'calculator', calculator_id: 'lpg_guide' };
+  } else if (categoryConfig.key === 'chemia' && currentTab?.key === METHANE_TAB_KEY) {
+    currentContent = { type: 'calculator', calculator_id: 'methane_guide' };
+  } else if (categoryConfig.key === 'chemia' && currentTab?.key === ODOR_TAB_KEY) {
+    currentContent = { type: 'calculator', calculator_id: 'odor_guide' };
+  } else if (rawContent && currentTab) {
     if (typeof rawContent === 'string') {
       // Old format - string URL, treat as image
       currentContent = { type: 'image', url: rawContent };
@@ -170,14 +562,6 @@ export default function CategoryDetailScreen() {
   
   const cardId = currentTab ? `card-${categoryConfig.key}-${currentTab.key}` : '';
   const isCardFavorite = isFavorite(cardId);
-  
-  // Debug log
-  console.log('Category data:', { category: categoryConfig.key, tab: currentTab?.key, content: currentContent, hasData: !!categoryData });
-
-  const handleTabPress = (index: number) => {
-    setActiveTabIndex(index);
-    tabScrollRef.current?.scrollTo({ x: Math.max(0, index * 120 - 24), animated: true });
-  };
 
   const handleFavorite = () => {
     if (!currentTab) return;
@@ -343,7 +727,6 @@ export default function CategoryDetailScreen() {
     <SafeAreaView
       style={[styles.container, { backgroundColor: colors.background }]}
       edges={['left', 'right']}
-      {...(!isKpp ? panResponder.panHandlers : {})}
     >
       {/* Header with category info */}
       <View style={[styles.header, { backgroundColor: categoryConfig.color }]}>
@@ -356,8 +739,30 @@ export default function CategoryDetailScreen() {
       {isKpp ? (
         // KPP - Vertical list view
         <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
-          {tabs.map((tab, index) => {
+          {tabs.map((tab) => {
             const itemId = `card-${categoryConfig.key}-${tab.key}`;
+            const itemIsFav = isFavorite(itemId);
+
+            const offlineProc = findOfflineKppProcedure(tab.key);
+            if (offlineProc) {
+              return (
+                <KppProcedureCard
+                  key={tab.key}
+                  item={offlineProc}
+                  isFavorite={itemIsFav}
+                  onToggleFavorite={() =>
+                    toggleFavorite({
+                      id: itemId,
+                      type: 'card',
+                      title: tab.title,
+                      category: categoryConfig.title,
+                      cardKey: tab.key,
+                    })
+                  }
+                />
+              );
+            }
+
             const rawItemContent = categoryData?.[tab.key];
             
             // Handle both old format (string URL) and new format (object with type)
@@ -369,8 +774,6 @@ export default function CategoryDetailScreen() {
                 itemContent = rawItemContent as ContentItem;
               }
             }
-            
-            const itemIsFav = isFavorite(itemId);
 
             return (
               <TouchableOpacity
@@ -458,6 +861,9 @@ export default function CategoryDetailScreen() {
             showsHorizontalScrollIndicator={false}
             style={[styles.tabBar, { backgroundColor: colors.surface }]}
             contentContainerStyle={styles.tabBarContent}
+            onLayout={(e) => {
+              tabBarWidthRef.current = e.nativeEvent.layout.width;
+            }}
           >
             {tabs.map((tab, index) => (
               <TouchableOpacity
@@ -468,6 +874,12 @@ export default function CategoryDetailScreen() {
                   activeTabIndex === index && { backgroundColor: colors.primary },
                 ]}
                 onPress={() => handleTabPress(index)}
+                onLayout={(e) => {
+                  tabLayoutsRef.current[index] = {
+                    x: e.nativeEvent.layout.x,
+                    width: e.nativeEvent.layout.width,
+                  };
+                }}
               >
                 <Text
                   style={[
@@ -481,26 +893,55 @@ export default function CategoryDetailScreen() {
             ))}
           </ScrollView>
 
-          {/* Content Card */}
-          <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
-            {currentTab && (
-              <View style={[styles.contentCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                <View style={styles.cardHeader}>
-                  <Text style={[styles.cardTitle, { color: colors.text }]}>{currentTab.title}</Text>
-                  <TouchableOpacity onPress={handleFavorite} style={styles.favoriteBtn}>
-                    <Ionicons
-                      name={isCardFavorite ? 'star' : 'star-outline'}
-                      size={26}
-                      color={isCardFavorite ? colors.accent : colors.textSecondary}
-                    />
-                  </TouchableOpacity>
-                </View>
-                <View style={styles.cardContent}>
-                  {renderContent(currentContent)}
-                </View>
-              </View>
-            )}
-          </ScrollView>
+          {/* Content Card with native horizontal swipe gesture */}
+          <GestureDetector gesture={contentSwipeGesture}>
+            <ScrollView
+              ref={contentScrollRef}
+              style={styles.scrollView}
+              contentContainerStyle={
+                currentContent?.type === 'calculator'
+                  ? styles.scrollContentFullWidth
+                  : styles.scrollContent
+              }
+              keyboardShouldPersistTaps="handled"
+            >
+              {currentTab && (
+                currentContent?.type === 'calculator' ? (
+                  <View style={styles.fullWidthWrapper}>
+                    <View style={[styles.fullWidthHeader, { borderBottomColor: colors.border }]}>
+                      <Text style={[styles.cardTitle, { color: colors.text }]}>{currentTab.title}</Text>
+                      <TouchableOpacity onPress={handleFavorite} style={styles.favoriteBtn}>
+                        <Ionicons
+                          name={isCardFavorite ? 'star' : 'star-outline'}
+                          size={26}
+                          color={isCardFavorite ? colors.accent : colors.textSecondary}
+                        />
+                      </TouchableOpacity>
+                    </View>
+                    <View style={styles.cardContent}>
+                      {renderContent(currentContent)}
+                    </View>
+                  </View>
+                ) : (
+                  <View style={[styles.contentCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                    <View style={[styles.cardHeader, { borderBottomColor: colors.border }]}>
+                      <Text style={[styles.cardTitle, { color: colors.text }]}>{currentTab.title}</Text>
+                      <TouchableOpacity onPress={handleFavorite} style={styles.favoriteBtn}>
+                        <Ionicons
+                          name={isCardFavorite ? 'star' : 'star-outline'}
+                          size={26}
+                          color={isCardFavorite ? colors.accent : colors.textSecondary}
+                        />
+                      </TouchableOpacity>
+                    </View>
+                    <View style={styles.cardContent}>
+                      {renderContent(currentContent)}
+                    </View>
+                  </View>
+                )
+              )}
+            </ScrollView>
+          </GestureDetector>
         </>
       )}
 
@@ -633,26 +1074,43 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    padding: 16,
+    paddingHorizontal: 10,
     paddingTop: 8,
     paddingBottom: 32,
+  },
+  scrollContentFullWidth: {
+    paddingHorizontal: 8,
+    paddingTop: 8,
+    paddingBottom: 32,
+  },
+  fullWidthWrapper: {
+    flex: 1,
+  },
+  fullWidthHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 4,
+    paddingBottom: 10,
+    marginBottom: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   loadingContainer: {
     paddingVertical: 60,
     alignItems: 'center',
   },
   contentCard: {
-    borderRadius: 16,
+    borderRadius: 14,
     borderWidth: 1,
-    padding: 20,
+    padding: 14,
     minHeight: 300,
   },
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 16,
-    paddingBottom: 16,
+    marginBottom: 14,
+    paddingBottom: 12,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(0,0,0,0.1)',
   },

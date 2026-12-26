@@ -1,5 +1,6 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import { Platform } from 'react-native';
+import { devWarn } from './devLog';
 
 export type LocalPhotoFolder = 'kdr_photos' | 'calendar_photos';
 
@@ -77,7 +78,7 @@ export const savePhotoToDisk = async (
       return targetUri;
     } catch (copyErr) {
       if (!input.base64) {
-        console.warn(`[LocalPhotoStorage] copyAsync failed for ${input.uri}`, copyErr);
+        devWarn(`[LocalPhotoStorage] copyAsync failed for ${input.uri}`, copyErr);
         return input.uri;
       }
     }
@@ -113,7 +114,7 @@ export const deleteLocalPhoto = async (photo?: string): Promise<void> => {
   try {
     await FileSystem.deleteAsync(photo, { idempotent: true });
   } catch (err) {
-    console.warn('[LocalPhotoStorage] deleteLocalPhoto failed:', err);
+    devWarn('[LocalPhotoStorage] deleteLocalPhoto failed:', err);
   }
 };
 
@@ -126,7 +127,7 @@ export const deleteLocalPhotoFolder = async (folder: LocalPhotoFolder): Promise<
   try {
     await FileSystem.deleteAsync(folderUri, { idempotent: true });
   } catch (err) {
-    console.warn(`[LocalPhotoStorage] deleteLocalPhotoFolder(${folder}) failed:`, err);
+    devWarn(`[LocalPhotoStorage] deleteLocalPhotoFolder(${folder}) failed:`, err);
   }
 };
 
@@ -148,7 +149,7 @@ export const photoUriToDataUrl = async (photo: string): Promise<string> => {
       });
       return `data:image/jpeg;base64,${base64}`;
     } catch (err) {
-      console.warn('[LocalPhotoStorage] photoUriToDataUrl failed:', err);
+      devWarn('[LocalPhotoStorage] photoUriToDataUrl failed:', err);
       return '';
     }
   }
@@ -172,7 +173,7 @@ export const photoUriToRawBase64 = async (photo: string): Promise<string | null>
         encoding: FileSystem.EncodingType.Base64,
       });
     } catch (err) {
-      console.warn('[LocalPhotoStorage] photoUriToRawBase64 failed:', err);
+      devWarn('[LocalPhotoStorage] photoUriToRawBase64 failed:', err);
       return null;
     }
   }

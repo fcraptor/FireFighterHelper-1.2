@@ -1,11 +1,12 @@
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../src/contexts/ThemeContext';
 import { useFavorites } from '../src/contexts/FavoritesContext';
 import { FavoriteItem } from '../src/types';
+import { getFavoriteVisual, navigateToFavorite } from '../src/utils/favoritesHelper';
 
 export default function UlubioneScreen() {
   const { colors } = useTheme();
@@ -13,80 +14,14 @@ export default function UlubioneScreen() {
   const { favorites, removeFavorite } = useFavorites();
 
   const handleItemPress = (item: FavoriteItem) => {
-    switch (item.type) {
-      case 'category':
-        const categoryKey = item.id.replace('category-', '');
-        router.push(`/akcja/szybki-pomocnik/${categoryKey}` as any);
-        break;
-      case 'card':
-        if (item.category && item.cardKey) {
-          // Navigate to the category that contains this card
-          const catKey = item.id.split('-')[1];
-          router.push(`/akcja/szybki-pomocnik/${catKey}` as any);
-        }
-        break;
-      case 'procedure':
-        if (item.pdfLink) {
-          router.push({
-            pathname: '/akcja/pdf-viewer',
-            params: { url: item.pdfLink, title: item.title },
-          } as any);
-        }
-        break;
-      case 'biuro':
-        if (item.pdfLink) {
-          router.push({
-            pathname: '/biuro/pdf-viewer',
-            params: { url: item.pdfLink, title: item.title },
-          } as any);
-        }
-        break;
-      case 'biuro-baza-wiedzy':
-      case 'biuro-kalendarz':
-        if (item.route) {
-          router.push(item.route as any);
-        }
-        break;
-    }
+    navigateToFavorite(item, router);
   };
 
-  const getItemIcon = (type: FavoriteItem['type']): keyof typeof Ionicons.glyphMap => {
-    switch (type) {
-      case 'category':
-        return 'grid';
-      case 'card':
-        return 'card';
-      case 'procedure':
-        return 'document-text';
-      case 'biuro':
-        return 'briefcase';
-      case 'biuro-baza-wiedzy':
-        return 'library';
-      case 'biuro-kalendarz':
-        return 'calendar';
-      default:
-        return 'star';
-    }
-  };
+  const getItemIcon = (item: FavoriteItem): keyof typeof Ionicons.glyphMap =>
+    getFavoriteVisual(item, [], colors.primary).icon;
 
-  const getTypeLabel = (type: FavoriteItem['type']): string => {
-    switch (type) {
-      case 'category':
-        return 'Kategoria';
-      case 'card':
-        return 'Karta';
-      case 'procedure':
-        return 'Procedura';
-      case 'biuro':
-        return 'Biuro';
-      case 'biuro-baza-wiedzy':
-        return 'Baza Wiedzy';
-      case 'biuro-kalendarz':
-        return 'Kalendarz';
-      default:
-        return 'Element';
-    }
-  };
+  const getTypeLabel = (item: FavoriteItem): string =>
+    getFavoriteVisual(item, [], colors.primary).typeLabel;
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
@@ -117,10 +52,10 @@ export default function UlubioneScreen() {
                 activeOpacity={0.7}
               >
                 <View style={[styles.itemIcon, { backgroundColor: colors.primary }]}>
-                  <Ionicons name={getItemIcon(item.type)} size={20} color="#FFFFFF" />
+                  <Ionicons name={getItemIcon(item)} size={20} color="#FFFFFF" />
                 </View>
                 <View style={styles.itemInfo}>
-                  <Text style={[styles.itemType, { color: colors.primary }]}>{getTypeLabel(item.type)}</Text>
+                  <Text style={[styles.itemType, { color: colors.primary }]}>{getTypeLabel(item)}</Text>
                   <Text style={[styles.itemTitle, { color: colors.text }]} numberOfLines={1}>
                     {item.title}
                   </Text>

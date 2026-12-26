@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Tabs, useRouter } from 'expo-router';
+import { Tabs, useRouter, useSegments } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ThemeProvider, useTheme } from '../src/contexts/ThemeContext';
 import { FavoritesProvider } from '../src/contexts/FavoritesContext';
@@ -75,7 +75,14 @@ function AppUpdateGate() {
 function TabLayout() {
   const { colors, theme } = useTheme();
   const router = useRouter();
+  const segments = useSegments() as string[];
   const insets = useSafeAreaInsets();
+
+  const isKppFullscreenScreen =
+    segments.includes('testy-kpp') &&
+    (segments.includes('symulator') ||
+      segments.includes('nauka-sesja') ||
+      segments.includes('klucz'));
 
   // Handler to reset stack when tab is pressed
   const getTabPressListener = (routeName: string) => ({
@@ -96,13 +103,15 @@ function TabLayout() {
         screenOptions={{
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.textSecondary,
-          tabBarStyle: {
-            backgroundColor: colors.card,
-            borderTopColor: colors.border,
-            height: tabBarHeight,
-            paddingBottom: insets.bottom,
-            paddingTop: 4,
-          },
+          tabBarStyle: isKppFullscreenScreen
+            ? { display: 'none' }
+            : {
+                backgroundColor: colors.card,
+                borderTopColor: colors.border,
+                height: tabBarHeight,
+                paddingBottom: insets.bottom,
+                paddingTop: 4,
+              },
           tabBarLabelStyle: {
             fontSize: 11,
             fontWeight: '600',
@@ -155,11 +164,8 @@ function TabLayout() {
         <Tabs.Screen
           name="ulubione"
           options={{
-            title: 'Ulubione',
+            href: null, // Ukryte z dolnej belki — ulubione są na ekranie głównym
             headerShown: false,
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="star" size={size} color={color} />
-            ),
           }}
         />
         <Tabs.Screen

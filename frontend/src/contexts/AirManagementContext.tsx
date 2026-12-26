@@ -4,6 +4,7 @@ import * as Notifications from 'expo-notifications';
 import { Platform, Vibration } from 'react-native';
 import { Rota, AppTemplate } from '../types/air-management';
 import { APP_TEMPLATE_STORAGE_KEY, createDefaultTemplate, createStandardRota, createRitRota, getForecast, getRotaPressureModel, PAL } from '../utils/air-management';
+import { devError, devLog } from '../utils/devLog';
 
 // Próg alertu 170 bar
 const LOW_PRESSURE_ALERT_THRESHOLD = 170;
@@ -64,9 +65,9 @@ async function setupNotificationChannel(): Promise<void> {
         enableLights: true,
         showBadge: true,
       });
-      console.log('[NOTIFICATIONS] Android channel created successfully');
+      devLog('[NOTIFICATIONS] Android channel created successfully');
     } catch (err) {
-      console.error('[NOTIFICATIONS] Failed to create Android channel:', err);
+      devError('[NOTIFICATIONS] Failed to create Android channel:', err);
     }
   }
 }
@@ -126,6 +127,51 @@ function cancelScheduledNotificationsForRota(
   return enqueueNotificationOp(() => cancelScheduledNotificationsForRotaInternal(rotaId, type));
 }
 
+// Bezpieczne planowanie powiadomienia z opóźnieniem (bez wymagania SCHEDULE_EXACT_ALARM na Android 14+):
+// próbuje DATE trigger, a w razie błędu uprawnień/systemu spada na TIME_INTERVAL.
+async function scheduleDelayedNotificationSafely(
+  content: Notifications.NotificationContentInput,
+  secondsUntil: number,
+  targetDate: Date,
+): Promise<string> {
+  const dateTrigger: Notifications.NotificationTriggerInput =
+    Platform.OS === 'android'
+      ? {
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date: targetDate,
+          channelId: 'air-management-alerts',
+        }
+      : {
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date: targetDate,
+        };
+
+  try {
+    return await Notifications.scheduleNotificationAsync({
+      content,
+      trigger: dateTrigger,
+    });
+  } catch (dateErr) {
+    devError('[NOTIFICATIONS] DATE trigger failed, falling back to TIME_INTERVAL:', dateErr);
+    const intervalTrigger: Notifications.NotificationTriggerInput =
+      Platform.OS === 'android'
+        ? {
+            type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+            seconds: Math.max(5, Math.floor(secondsUntil)),
+            channelId: 'air-management-alerts',
+          }
+        : {
+            type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+            seconds: Math.max(5, Math.floor(secondsUntil)),
+          };
+
+    return Notifications.scheduleNotificationAsync({
+      content,
+      trigger: intervalTrigger,
+    });
+  }
+}
+
 export function AirManagementProvider({ children }: { children: React.ReactNode }) {
   const [now, setNow] = useState(Date.now());
   const [rotas, setRotas] = useState<Rota[]>([]);
@@ -162,20 +208,25 @@ export function AirManagementProvider({ children }: { children: React.ReactNode 
 
         // 3. Poproś o uprawnienia
         const { status } = await Notifications.requestPermissionsAsync();
-        console.log('[NOTIFICATIONS] Permission status:', status);
+        devLog('[NOTIFICATIONS] Permission status:', status);
       } catch (err) {
-        console.error('[NOTIFICATIONS] Initialization failed:', err);
+        devError('[NOTIFICATIONS] Initialization failed:', err);
       }
     };
 
     initNotifications();
   }, []);
 
-  // Timer
+  // Timer — działa wyłącznie gdy aktywny jest czas akcji lub co najmniej jedna rota (oszczędność baterii)
+  const hasActiveRota = rotas.some((r) => r.state === 'active');
   useEffect(() => {
+    if (!actionTimeRunning && !hasActiveRota) {
+      return;
+    }
+    setNow(Date.now());
     const interval = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(interval);
-  }, []);
+  }, [actionTimeRunning, hasActiveRota]);
 
   // Load saved data
   useEffect(() => {
@@ -248,10 +299,10 @@ export function AirManagementProvider({ children }: { children: React.ReactNode 
 
       const { estimatedPressure: estimatedCurrentPressure, consumptionRateBarPerMin: consumptionRate } = model;
 
-      console.log(`[AIR] Scheduling notifications for ${rota.label}:`);
-      console.log(`  - Base: ${rota.lastControl ? `control ${rota.lastControl.pressure} bar` : `initial ${rota.selectedPressure} bar`}`);
-      console.log(`  - Consumption rate: ${consumptionRate.toFixed(2)} bar/min`);
-      console.log(`  - Estimated pressure now: ${estimatedCurrentPressure.toFixed(1)} bar`);
+      devLog(`[AIR] Scheduling notifications for ${rota.label}:`);
+      devLog(`  - Base: ${rota.lastControl ? `control ${rota.lastControl.pressure} bar` : `initial ${rota.selectedPressure} bar`}`);
+      devLog(`  - Consumption rate: ${consumptionRate.toFixed(2)} bar/min`);
+      devLog(`  - Estimated pressure now: ${estimatedCurrentPressure.toFixed(1)} bar`);
 
       // 1. Powiadomienie 170 bar - tylko jeśli jeszcze nie było wysłane
       if (estimatedCurrentPressure <= LOW_PRESSURE_ALERT_THRESHOLD) {
@@ -264,7 +315,7 @@ export function AirManagementProvider({ children }: { children: React.ReactNode 
               r.id === rota.id ? { ...r, lowPressureAlertShown: true } : r,
             ),
           );
-          console.log(`  ⚡ 170bar: sending immediately (already at ${estimatedCurrentPressure.toFixed(0)} bar)`);
+          devLog(`  ⚡ 170bar: sending immediately (already at ${estimatedCurrentPressure.toFixed(0)} bar)`);
           try {
             await Notifications.scheduleNotificationAsync({
               content: {
@@ -279,41 +330,30 @@ export function AirManagementProvider({ children }: { children: React.ReactNode 
                 : null,
             });
           } catch (err) {
-            console.error('  ✗ Failed to send immediate 170bar notification:', err);
+            devError('  ✗ Failed to send immediate 170bar notification:', err);
           }
         } else {
-          console.log(`  - 170bar: already notified, skipping`);
+          devLog(`  - 170bar: already notified, skipping`);
         }
       } else {
         const minutesTo170 = (estimatedCurrentPressure - LOW_PRESSURE_ALERT_THRESHOLD) / consumptionRate;
         const secondsUntil170 = Math.max(5, Math.floor(minutesTo170 * 60));
 
-        console.log(`  → 170bar in ${minutesTo170.toFixed(1)} min (${secondsUntil170}s)`);
+        devLog(`  → 170bar in ${minutesTo170.toFixed(1)} min (${secondsUntil170}s)`);
 
         try {
           const targetDate = new Date(currentNow + secondsUntil170 * 1000);
-
-          const trigger: Notifications.NotificationTriggerInput = Platform.OS === 'android'
-            ? {
-                type: Notifications.SchedulableTriggerInputTypes.DATE,
-                date: targetDate,
-                channelId: 'air-management-alerts',
-              }
-            : {
-                type: Notifications.SchedulableTriggerInputTypes.DATE,
-                date: targetDate,
-              };
-
-          const notificationId = await Notifications.scheduleNotificationAsync({
-            content: {
+          const notificationId = await scheduleDelayedNotificationSafely(
+            {
               title: '⚠️ Sprawdź ciśnienie!',
               body: `${rota.label} - szacowane ciśnienie: 170 bar`,
               sound: 'default',
               priority: Notifications.AndroidNotificationPriority.MAX,
               data: { rotaId: rota.id, type: '170bar' },
             },
-            trigger,
-          });
+            secondsUntil170,
+            targetDate,
+          );
 
           await saveScheduledNotificationInternal({
             rotaId: rota.id,
@@ -322,9 +362,9 @@ export function AirManagementProvider({ children }: { children: React.ReactNode 
             scheduledFor: targetDate.getTime(),
           });
 
-          console.log(`  ✓ 170bar scheduled for ${targetDate.toLocaleTimeString()}`);
+          devLog(`  ✓ 170bar scheduled for ${targetDate.toLocaleTimeString()}`);
         } catch (err) {
-          console.error('  ✗ Failed to schedule 170bar notification:', err);
+          devError('  ✗ Failed to schedule 170bar notification:', err);
         }
       }
 
@@ -332,7 +372,7 @@ export function AirManagementProvider({ children }: { children: React.ReactNode 
       if (estimatedCurrentPressure <= ALARM_THRESHOLD) {
         if (!notifiedRotaIdsRef.current.includes(rota.id)) {
           notifiedRotaIdsRef.current = [...notifiedRotaIdsRef.current, rota.id];
-          console.log(`  ⚡ 50bar ALARM: sending immediately (already at ${estimatedCurrentPressure.toFixed(0)} bar)`);
+          devLog(`  ⚡ 50bar ALARM: sending immediately (already at ${estimatedCurrentPressure.toFixed(0)} bar)`);
           try {
             await Notifications.scheduleNotificationAsync({
               content: {
@@ -347,7 +387,7 @@ export function AirManagementProvider({ children }: { children: React.ReactNode 
                 : null,
             });
           } catch (err) {
-            console.error('  ✗ Failed to send immediate 50bar notification:', err);
+            devError('  ✗ Failed to send immediate 50bar notification:', err);
           }
         }
       } else {
@@ -355,32 +395,21 @@ export function AirManagementProvider({ children }: { children: React.ReactNode 
         const minutesTo50 = (estimatedCurrentPressure - ALARM_THRESHOLD) / consumptionRate;
         const secondsUntil50 = Math.max(5, Math.floor(minutesTo50 * 60));
 
-        console.log(`  → 50bar in ${minutesTo50.toFixed(1)} min (${secondsUntil50}s)`);
+        devLog(`  → 50bar in ${minutesTo50.toFixed(1)} min (${secondsUntil50}s)`);
 
         try {
           const targetDate = new Date(currentNow + secondsUntil50 * 1000);
-
-          const trigger: Notifications.NotificationTriggerInput = Platform.OS === 'android'
-            ? {
-                type: Notifications.SchedulableTriggerInputTypes.DATE,
-                date: targetDate,
-                channelId: 'air-management-alerts',
-              }
-            : {
-                type: Notifications.SchedulableTriggerInputTypes.DATE,
-                date: targetDate,
-              };
-
-          const notificationId = await Notifications.scheduleNotificationAsync({
-            content: {
+          const notificationId = await scheduleDelayedNotificationSafely(
+            {
               title: '🚨 ALARM ROTY!',
               body: `${rota.label} - ciśnienie osiągnęło 50 bar!`,
               sound: 'default',
               priority: Notifications.AndroidNotificationPriority.MAX,
               data: { rotaId: rota.id, type: '50bar' },
             },
-            trigger,
-          });
+            secondsUntil50,
+            targetDate,
+          );
 
           await saveScheduledNotificationInternal({
             rotaId: rota.id,
@@ -389,9 +418,9 @@ export function AirManagementProvider({ children }: { children: React.ReactNode 
             scheduledFor: targetDate.getTime(),
           });
 
-          console.log(`  ✓ 50bar scheduled for ${targetDate.toLocaleTimeString()}`);
+          devLog(`  ✓ 50bar scheduled for ${targetDate.toLocaleTimeString()}`);
         } catch (err) {
-          console.error('  ✗ Failed to schedule 50bar notification:', err);
+          devError('  ✗ Failed to schedule 50bar notification:', err);
         }
       }
     });
@@ -472,7 +501,7 @@ export function AirManagementProvider({ children }: { children: React.ReactNode 
                 : null,
             });
           } catch (err) {
-            console.error('Failed to send 170bar notification:', err);
+            devError('Failed to send 170bar notification:', err);
           }
         }
       })();
@@ -516,7 +545,7 @@ export function AirManagementProvider({ children }: { children: React.ReactNode 
                 : null,
             });
           } catch (err) {
-            console.error('Failed to send 50bar alarm notification:', err);
+            devError('Failed to send 50bar alarm notification:', err);
           }
         }
       })();
@@ -528,18 +557,32 @@ export function AirManagementProvider({ children }: { children: React.ReactNode 
   }, []);
 
   const addRota = useCallback(() => {
-    if (nextStandardOrder > 30) return false;
-    setRotas((currentRotas) => [...currentRotas, createStandardRota(nextStandardOrder)]);
-    setNextStandardOrder((currentValue) => currentValue + 1);
+    const existingStandard = rotas.filter((r) => r.kind === 'standard');
+    if (existingStandard.length >= 30) return false;
+    const usedOrders = new Set(existingStandard.map((r) => r.displayOrder));
+    let nextOrder = 1;
+    while (usedOrders.has(nextOrder) && nextOrder <= 30) {
+      nextOrder += 1;
+    }
+    if (nextOrder > 30) return false;
+    setRotas((currentRotas) => [...currentRotas, createStandardRota(nextOrder)]);
+    setNextStandardOrder(nextOrder + 1);
     return true;
-  }, [nextStandardOrder]);
+  }, [rotas]);
 
   const activateRit = useCallback(() => {
-    if (nextRitOrder > 3) return false;
-    setRotas((currentRotas) => [...currentRotas, createRitRota(nextRitOrder)]);
-    setNextRitOrder((currentValue) => currentValue + 1);
+    const existingRit = rotas.filter((r) => r.kind === 'rit');
+    if (existingRit.length >= 3) return false;
+    const usedOrders = new Set(existingRit.map((r) => r.displayOrder));
+    let nextOrder = 1;
+    while (usedOrders.has(nextOrder) && nextOrder <= 3) {
+      nextOrder += 1;
+    }
+    if (nextOrder > 3) return false;
+    setRotas((currentRotas) => [...currentRotas, createRitRota(nextOrder)]);
+    setNextRitOrder(nextOrder + 1);
     return true;
-  }, [nextRitOrder]);
+  }, [rotas]);
 
   const startActionTime = useCallback(() => {
     const newTimestamp = Date.now();

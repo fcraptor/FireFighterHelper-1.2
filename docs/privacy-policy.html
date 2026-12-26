@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Polityka Prywatności — FireFighter Helper</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --text: #1c1f24;
+      --muted: #5a6270;
+      --accent: #c8102e;
+      --border: #e3e6ec;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #121417;
+        --card: #1c2026;
+        --text: #eef1f5;
+        --muted: #9aa3b2;
+        --accent: #ef5350;
+        --border: #2c323b;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px 48px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    main {
+      max-width: 820px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px 28px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      color: var(--accent);
+      font-size: 28px;
+      line-height: 1.25;
+    }
+    .meta {
+      color: var(--muted);
+      font-size: 14px;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    h2 {
+      margin-top: 28px;
+      margin-bottom: 10px;
+      font-size: 19px;
+      color: var(--text);
+    }
+    h3 {
+      margin-top: 18px;
+      margin-bottom: 8px;
+      font-size: 16px;
+    }
+    p, li {
+      font-size: 15px;
+    }
+    ul, ol {
+      padding-left: 22px;
+    }
+    li {
+      margin-bottom: 6px;
+    }
+    a {
+      color: var(--accent);
+    }
+    .highlight {
+      border-left: 4px solid var(--accent);
+      background: rgba(200, 16, 46, 0.08);
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin: 16px 0;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Polityka Prywatności aplikacji FireFighter Helper</h1>
+    <div class="meta">
+      <strong>Data ostatniej aktualizacji:</strong> 26 grudnia 2026 r.<br />
+      <strong>Aplikacja:</strong> FireFighter Helper (<code>com.firefighter.helper</code>)<br />
+      <strong>Kontakt:</strong> <a href="mailto:pomocnik.strazaka@gmail.com">pomocnik.strazaka@gmail.com</a>
+    </div>
+
+    <h2>1. Informacje ogólne</h2>
+    <p>
+      Niniejsza Polityka Prywatności określa zasady przetwarzania danych w aplikacji mobilnej
+      <strong>FireFighter Helper</strong> — narzędziu pomocniczym i edukacyjnym dla strażaków (PSP i OSP).
+      Korzystanie z aplikacji nie wymaga rejestracji ani zakładania konta.
+    </p>
+    <div class="highlight">
+      <strong>Najważniejsze zasady:</strong> aplikacja <strong>nie zbiera numerów PESEL</strong>,
+      numerów dokumentów tożsamości ani danych płatniczych, <strong>nie wyświetla reklam</strong>
+      i nie korzysta z trackerów reklamowych ani narzędzi profilujących użytkowników.
+    </div>
+
+    <h2>2. Jakie dane przetwarzamy i gdzie są przechowywane</h2>
+
+    <h3>2.1. Dane przechowywane wyłącznie lokalnie na urządzeniu</h3>
+    <p>Zdecydowana większość danych zapisywana jest wyłącznie w pamięci urządzenia i nie opuszcza telefonu:</p>
+    <ul>
+      <li>ustawienia aplikacji (motyw jasny/ciemny, opcja nie wygaszania ekranu podczas akcji),</li>
+      <li>ulubione skróty i ich kolejność na ekranie głównym,</li>
+      <li>dane modułu <strong>Kalendarz PSP</strong> (służby, urlopy, notatki, kolory zmian, zdjęcia grafików, eksport/import lokalnych plików JSON i JPG),</li>
+      <li>postępy nauki w module <strong>Testy KPP</strong>,</li>
+      <li>bieżący stan modułu <strong>Zarządzanie powietrzem</strong> (roty, czasy, ciśnienia),</li>
+      <li>pamięć podręczna materiałów offline (obrazy, dokumenty PDF, dane hydrantów GeoJSON, kopia Bazy Wiedzy KG),</li>
+      <li><strong>zdjęcia dodawane do Notatki KDR</strong> — zawsze pozostają wyłącznie lokalnie na urządzeniu i nie są wysyłane na żaden serwer.</li>
+    </ul>
+
+    <h3>2.2. Opcjonalna synchronizacja Notatki KDR ze Stanowiskiem Kierowania (Firebase)</h3>
+    <p>
+      Jeżeli użytkownik samodzielnie i dobrowolnie wpisze w aplikacji <strong>Kod SK</strong> oraz swój
+      <strong>Kryptonim / nazwę KDR</strong>, treść tekstowa Notatki z akcji KDR jest synchronizowana
+      z bazą <strong>Google Firebase Realtime Database</strong> w celu przekazania danych operacyjnych
+      do właściwego Stanowiska Kierowania.
+    </p>
+    <ul>
+      <li>Bez wpisania Kodu SK i Kryptonimu żadna notatka nie jest wysyłana poza urządzenie.</li>
+      <li>Do bazy Firebase nie są wysyłane zdjęcia ani numery PESEL.</li>
+      <li>Użytkownik nie powinien wpisywać w polach opisowych danych osobowych osób trzecich (np. numerów PESEL).</li>
+      <li>Usunięcie notatki w historii aplikacji usuwa wpis lokalnie oraz wysyła żądanie jego usunięcia z Firebase.</li>
+    </ul>
+
+    <h2>3. Uprawnienia urządzenia i cel ich wykorzystania</h2>
+    <ul>
+      <li><strong>Lokalizacja (GPS)</strong> — używana wyłącznie podczas aktywnego korzystania z aplikacji (nie w tle): pozycja na mapie hydrantów i strefy zagrożenia, rozpoznanie powiatu dla danych hydrantów oraz pobranie adresu i lokalnej pogody w Notatce KDR.</li>
+      <li><strong>Aparat</strong> — wyłącznie na żądanie użytkownika do robienia zdjęć w Notatce KDR i zdjęć grafików w Kalendarzu PSP (przechowywane wyłącznie lokalnie).</li>
+      <li><strong>Mikrofon i rozpoznawanie mowy</strong> — wyłącznie po uruchomieniu dyktowania w Notatce KDR w celu zamiany mowy na tekst przez systemowy mechanizm Android/iOS. Aplikacja nie nagrywa ani nie zapisuje plików audio.</li>
+      <li><strong>Powiadomienia, wibracje i blokada wygaszania ekranu</strong> — wyłącznie do lokalnych alertów ciśnienia rot (170 bar / 50 bar) w module Zarządzanie powietrzem oraz opcjonalnego podtrzymania ekranu podczas akcji.</li>
+    </ul>
+
+    <h2>4. Zewnętrzne usługi sieciowe</h2>
+    <p>Dla funkcji wymagających dostępu do internetu aplikacja łączy się wyłącznie z niezbędnymi usługami:</p>
+    <ul>
+      <li><strong>Google Firebase Realtime Database</strong> — opcjonalna synchronizacja tekstowej Notatki KDR.</li>
+      <li><strong>Open-Meteo (<code>api.open-meteo.com</code>)</strong> — pobieranie danych pogodowych i wiatru dla podanych współrzędnych.</li>
+      <li><strong>OpenStreetMap / Overpass API / Nominatim / Esri World Imagery</strong> — podkłady mapowe, wyszukiwanie hydrantów i geokodowanie.</li>
+      <li><strong>GitHub / Google Sheets / Google Drive / Render</strong> — pobieranie publicznych materiałów merytorycznych (Szybki Pomocnik, Baza Wiedzy KG PSP, paczki hydrantów) i sprawdzanie aktualizacji aplikacji.</li>
+      <li><strong>Zewnętrzne serwisy kart ratowniczych (<code>rescue.euroncap.com</code>, <code>kartyratownicze.pl</code>, opcjonalnie <code>chatgpt.com</code>)</strong> — otwierane na żądanie użytkownika z przekazanym zapytaniem o pojazd.</li>
+    </ul>
+
+    <h2>5. Bezpieczeństwo i usuwanie danych</h2>
+    <ul>
+      <li>Komunikacja sieciowa odbywa się szyfrowanym protokołem HTTPS (pojedyncze zewnętrzne linki z zasobów publicznych bez SSL otwierane są w przeglądarce systemowej).</li>
+      <li>Wszystkie dane lokalne można usunąć w Ustawieniach aplikacji lub poprzez odinstalowanie aplikacji.</li>
+      <li>Usunięcie danych z opcjonalnej synchronizacji KDR jest możliwe z poziomu historii notatek w aplikacji lub po kontakcie na adres <a href="mailto:pomocnik.strazaka@gmail.com">pomocnik.strazaka@gmail.com</a> (z podaniem Kodu SK i Kryptonimu KDR).</li>
+    </ul>
+
+    <h2>6. Prawa użytkownika (RODO)</h2>
+    <p>
+      Użytkownik ma prawo do dostępu do danych, ich sprostowania, usunięcia, ograniczenia przetwarzania
+      oraz wniesienia skargi do Prezesa Urzędu Ochrony Danych Osobowych (UODO). Kontakt w sprawach
+      prywatności: <a href="mailto:pomocnik.strazaka@gmail.com">pomocnik.strazaka@gmail.com</a>.
+    </p>
+
+    <h2>7. Dzieci i osoby niepełnoletnie</h2>
+    <p>
+      Aplikacja jest przeznaczona dla pełnoletnich strażaków i ratowników. Nie gromadzimy świadomie
+      danych osobowych dzieci poniżej 16 roku życia.
+    </p>
+
+    <h2>8. Charakter pomocniczy aplikacji</h2>
+    <p>
+      Materiały, kalkulatory i procedury zawarte w aplikacji mają charakter pomocniczy oraz szkoleniowy.
+      Podczas działań ratowniczych decydują obowiązujące przepisy, rozkazy KDR oraz wskazania
+      rzeczywistego sprzętu pomiarowego.
+    </p>
+
+    <h2>9. Zmiany Polityki Prywatności</h2>
+    <p>
+      Polityka Prywatności może być aktualizowana wraz z rozwojem aplikacji. Aktualna treść jest zawsze
+      dostępna pod tym samym adresem URL.
+    </p>
+  </main>
+</body>
+</html>

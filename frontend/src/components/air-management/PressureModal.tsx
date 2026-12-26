@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 interface PressureModalProps {
   visible: boolean;
@@ -50,43 +50,50 @@ export function PressureModal({ visible, title, initialValue, options, onClose, 
           <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
           <Text style={[styles.subtitle, { color: colors.secondary }]}>Wybierz kafelek lub wpisz własną wartość.</Text>
 
-          <View style={styles.grid}>
-            <Pressable
-              onPress={() => setCustomMode(true)}
-              style={({ pressed }) => [
-                styles.tile,
-                {
-                  backgroundColor: colors.input,
-                  borderColor: customMode ? colors.accent : colors.border,
-                  opacity: pressed ? 0.82 : 1,
-                },
-              ]}
-              testID="pressure-option-custom"
-            >
-              <Text style={[styles.tileText, { color: colors.text }]}>wpisz</Text>
-            </Pressable>
-
-            {options.map((option) => (
+          <ScrollView
+            style={styles.gridScroll}
+            contentContainerStyle={styles.gridScrollContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            <View style={styles.grid}>
               <Pressable
-                key={option}
-                onPress={() => {
-                  setCustomMode(false);
-                  setSelectedValue(option);
-                }}
+                onPress={() => setCustomMode(true)}
                 style={({ pressed }) => [
                   styles.tile,
                   {
                     backgroundColor: colors.input,
-                    borderColor: !customMode && selectedValue === option ? colors.accent : colors.border,
+                    borderColor: customMode ? colors.accent : colors.border,
                     opacity: pressed ? 0.82 : 1,
                   },
                 ]}
-                testID={`pressure-option-${option}`}
+                testID="pressure-option-custom"
               >
-                <Text style={[styles.tileText, { color: colors.text }]}>{option}</Text>
+                <Text style={[styles.tileText, { color: colors.text }]}>wpisz</Text>
               </Pressable>
-            ))}
-          </View>
+
+              {options.map((option) => (
+                <Pressable
+                  key={option}
+                  onPress={() => {
+                    setCustomMode(false);
+                    setSelectedValue(option);
+                  }}
+                  style={({ pressed }) => [
+                    styles.tile,
+                    {
+                      backgroundColor: colors.input,
+                      borderColor: !customMode && selectedValue === option ? colors.accent : colors.border,
+                      opacity: pressed ? 0.82 : 1,
+                    },
+                  ]}
+                  testID={`pressure-option-${option}`}
+                >
+                  <Text style={[styles.tileText, { color: colors.text }]}>{option}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </ScrollView>
 
           {customMode ? (
             <TextInput
@@ -125,6 +132,7 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     borderWidth: 1,
     gap: 14,
+    maxHeight: '85%',
     padding: 20,
   },
   title: {
@@ -134,6 +142,12 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 14,
     lineHeight: 20,
+  },
+  gridScroll: {
+    maxHeight: 320,
+  },
+  gridScrollContent: {
+    paddingBottom: 4,
   },
   grid: {
     flexDirection: 'row',

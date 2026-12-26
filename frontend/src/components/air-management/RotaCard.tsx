@@ -3,7 +3,7 @@ import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { Rota } from '../../types/air-management';
-import { formatDuration, getCardStatus, getElapsedSeconds, getForecast, INITIAL_PRESSURE_OPTIONS, isPresetInitialPressure, PAL } from '../../utils/air-management';
+import { formatClock, formatDuration, getCardStatus, getElapsedSeconds, getForecast, INITIAL_PRESSURE_OPTIONS, isPresetInitialPressure, PAL } from '../../utils/air-management';
 
 interface ThemeColors {
   background: string;
@@ -137,6 +137,11 @@ export function RotaCard({
           <View style={styles.exitedTextWrap}>
             <Text style={[styles.exitedTitle, { color: colors.text }]}>{rota.label} Opuściła strefę</Text>
             <Text style={[styles.exitedDuration, { color: colors.buttonYellow }]}>Czas pracy w strefie {formatDuration(rota.exitDurationSeconds ?? 0)}</Text>
+            {rota.exitTimestamp ? (
+              <Text style={[styles.exitedDuration, { color: colors.buttonYellow }]}>
+                Godzina opuszczenia strefy {formatClock(new Date(rota.exitTimestamp))}
+              </Text>
+            ) : null}
           </View>
 
           <View style={styles.exitedActions}>

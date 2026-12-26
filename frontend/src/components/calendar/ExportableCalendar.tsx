@@ -17,6 +17,7 @@ import {
   EventType,
   ShiftColors,
 } from '../../types/calendarPsp';
+import { resolvePhotoDisplayUri } from '../../utils/localPhotoStorage';
 
 interface Props {
   year: number;
@@ -144,7 +145,7 @@ export function ExportableCalendar({ year, month, events, notes, shiftColors, ph
         <View style={styles.photoSection}>
           <Text style={styles.sectionTitle}>Załączony grafik miesiąca</Text>
           <Image
-            source={{ uri: `data:image/jpeg;base64,${photoBase64}` }}
+            source={{ uri: resolvePhotoDisplayUri(photoBase64) }}
             style={styles.photo}
             resizeMode="contain"
           />
@@ -255,7 +256,7 @@ const styles = StyleSheet.create({
   },
   eventRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     paddingVertical: 4,
     gap: 8,
   },
@@ -263,6 +264,7 @@ const styles = StyleSheet.create({
     width: 14,
     height: 14,
     borderRadius: 3,
+    marginTop: 2,
   },
   eventDate: {
     fontSize: 13,
@@ -270,6 +272,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   eventLabel: {
+    flex: 1,
     fontSize: 13,
     color: '#666666',
   },

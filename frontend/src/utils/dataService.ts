@@ -2,8 +2,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import * as FileSystem from 'expo-file-system/legacy';
 import { Platform } from 'react-native';
-import { SzybkiPomocnikData, ContentItem, CategoryMetaData, SubItem, ImageItem, CalculatorConfigRecord, CalculatorFieldRecord, CalculatorResultRecord, AboutAppData } from '../types';
-import { CalculatorTable, CalculatorTableRow, CalculatorTableMatrix, LookupContext } from '../types/calculator';
+import { SzybkiPomocnikData, ContentItem, SubItem, AboutAppData } from '../types';
+import { mergeWithBuiltInSzybkiPomocnik } from './categoryConfig';
+import { devError, devLog, devWarn } from './devLog';
 
 // Google Sheets configuration - direct access without backend
 const GOOGLE_SHEET_ID = '1hy7Mfdwf8QxF59XT64eSp0EgctMTy7hO9oXoYUyRXZA';
@@ -12,16 +13,32 @@ const CACHE_KEYS = {
   SZYBKI_POMOCNIK: '@firefighter_szybki_pomocnik',
   PROCEDURY: '@firefighter_procedury',
   BIURO: '@firefighter_biuro',
-  CALCULATORS: '@firefighter_calculators',
-  CALCULATOR_FIELDS: '@firefighter_calculator_fields',
-  CALCULATOR_RESULTS: '@firefighter_calculator_results',
-  CALCULATOR_TABLES: '@firefighter_calculator_tables',
-  CALCULATOR_TABLE_ROWS: '@firefighter_calculator_table_rows',
-  CALCULATOR_TABLE_MATRIX: '@firefighter_calculator_table_matrix',
+  LEGACY_CALCULATORS: '@firefighter_calculators',
+  LEGACY_CALCULATOR_FIELDS: '@firefighter_calculator_fields',
+  LEGACY_CALCULATOR_RESULTS: '@firefighter_calculator_results',
+  LEGACY_CALCULATOR_TABLES: '@firefighter_calculator_tables',
+  LEGACY_CALCULATOR_TABLE_ROWS: '@firefighter_calculator_table_rows',
+  LEGACY_CALCULATOR_TABLE_MATRIX: '@firefighter_calculator_table_matrix',
   ABOUT_APP: '@firefighter_about_app',
   CATEGORIES: '@firefighter_categories',
   LAST_SYNC: '@firefighter_last_sync',
   HAS_INITIAL_DATA: '@firefighter_has_initial_data',
+};
+
+const OFFLINE_DOWNLOAD_TIMEOUT_MS = 20000;
+
+const readCachedJson = async <T>(key: string): Promise<T | null> => {
+  try {
+    const raw = await AsyncStorage.getItem(key);
+    if (!raw) return null;
+    return JSON.parse(raw) as T;
+  } catch (error) {
+    devWarn(`Corrupted AsyncStorage cache for ${key}, clearing entry:`, error);
+    try {
+      await AsyncStorage.removeItem(key);
+    } catch {}
+    return null;
+  }
 };
 
 const fsAny = FileSystem as any;
@@ -98,35 +115,134 @@ const isPdfFile = async (uri: string): Promise<boolean> => {
   }
 };
 
-const downloadFileIfNeeded = async (sourceUrl: string, directory: string, fallbackExtension: string): Promise<string> => {
-  if (!sourceUrl || sourceUrl.startsWith('file://')) return sourceUrl;
-  if (Platform.OS === 'web') return sourceUrl;
+const isValidImageFile = async (uri: string): Promise<boolean> => {
+  try {
+    const info = await FileSystem.getInfoAsync(uri);
+    if (!info.exists || ('size' in info && typeof info.size === 'number' && info.size < 32)) {
+      return false;
+    }
+    const sample = await FileSystem.readAsStringAsync(uri, {
+      encoding: FileSystem.EncodingType.Base64,
+      length: 64,
+      position: 0,
+    });
+    // Reject HTML error/login pages saved with an image extension
+    // '<!DO' -> 'PCFET', '<htm' -> 'PGh0b', '<HTM' -> 'PEhUT'
+    if (
+      sample.startsWith('PCFET') ||
+      sample.startsWith('PGh0b') ||
+      sample.startsWith('PEhUT')
+    ) {
+      return false;
+    }
+    return sample.length > 0;
+  } catch {
+    return false;
+  }
+};
 
-  await ensureOfflineDirectories();
-
+const buildOfflineTargetUri = (sourceUrl: string, directory: string, fallbackExtension: string): string => {
   const cleanUrl = sourceUrl.split('?')[0];
   const extensionMatch = cleanUrl.match(/\.(jpg|jpeg|png|webp|pdf)$/i);
   const extension = extensionMatch ? `.${extensionMatch[1].toLowerCase()}` : fallbackExtension;
-  const targetUri = `${directory}/${hashString(sourceUrl)}${extension}`;
-
-  const fileInfo = await FileSystem.getInfoAsync(targetUri);
-  if (fileInfo.exists) {
-    if (fallbackExtension !== '.pdf' || await isPdfFile(targetUri)) {
-      return targetUri;
-    }
-    await FileSystem.deleteAsync(targetUri, { idempotent: true });
-  }
-
-  const downloadResult = await FileSystem.downloadAsync(sourceUrl, targetUri);
-  if (fallbackExtension === '.pdf' && !(await isPdfFile(downloadResult.uri))) {
-    await FileSystem.deleteAsync(downloadResult.uri, { idempotent: true });
-    return getDriveViewUrl(sourceUrl);
-  }
-
-  return downloadResult.uri;
+  return `${directory}/${hashString(sourceUrl)}${extension}`;
 };
 
-const localizeSubItems = async (items?: SubItem[]): Promise<{ items?: SubItem[]; imageCount: number; pdfCount: number }> => {
+const isValidOfflineFile = async (uri: string, fallbackExtension: string): Promise<boolean> => {
+  if (fallbackExtension === '.pdf') {
+    return isPdfFile(uri);
+  }
+  return isValidImageFile(uri);
+};
+
+const resolveCachedOfflineFile = async (
+  sourceUrl: string,
+  directory: string,
+  fallbackExtension: string,
+): Promise<string> => {
+  if (!sourceUrl || sourceUrl.startsWith('file://') || Platform.OS === 'web') {
+    return sourceUrl;
+  }
+
+  try {
+    const targetUri = buildOfflineTargetUri(sourceUrl, directory, fallbackExtension);
+    const fileInfo = await FileSystem.getInfoAsync(targetUri);
+    if (fileInfo.exists && (await isValidOfflineFile(targetUri, fallbackExtension))) {
+      return targetUri;
+    }
+  } catch {
+    // Fall back to remote URL
+  }
+
+  return sourceUrl;
+};
+
+const downloadFileIfNeeded = async (
+  sourceUrl: string,
+  directory: string,
+  fallbackExtension: string,
+): Promise<string> => {
+  if (!sourceUrl || sourceUrl.startsWith('file://')) return sourceUrl;
+  if (Platform.OS === 'web') return sourceUrl;
+
+  try {
+    await ensureOfflineDirectories();
+
+    const targetUri = buildOfflineTargetUri(sourceUrl, directory, fallbackExtension);
+    const fileInfo = await FileSystem.getInfoAsync(targetUri);
+    if (fileInfo.exists) {
+      if (await isValidOfflineFile(targetUri, fallbackExtension)) {
+        return targetUri;
+      }
+      await FileSystem.deleteAsync(targetUri, { idempotent: true });
+    }
+
+    const resumable = FileSystem.createDownloadResumable(sourceUrl, targetUri);
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+    const downloadResult = await Promise.race([
+      resumable.downloadAsync(),
+      new Promise<null>((resolve) => {
+        timeoutId = setTimeout(() => {
+          resumable.pauseAsync().catch(() => {});
+          resolve(null);
+        }, OFFLINE_DOWNLOAD_TIMEOUT_MS);
+      }),
+    ]);
+    if (timeoutId) clearTimeout(timeoutId);
+
+    const statusOk = Boolean(downloadResult && downloadResult.status >= 200 && downloadResult.status < 300);
+    const contentOk = statusOk && Boolean(downloadResult?.uri) && (await isValidOfflineFile(downloadResult!.uri, fallbackExtension));
+
+    if (!contentOk) {
+      await FileSystem.deleteAsync(downloadResult?.uri || targetUri, { idempotent: true });
+      return fallbackExtension === '.pdf' ? getDriveViewUrl(sourceUrl) : sourceUrl;
+    }
+
+    return downloadResult!.uri;
+  } catch (error) {
+    devWarn(`Failed to download offline file (${sourceUrl}):`, error);
+    return fallbackExtension === '.pdf' ? getDriveViewUrl(sourceUrl) : sourceUrl;
+  }
+};
+
+type LocalizeMode = 'download' | 'cache-only';
+
+const localizeAssetUrl = async (
+  sourceUrl: string,
+  directory: string,
+  fallbackExtension: string,
+  mode: LocalizeMode,
+): Promise<string> => {
+  if (mode === 'cache-only') {
+    return resolveCachedOfflineFile(sourceUrl, directory, fallbackExtension);
+  }
+  return downloadFileIfNeeded(sourceUrl, directory, fallbackExtension);
+};
+
+const localizeSubItems = async (
+  items?: SubItem[],
+  mode: LocalizeMode = 'download',
+): Promise<{ items?: SubItem[]; imageCount: number; pdfCount: number }> => {
   if (!items || items.length === 0) {
     return { items, imageCount: 0, pdfCount: 0 };
   }
@@ -136,18 +252,20 @@ const localizeSubItems = async (items?: SubItem[]): Promise<{ items?: SubItem[];
 
   const localizedItems = await Promise.all(items.map(async (item) => {
     if (item.type === 'image' && item.url) {
-      imageCount += 1;
+      const resolvedUrl = await localizeAssetUrl(getFullImageUrl(item.url), OFFLINE_IMAGES_DIR, '.jpg', mode);
+      if (resolvedUrl.startsWith('file://')) imageCount += 1;
       return {
         ...item,
-        url: await downloadFileIfNeeded(getFullImageUrl(item.url), OFFLINE_IMAGES_DIR, '.jpg'),
+        url: resolvedUrl,
       };
     }
 
     if (item.type === 'pdf_link' && item.url) {
-      pdfCount += 1;
+      const resolvedUrl = await localizeAssetUrl(getDriveDownloadUrl(item.url), OFFLINE_PDFS_DIR, '.pdf', mode);
+      if (resolvedUrl.startsWith('file://')) pdfCount += 1;
       return {
         ...item,
-        url: await downloadFileIfNeeded(getDriveDownloadUrl(item.url), OFFLINE_PDFS_DIR, '.pdf'),
+        url: resolvedUrl,
       };
     }
 
@@ -157,20 +275,24 @@ const localizeSubItems = async (items?: SubItem[]): Promise<{ items?: SubItem[];
   return { items: localizedItems, imageCount, pdfCount };
 };
 
-const localizeContentItem = async (content: ContentItem): Promise<{ content: ContentItem; imageCount: number; pdfCount: number }> => {
+const localizeContentItem = async (
+  content: ContentItem,
+  mode: LocalizeMode = 'download',
+): Promise<{ content: ContentItem; imageCount: number; pdfCount: number }> => {
   let imageCount = 0;
   let pdfCount = 0;
-  const subItemsResult = await localizeSubItems(content.sub_items);
+  const subItemsResult = await localizeSubItems(content.sub_items, mode);
 
   imageCount += subItemsResult.imageCount;
   pdfCount += subItemsResult.pdfCount;
 
   if (content.type === 'image') {
-    imageCount += 1;
+    const resolvedUrl = await localizeAssetUrl(getFullImageUrl(content.url), OFFLINE_IMAGES_DIR, '.jpg', mode);
+    if (resolvedUrl.startsWith('file://')) imageCount += 1;
     return {
       content: {
         ...content,
-        url: await downloadFileIfNeeded(getFullImageUrl(content.url), OFFLINE_IMAGES_DIR, '.jpg'),
+        url: resolvedUrl,
         sub_items: subItemsResult.items,
       },
       imageCount,
@@ -180,10 +302,11 @@ const localizeContentItem = async (content: ContentItem): Promise<{ content: Con
 
   if (content.type === 'images') {
     const urls = await Promise.all(content.urls.map(async (imageItem) => {
-      imageCount += 1;
+      const resolvedUrl = await localizeAssetUrl(getFullImageUrl(imageItem.url), OFFLINE_IMAGES_DIR, '.jpg', mode);
+      if (resolvedUrl.startsWith('file://')) imageCount += 1;
       return {
         ...imageItem,
-        url: await downloadFileIfNeeded(getFullImageUrl(imageItem.url), OFFLINE_IMAGES_DIR, '.jpg'),
+        url: resolvedUrl,
       };
     }));
 
@@ -201,10 +324,11 @@ const localizeContentItem = async (content: ContentItem): Promise<{ content: Con
   if (content.type === 'mixed') {
     const items = await Promise.all(content.items.map(async (item) => {
       if (item.type === 'image' && item.url) {
-        imageCount += 1;
+        const resolvedUrl = await localizeAssetUrl(getFullImageUrl(item.url), OFFLINE_IMAGES_DIR, '.jpg', mode);
+        if (resolvedUrl.startsWith('file://')) imageCount += 1;
         return {
           ...item,
-          url: await downloadFileIfNeeded(getFullImageUrl(item.url), OFFLINE_IMAGES_DIR, '.jpg'),
+          url: resolvedUrl,
         };
       }
 
@@ -223,11 +347,12 @@ const localizeContentItem = async (content: ContentItem): Promise<{ content: Con
   }
 
   if (content.type === 'pdf_link') {
-    pdfCount += 1;
+    const resolvedUrl = await localizeAssetUrl(getDriveDownloadUrl(content.url), OFFLINE_PDFS_DIR, '.pdf', mode);
+    if (resolvedUrl.startsWith('file://')) pdfCount += 1;
     return {
       content: {
         ...content,
-        url: await downloadFileIfNeeded(getDriveDownloadUrl(content.url), OFFLINE_PDFS_DIR, '.pdf'),
+        url: resolvedUrl,
         sub_items: subItemsResult.items,
       },
       imageCount,
@@ -243,6 +368,49 @@ const localizeContentItem = async (content: ContentItem): Promise<{ content: Con
     imageCount,
     pdfCount,
   };
+};
+
+const localizeSzybkiPomocnikData = async (
+  rawData: SzybkiPomocnikData,
+  mode: LocalizeMode,
+): Promise<{ data: SzybkiPomocnikData; imageCount: number; pdfCount: number }> => {
+  const localized = JSON.parse(JSON.stringify(rawData)) as SzybkiPomocnikData;
+  let imageCount = 0;
+  let pdfCount = 0;
+
+  for (const categoryKey of Object.keys(localized)) {
+    const categoryData = localized[categoryKey];
+    const contentKeys = Object.keys(categoryData).filter((key) => key !== '_meta');
+
+    for (const contentKey of contentKeys) {
+      const content = categoryData[contentKey] as ContentItem | undefined;
+      if (!content || typeof content !== 'object' || !('type' in content)) continue;
+
+      const result = await localizeContentItem(content, mode);
+      categoryData[contentKey] = result.content;
+      imageCount += result.imageCount;
+      pdfCount += result.pdfCount;
+    }
+  }
+
+  return { data: localized, imageCount, pdfCount };
+};
+
+const localizeProceduryData = async (
+  proceduryData: any[],
+  mode: LocalizeMode,
+): Promise<{ data: any[]; pdfCount: number }> => {
+  let pdfCount = 0;
+  const localized = await Promise.all(proceduryData.map(async (procedure) => {
+    const resolvedUrl = await localizeAssetUrl(getDriveDownloadUrl(procedure.pdf_link), OFFLINE_PDFS_DIR, '.pdf', mode);
+    if (resolvedUrl.startsWith('file://')) pdfCount += 1;
+    return {
+      ...procedure,
+      pdf_link: resolvedUrl,
+    };
+  }));
+
+  return { data: localized, pdfCount };
 };
 
 // Helper function to convert Google Drive links to direct image URLs
@@ -558,33 +726,6 @@ const parseProceduryCSV = (csvText: string): any[] => {
   }).filter(item => item.tytul && item.pdf_link);
 };
 
-const parseCalculatorConfigCSV = (csvText: string): CalculatorConfigRecord[] => {
-  const rows = parseCSV(csvText);
-
-  return rows
-    .filter((row) => row.calculator_id?.trim())
-    .filter((row) => (row.status?.trim().toLowerCase() || 'active') !== 'hidden')
-    .map((row) => ({ ...row })) as CalculatorConfigRecord[];
-};
-
-const parseCalculatorFieldsCSV = (csvText: string): CalculatorFieldRecord[] => {
-  const rows = parseCSV(csvText);
-
-  return rows
-    .filter((row) => row.field_id?.trim() && row.calculator_id?.trim())
-    .filter((row) => (row.status?.trim().toLowerCase() || 'active') !== 'hidden')
-    .map((row) => ({ ...row })) as CalculatorFieldRecord[];
-};
-
-const parseCalculatorResultsCSV = (csvText: string): CalculatorResultRecord[] => {
-  const rows = parseCSV(csvText);
-
-  return rows
-    .filter((row) => row.result_id?.trim() && row.calculator_id?.trim())
-    .filter((row) => (row.status?.trim().toLowerCase() || 'active') !== 'hidden')
-    .map((row) => ({ ...row })) as CalculatorResultRecord[];
-};
-
 // Parse About App CSV data (O_Aplikacji sheet)
 const parseAboutAppCSV = (csvText: string): AboutAppData => {
   const rows = parseCSV(csvText);
@@ -680,7 +821,7 @@ export const fetchMainPageSubtitles = async (): Promise<MainPageSubtitles> => {
       biuro: subtitles.biuro || 'Testy, pogadanki',
     };
   } catch (error) {
-    console.error('Error fetching subtitles:', error);
+    devError('Error fetching subtitles:', error);
     return {
       akcja: 'Szybki pomocnik, procedury',
       biuro: 'Testy, pogadanki',
@@ -713,82 +854,70 @@ const setHasInitialData = async (): Promise<void> => {
   await AsyncStorage.setItem(CACHE_KEYS.HAS_INITIAL_DATA, 'true');
 };
 
-// Fetch szybki pomocnik data
-export const fetchSzybkiPomocnik = async (forceRefresh = false): Promise<SzybkiPomocnikData | null> => {
-  try {
-    // Try cache first (unless forcing refresh)
-    if (!forceRefresh) {
-      const cached = await AsyncStorage.getItem(CACHE_KEYS.SZYBKI_POMOCNIK);
-      if (cached) {
-        return JSON.parse(cached);
-      }
+// Fetch szybki pomocnik data (offline-first: built-in categories are always present even if Google Sheets is empty or offline)
+export const fetchSzybkiPomocnik = async (forceRefresh = false): Promise<SzybkiPomocnikData> => {
+  if (!forceRefresh) {
+    const cached = await readCachedJson<SzybkiPomocnikData>(CACHE_KEYS.SZYBKI_POMOCNIK);
+    if (cached) {
+      return mergeWithBuiltInSzybkiPomocnik(cached);
     }
-    
+  }
+
+  try {
     // Fetch from Google Sheets
     const csvText = await fetchFromGoogleSheets('szybki_pomocnik');
-    const data = parseSzybkiPomocnikCSV(csvText);
+    const parsed = parseSzybkiPomocnikCSV(csvText);
+    // Preserve already downloaded offline files so background sync never breaks offline mode
+    const { data } = await localizeSzybkiPomocnikData(parsed, 'cache-only');
+    const merged = mergeWithBuiltInSzybkiPomocnik(data);
     
-    // Cache the data
-    await AsyncStorage.setItem(CACHE_KEYS.SZYBKI_POMOCNIK, JSON.stringify(data));
+    // Cache the merged data
+    await AsyncStorage.setItem(CACHE_KEYS.SZYBKI_POMOCNIK, JSON.stringify(merged));
     await AsyncStorage.setItem(CACHE_KEYS.LAST_SYNC, new Date().toISOString());
     await setHasInitialData();
     
-    return data;
+    return merged;
   } catch (error) {
-    console.error('Error fetching szybki pomocnik:', error);
-    
-    // Return cached data on error
-    try {
-      const cached = await AsyncStorage.getItem(CACHE_KEYS.SZYBKI_POMOCNIK);
-      if (cached) {
-        return JSON.parse(cached);
-      }
-    } catch {}
-    
-    return null;
+    devError('Error fetching szybki pomocnik:', error);
+    const cached = await readCachedJson<SzybkiPomocnikData>(CACHE_KEYS.SZYBKI_POMOCNIK);
+    return mergeWithBuiltInSzybkiPomocnik(cached);
   }
 };
 
 // Fetch procedury data
 export const fetchProcedury = async (forceRefresh = false): Promise<any[] | null> => {
-  try {
-    if (!forceRefresh) {
-      const cached = await AsyncStorage.getItem(CACHE_KEYS.PROCEDURY);
-      if (cached) {
-        return JSON.parse(cached);
-      }
+  if (!forceRefresh) {
+    const cached = await readCachedJson<any[]>(CACHE_KEYS.PROCEDURY);
+    if (cached) {
+      return cached;
     }
-    
+  }
+
+  try {
     const csvText = await fetchFromGoogleSheets('procedury');
-    const data = parseProceduryCSV(csvText);
+    const parsed = parseProceduryCSV(csvText);
+    // Preserve already downloaded offline PDFs so background sync never breaks offline mode
+    const { data } = await localizeProceduryData(parsed, 'cache-only');
     
     await AsyncStorage.setItem(CACHE_KEYS.PROCEDURY, JSON.stringify(data));
     
     return data;
   } catch (error) {
-    console.error('Error fetching procedury:', error);
-    
-    try {
-      const cached = await AsyncStorage.getItem(CACHE_KEYS.PROCEDURY);
-      if (cached) {
-        return JSON.parse(cached);
-      }
-    } catch {}
-    
-    return null;
+    devError('Error fetching procedury:', error);
+    return await readCachedJson<any[]>(CACHE_KEYS.PROCEDURY);
   }
 };
 
 // Fetch biuro data
 export const fetchBiuro = async (forceRefresh = false): Promise<any | null> => {
-  try {
-    if (!forceRefresh) {
-      const cached = await AsyncStorage.getItem(CACHE_KEYS.BIURO);
-      if (cached) {
-        return JSON.parse(cached);
-      }
+  if (!forceRefresh) {
+    const cached = await readCachedJson<any>(CACHE_KEYS.BIURO);
+    if (cached) {
+      return cached;
     }
-    
+  }
+
+  try {
     const csvText = await fetchFromGoogleSheets('biuro');
     const data = parseBiuroCSV(csvText);
     
@@ -796,250 +925,11 @@ export const fetchBiuro = async (forceRefresh = false): Promise<any | null> => {
     
     return data;
   } catch (error) {
-    console.error('Error fetching biuro:', error);
-    
-    try {
-      const cached = await AsyncStorage.getItem(CACHE_KEYS.BIURO);
-      if (cached) {
-        return JSON.parse(cached);
-      }
-    } catch {}
-    
-    return null;
+    devError('Error fetching biuro:', error);
+    return await readCachedJson<any>(CACHE_KEYS.BIURO);
   }
 };
 
-export const fetchCalculators = async (forceRefresh = false): Promise<CalculatorConfigRecord[]> => {
-  try {
-    if (!forceRefresh) {
-      const cached = await AsyncStorage.getItem(CACHE_KEYS.CALCULATORS);
-      if (cached) {
-        return JSON.parse(cached);
-      }
-    }
-
-    const csvText = await fetchFromGoogleSheets('calculators');
-    const data = parseCalculatorConfigCSV(csvText);
-    await AsyncStorage.setItem(CACHE_KEYS.CALCULATORS, JSON.stringify(data));
-    return data;
-  } catch (error) {
-    console.error('Error fetching calculators:', error);
-
-    try {
-      const cached = await AsyncStorage.getItem(CACHE_KEYS.CALCULATORS);
-      if (cached) {
-        return JSON.parse(cached);
-      }
-    } catch {}
-
-    return [];
-  }
-};
-
-export const fetchCalculatorFields = async (forceRefresh = false): Promise<CalculatorFieldRecord[]> => {
-  try {
-    if (!forceRefresh) {
-      const cached = await AsyncStorage.getItem(CACHE_KEYS.CALCULATOR_FIELDS);
-      if (cached) {
-        return JSON.parse(cached);
-      }
-    }
-
-    const csvText = await fetchFromGoogleSheets('calculator_fields');
-    const data = parseCalculatorFieldsCSV(csvText);
-    await AsyncStorage.setItem(CACHE_KEYS.CALCULATOR_FIELDS, JSON.stringify(data));
-    return data;
-  } catch (error) {
-    console.error('Error fetching calculator fields:', error);
-
-    try {
-      const cached = await AsyncStorage.getItem(CACHE_KEYS.CALCULATOR_FIELDS);
-      if (cached) {
-        return JSON.parse(cached);
-      }
-    } catch {}
-
-    return [];
-  }
-};
-
-export const fetchCalculatorResults = async (forceRefresh = false): Promise<CalculatorResultRecord[]> => {
-  try {
-    if (!forceRefresh) {
-      const cached = await AsyncStorage.getItem(CACHE_KEYS.CALCULATOR_RESULTS);
-      if (cached) {
-        return JSON.parse(cached);
-      }
-    }
-
-    const csvText = await fetchFromGoogleSheets('calculator_results');
-    const data = parseCalculatorResultsCSV(csvText);
-    await AsyncStorage.setItem(CACHE_KEYS.CALCULATOR_RESULTS, JSON.stringify(data));
-    return data;
-  } catch (error) {
-    console.error('Error fetching calculator results:', error);
-
-    try {
-      const cached = await AsyncStorage.getItem(CACHE_KEYS.CALCULATOR_RESULTS);
-      if (cached) {
-        return JSON.parse(cached);
-      }
-    } catch {}
-
-    return [];
-  }
-};
-
-// ============================================================
-// CALCULATOR LOOKUP TABLES (OPTIONAL)
-// ============================================================
-
-// Parse calculator_tables CSV
-const parseCalculatorTablesCSV = (csvText: string): CalculatorTable[] => {
-  const records = parseCSV(csvText);
-  return records
-    .filter((row) => row.table_id?.trim())
-    .map((row) => ({
-      table_id: row.table_id?.trim() || '',
-      table_name: row.table_name?.trim() || '',
-      table_type: (row.table_type?.trim() as CalculatorTable['table_type']) || 'map',
-      key_type: (row.key_type?.trim() as CalculatorTable['key_type']) || 'string',
-      row_key_type: (row.row_key_type?.trim() as CalculatorTable['row_key_type']) || 'string',
-      col_key_type: (row.col_key_type?.trim() as CalculatorTable['col_key_type']) || 'string',
-      value_type: (row.value_type?.trim() as CalculatorTable['value_type']) || 'number',
-      status: row.status?.trim() || 'active',
-      description: row.description?.trim() || '',
-    }));
-};
-
-// Parse calculator_table_rows CSV
-const parseCalculatorTableRowsCSV = (csvText: string): CalculatorTableRow[] => {
-  const records = parseCSV(csvText);
-  return records
-    .filter((row) => row.row_id?.trim() && row.table_id?.trim())
-    .map((row) => ({
-      row_id: row.row_id?.trim() || '',
-      table_id: row.table_id?.trim() || '',
-      row_order: row.row_order?.trim() || '0',
-      key: row.key?.trim() || '',
-      min_key: row.min_key?.trim() || '',
-      max_key: row.max_key?.trim() || '',
-      value: row.value?.trim() || '',
-      label: row.label?.trim() || '',
-      status: row.status?.trim() || 'active',
-    }));
-};
-
-// Parse calculator_table_matrix CSV
-const parseCalculatorTableMatrixCSV = (csvText: string): CalculatorTableMatrix[] => {
-  const records = parseCSV(csvText);
-  return records
-    .filter((row) => row.matrix_id?.trim() && row.table_id?.trim())
-    .map((row) => ({
-      matrix_id: row.matrix_id?.trim() || '',
-      table_id: row.table_id?.trim() || '',
-      row_key: row.row_key?.trim() || '',
-      col_key: row.col_key?.trim() || '',
-      value: row.value?.trim() || '',
-      status: row.status?.trim() || 'active',
-    }));
-};
-
-// Fetch calculator tables (optional - returns empty if sheet doesn't exist)
-export const fetchCalculatorTables = async (forceRefresh = false): Promise<CalculatorTable[]> => {
-  try {
-    if (!forceRefresh) {
-      const cached = await AsyncStorage.getItem(CACHE_KEYS.CALCULATOR_TABLES);
-      if (cached) {
-        return JSON.parse(cached);
-      }
-    }
-
-    const csvText = await fetchFromGoogleSheets('calculator_tables');
-    const data = parseCalculatorTablesCSV(csvText);
-    await AsyncStorage.setItem(CACHE_KEYS.CALCULATOR_TABLES, JSON.stringify(data));
-    return data;
-  } catch (error) {
-    // Sheet might not exist - this is OK, return empty array
-    console.log('Calculator tables sheet not found or error:', error);
-    
-    try {
-      const cached = await AsyncStorage.getItem(CACHE_KEYS.CALCULATOR_TABLES);
-      if (cached) {
-        return JSON.parse(cached);
-      }
-    } catch {}
-
-    return [];
-  }
-};
-
-// Fetch calculator table rows (optional)
-export const fetchCalculatorTableRows = async (forceRefresh = false): Promise<CalculatorTableRow[]> => {
-  try {
-    if (!forceRefresh) {
-      const cached = await AsyncStorage.getItem(CACHE_KEYS.CALCULATOR_TABLE_ROWS);
-      if (cached) {
-        return JSON.parse(cached);
-      }
-    }
-
-    const csvText = await fetchFromGoogleSheets('calculator_table_rows');
-    const data = parseCalculatorTableRowsCSV(csvText);
-    await AsyncStorage.setItem(CACHE_KEYS.CALCULATOR_TABLE_ROWS, JSON.stringify(data));
-    return data;
-  } catch (error) {
-    console.log('Calculator table rows sheet not found or error:', error);
-    
-    try {
-      const cached = await AsyncStorage.getItem(CACHE_KEYS.CALCULATOR_TABLE_ROWS);
-      if (cached) {
-        return JSON.parse(cached);
-      }
-    } catch {}
-
-    return [];
-  }
-};
-
-// Fetch calculator table matrix (optional)
-export const fetchCalculatorTableMatrix = async (forceRefresh = false): Promise<CalculatorTableMatrix[]> => {
-  try {
-    if (!forceRefresh) {
-      const cached = await AsyncStorage.getItem(CACHE_KEYS.CALCULATOR_TABLE_MATRIX);
-      if (cached) {
-        return JSON.parse(cached);
-      }
-    }
-
-    const csvText = await fetchFromGoogleSheets('calculator_table_matrix');
-    const data = parseCalculatorTableMatrixCSV(csvText);
-    await AsyncStorage.setItem(CACHE_KEYS.CALCULATOR_TABLE_MATRIX, JSON.stringify(data));
-    return data;
-  } catch (error) {
-    console.log('Calculator table matrix sheet not found or error:', error);
-    
-    try {
-      const cached = await AsyncStorage.getItem(CACHE_KEYS.CALCULATOR_TABLE_MATRIX);
-      if (cached) {
-        return JSON.parse(cached);
-      }
-    } catch {}
-
-    return [];
-  }
-};
-
-// Fetch all lookup data at once (convenience function)
-export const fetchCalculatorLookups = async (forceRefresh = false): Promise<LookupContext> => {
-  const [tables, tableRows, tableMatrix] = await Promise.all([
-    fetchCalculatorTables(forceRefresh),
-    fetchCalculatorTableRows(forceRefresh),
-    fetchCalculatorTableMatrix(forceRefresh),
-  ]);
-  
-  return { tables, tableRows, tableMatrix };
-};
 export const fetchAboutApp = async (forceRefresh = false): Promise<AboutAppData> => {
   const defaultData: AboutAppData = {
     tytul: 'FireFighter Helper',
@@ -1048,29 +938,22 @@ export const fetchAboutApp = async (forceRefresh = false): Promise<AboutAppData>
     kontakt: '',
   };
 
-  try {
-    if (!forceRefresh) {
-      const cached = await AsyncStorage.getItem(CACHE_KEYS.ABOUT_APP);
-      if (cached) {
-        return JSON.parse(cached);
-      }
+  if (!forceRefresh) {
+    const cached = await readCachedJson<AboutAppData>(CACHE_KEYS.ABOUT_APP);
+    if (cached) {
+      return cached;
     }
+  }
 
+  try {
     const csvText = await fetchFromGoogleSheets('O_Aplikacji');
     const data = parseAboutAppCSV(csvText);
     await AsyncStorage.setItem(CACHE_KEYS.ABOUT_APP, JSON.stringify(data));
     return data;
   } catch (error) {
-    console.error('Error fetching about app data:', error);
-
-    try {
-      const cached = await AsyncStorage.getItem(CACHE_KEYS.ABOUT_APP);
-      if (cached) {
-        return JSON.parse(cached);
-      }
-    } catch {}
-
-    return defaultData;
+    devError('Error fetching about app data:', error);
+    const cached = await readCachedJson<AboutAppData>(CACHE_KEYS.ABOUT_APP);
+    return cached ?? defaultData;
   }
 };
 
@@ -1082,50 +965,43 @@ export interface CategoryMeta {
   ikona?: string; // Optional icon from spreadsheet
 }
 
-// Fetch categories (extracted from szybki_pomocnik data)
+const extractCategoriesFromData = (data: SzybkiPomocnikData): CategoryMeta[] => {
+  const categories: CategoryMeta[] = [];
+  for (const key in data) {
+    const categoryData = data[key];
+    if (categoryData?._meta) {
+      categories.push({
+        key: categoryData._meta.key,
+        title: categoryData._meta.title,
+        tabs: categoryData._meta.tabs,
+        ikona: categoryData._meta.ikona,
+      });
+    }
+  }
+  return categories;
+};
+
+// Fetch categories (extracted from szybki_pomocnik data merged with built-in offline categories)
 export const fetchCategories = async (forceRefresh = false): Promise<CategoryMeta[]> => {
   try {
-    // Try cache first
-    if (!forceRefresh) {
-      const cached = await AsyncStorage.getItem(CACHE_KEYS.CATEGORIES);
-      if (cached) {
-        return JSON.parse(cached);
-      }
-    }
-    
-    // Get szybki pomocnik data and extract categories
     const data = await fetchSzybkiPomocnik(forceRefresh);
-    if (!data) return [];
-    
-    const categories: CategoryMeta[] = [];
-    
-    for (const key in data) {
-      const categoryData = data[key];
-      if (categoryData._meta) {
-        categories.push({
-          key: categoryData._meta.key,
-          title: categoryData._meta.title,
-          tabs: categoryData._meta.tabs,
-          ikona: categoryData._meta.ikona, // Include icon from spreadsheet
-        });
-      }
-    }
+    const categories = extractCategoriesFromData(data);
     
     // Cache categories
     await AsyncStorage.setItem(CACHE_KEYS.CATEGORIES, JSON.stringify(categories));
     
     return categories;
   } catch (error) {
-    console.error('Error fetching categories:', error);
+    devError('Error fetching categories:', error);
     
     try {
-      const cached = await AsyncStorage.getItem(CACHE_KEYS.CATEGORIES);
+      const cached = await AsyncStorage.getItem(CACHE_KEYS.SZYBKI_POMOCNIK);
       if (cached) {
-        return JSON.parse(cached);
+        return extractCategoriesFromData(mergeWithBuiltInSzybkiPomocnik(JSON.parse(cached)));
       }
     } catch {}
     
-    return [];
+    return extractCategoriesFromData(mergeWithBuiltInSzybkiPomocnik(null));
   }
 };
 
@@ -1136,14 +1012,11 @@ export const syncAllData = async (): Promise<boolean> => {
       fetchSzybkiPomocnik(true),
       fetchProcedury(true),
       fetchBiuro(true),
-      fetchCalculators(true),
-      fetchCalculatorFields(true),
-      fetchCalculatorResults(true),
       fetchAboutApp(true),
     ]);
     return true;
   } catch (error) {
-    console.error('Error syncing data:', error);
+    devError('Error syncing data:', error);
     return false;
   }
 };
@@ -1153,65 +1026,41 @@ export const downloadAkcjaDataForOffline = async (): Promise<{ success: boolean;
     const [szybkiPomocnikData, proceduryData] = await Promise.all([
       fetchSzybkiPomocnik(true),
       fetchProcedury(true),
-      fetchCalculators(true),
-      fetchCalculatorFields(true),
-      fetchCalculatorResults(true),
+      fetchBiuro(true),
+      fetchAboutApp(true),
     ]);
 
     if (!szybkiPomocnikData || !proceduryData) {
       return { success: false, imageCount: 0, pdfCount: 0 };
     }
 
-    const localizedSzybkiPomocnik = JSON.parse(JSON.stringify(szybkiPomocnikData)) as SzybkiPomocnikData;
-    let imageCount = 0;
-    let pdfCount = 0;
-
-    for (const categoryKey of Object.keys(localizedSzybkiPomocnik)) {
-      const categoryData = localizedSzybkiPomocnik[categoryKey];
-      const contentKeys = Object.keys(categoryData).filter((key) => key !== '_meta');
-
-      for (const contentKey of contentKeys) {
-        const content = categoryData[contentKey] as ContentItem | undefined;
-        if (!content || typeof content !== 'object' || !('type' in content)) continue;
-
-        const localized = await localizeContentItem(content);
-        categoryData[contentKey] = localized.content;
-        imageCount += localized.imageCount;
-        pdfCount += localized.pdfCount;
-      }
-    }
-
-    const localizedProcedury = await Promise.all(proceduryData.map(async (procedure) => {
-      pdfCount += 1;
-      return {
-        ...procedure,
-        pdf_link: await downloadFileIfNeeded(getDriveDownloadUrl(procedure.pdf_link), OFFLINE_PDFS_DIR, '.pdf'),
-      };
-    }));
+    const localizedSzybki = await localizeSzybkiPomocnikData(szybkiPomocnikData, 'download');
+    const localizedProc = await localizeProceduryData(proceduryData, 'download');
 
     await AsyncStorage.multiSet([
-      [CACHE_KEYS.SZYBKI_POMOCNIK, JSON.stringify(localizedSzybkiPomocnik)],
-      [CACHE_KEYS.PROCEDURY, JSON.stringify(localizedProcedury)],
+      [CACHE_KEYS.SZYBKI_POMOCNIK, JSON.stringify(localizedSzybki.data)],
+      [CACHE_KEYS.PROCEDURY, JSON.stringify(localizedProc.data)],
       [CACHE_KEYS.LAST_SYNC, new Date().toISOString()],
       [CACHE_KEYS.HAS_INITIAL_DATA, 'true'],
     ]);
 
-    return { success: true, imageCount, pdfCount };
+    return {
+      success: true,
+      imageCount: localizedSzybki.imageCount,
+      pdfCount: localizedSzybki.pdfCount + localizedProc.pdfCount,
+    };
   } catch (error) {
-    console.error('Error downloading Akcja data for offline:', error);
+    devError('Error downloading Akcja data for offline:', error);
     return { success: false, imageCount: 0, pdfCount: 0 };
   }
 };
 
 // Background refresh - loads cache first, then updates in background
 export const refreshDataInBackground = async (): Promise<void> => {
-  // This is called after showing cached data
-  // It silently tries to refresh from Google Sheets
   try {
     await syncAllData();
-  } catch (error) {
-    // Silently fail - user will see cached data
-    console.log('Background refresh failed, using cached data');
+  } catch {
+    devLog('Background refresh failed, using cached data');
   }
 };
 
@@ -1220,25 +1069,74 @@ export const getLastSyncTime = async (): Promise<string | null> => {
   return await AsyncStorage.getItem(CACHE_KEYS.LAST_SYNC);
 };
 
-// Clear cache
+// Clear cache (AsyncStorage + downloaded offline files on disk)
 export const clearCache = async (): Promise<void> => {
   await AsyncStorage.multiRemove([
     CACHE_KEYS.SZYBKI_POMOCNIK,
     CACHE_KEYS.PROCEDURY,
     CACHE_KEYS.BIURO,
-    CACHE_KEYS.CALCULATORS,
-    CACHE_KEYS.CALCULATOR_FIELDS,
-    CACHE_KEYS.CALCULATOR_RESULTS,
+    CACHE_KEYS.LEGACY_CALCULATORS,
+    CACHE_KEYS.LEGACY_CALCULATOR_FIELDS,
+    CACHE_KEYS.LEGACY_CALCULATOR_RESULTS,
+    CACHE_KEYS.LEGACY_CALCULATOR_TABLES,
+    CACHE_KEYS.LEGACY_CALCULATOR_TABLE_ROWS,
+    CACHE_KEYS.LEGACY_CALCULATOR_TABLE_MATRIX,
     CACHE_KEYS.ABOUT_APP,
     CACHE_KEYS.CATEGORIES,
     CACHE_KEYS.LAST_SYNC,
     CACHE_KEYS.HAS_INITIAL_DATA,
   ]);
+
+  if (Platform.OS !== 'web') {
+    try {
+      await FileSystem.deleteAsync(OFFLINE_ROOT, { idempotent: true });
+    } catch (error) {
+      devWarn('Error clearing offline files directory:', error);
+    }
+  }
+};
+
+const getDirectorySizeBytes = async (dirUri: string): Promise<number> => {
+  try {
+    const info = await FileSystem.getInfoAsync(dirUri);
+    if (!info.exists) return 0;
+    if (!info.isDirectory) {
+      return 'size' in info && typeof info.size === 'number' ? info.size : 0;
+    }
+
+    const entries = await FileSystem.readDirectoryAsync(dirUri);
+    let total = 0;
+    for (const entry of entries) {
+      total += await getDirectorySizeBytes(`${dirUri}/${entry}`);
+    }
+    return total;
+  } catch {
+    return 0;
+  }
+};
+
+export const getOfflineStorageSizeBytes = async (): Promise<number> => {
+  if (Platform.OS === 'web') return 0;
+  return getDirectorySizeBytes(OFFLINE_ROOT);
+};
+
+export const formatStorageSize = (bytes: number): string => {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  if (bytes < 1024) return `${Math.round(bytes)} B`;
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${kb.toFixed(kb >= 100 ? 0 : 1).replace('.', ',')} KB`;
+  const mb = kb / 1024;
+  return `${mb.toFixed(mb >= 100 ? 0 : 1).replace('.', ',')} MB`;
 };
 
 // Helper to get full image URL - converts any Google Drive format to working thumbnail URL
 export const getFullImageUrl = (url: string): string => {
   if (!url) return '';
+
+  // Keep local offline files untouched
+  if (url.startsWith('file://')) {
+    return url;
+  }
   
   // If it's already a thumbnail URL, return as-is
   if (url.includes('thumbnail?id=')) {

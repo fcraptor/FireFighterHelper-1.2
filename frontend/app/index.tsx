@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -12,119 +12,133 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../src/contexts/ThemeContext';
-import { useUsage } from '../src/contexts/UsageContext';
+import { useFavorites } from '../src/contexts/FavoritesContext';
 import { SearchBar } from '../src/components/SearchBar';
+import { SortableFavoritesGrid } from '../src/components/SortableFavoritesGrid';
 import { syncAllData, fetchCategories, hasInitialData, refreshDataInBackground, fetchMainPageSubtitles, MainPageSubtitles } from '../src/utils/dataService';
 import { CategoryConfig, categoryMetaToConfig } from '../src/utils/categoryConfig';
+import { navigateToFavorite } from '../src/utils/favoritesHelper';
+import { KPP_OFFLINE_PROCEDURES } from '../src/data/kppProcedures';
 
 export default function HomeScreen() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { getMostUsed, usageData } = useUsage();
+  const { favorites, removeFavorite, moveFavoriteById } = useFavorites();
   const [searchQuery, setSearchQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [syncing, setSyncing] = useState(true);
   const [categories, setCategories] = useState<CategoryConfig[]>([]);
   const [noDataError, setNoDataError] = useState(false);
+  const [isEditingFavorites, setIsEditingFavorites] = useState(false);
+  const [isDraggingFavorite, setIsDraggingFavorite] = useState(false);
   const [subtitles, setSubtitles] = useState<MainPageSubtitles>({
     akcja: 'Szybki pomocnik, procedury',
     biuro: 'Testy, pogadanki',
   });
 
-  useEffect(() => {
-    initialLoad();
-  }, []);
+  const isMountedRef = useRef(true);
 
-  const initialLoad = async () => {
+  useEffect(() => {
+    if (favorites.length === 0 && isEditingFavorites) {
+      setIsEditingFavorites(false);
+      setIsDraggingFavorite(false);
+    }
+  }, [favorites.length, isEditingFavorites]);
+
+  const initialLoad = useCallback(async () => {
     setSyncing(true);
     setNoDataError(false);
-    
-    // Load subtitles
-    fetchMainPageSubtitles().then(setSubtitles);
-    
-    // First, try to load from cache
-    const categoriesData = await fetchCategories(false);
-    
-    if (categoriesData && categoriesData.length > 0) {
-      // We have cached data - show it immediately
-      setCategories(categoriesData.map(categoryMetaToConfig));
-      setSyncing(false);
-      
-      // Then refresh in background
-      refreshDataInBackground().then(async () => {
-        const freshData = await fetchCategories(false);
-        if (freshData && freshData.length > 0) {
-          setCategories(freshData.map(categoryMetaToConfig));
-        }
-        // Refresh subtitles too
-        fetchMainPageSubtitles().then(setSubtitles);
-      });
-    } else {
-      // No cache - must fetch from network
-      const hasData = await hasInitialData();
-      
-      if (!hasData) {
-        // First time launch - need to sync
-        const success = await syncAllData();
-        const freshCategories = await fetchCategories(false);
-        
-        if (freshCategories && freshCategories.length > 0) {
-          setCategories(freshCategories.map(categoryMetaToConfig));
-          setSyncing(false);
-        } else {
-          // Failed to get data on first launch
-          setNoDataError(true);
-          setSyncing(false);
-        }
+
+    try {
+      // Load subtitles
+      fetchMainPageSubtitles()
+        .then((nextSubtitles) => {
+          if (isMountedRef.current) setSubtitles(nextSubtitles);
+        })
+        .catch(() => {});
+
+      // First, try to load from cache
+      const categoriesData = await fetchCategories(false);
+      if (!isMountedRef.current) return;
+
+      if (categoriesData && categoriesData.length > 0) {
+        // We have cached data - show it immediately
+        setCategories(categoriesData.map(categoryMetaToConfig));
+        setSyncing(false);
+
+        // Then refresh in background
+        refreshDataInBackground()
+          .then(async () => {
+            const freshData = await fetchCategories(false);
+            if (isMountedRef.current && freshData && freshData.length > 0) {
+              setCategories(freshData.map(categoryMetaToConfig));
+            }
+            const freshSubtitles = await fetchMainPageSubtitles();
+            if (isMountedRef.current) {
+              setSubtitles(freshSubtitles);
+            }
+          })
+          .catch(() => {});
       } else {
-        // Has data flag but no cache - try to sync
-        await syncAllData();
-        const freshCategories = await fetchCategories(false);
-        if (freshCategories && freshCategories.length > 0) {
-          setCategories(freshCategories.map(categoryMetaToConfig));
+        // No cache - must fetch from network
+        const hasData = await hasInitialData();
+        if (!isMountedRef.current) return;
+
+        if (!hasData) {
+          // First time launch - need to sync
+          await syncAllData();
+          const freshCategories = await fetchCategories(false);
+          if (!isMountedRef.current) return;
+
+          if (freshCategories && freshCategories.length > 0) {
+            setCategories(freshCategories.map(categoryMetaToConfig));
+          } else {
+            // Failed to get data on first launch
+            setNoDataError(true);
+          }
+        } else {
+          // Has data flag but no cache - try to sync
+          await syncAllData();
+          const freshCategories = await fetchCategories(false);
+          if (isMountedRef.current && freshCategories && freshCategories.length > 0) {
+            setCategories(freshCategories.map(categoryMetaToConfig));
+          }
         }
+      }
+    } catch {
+      if (isMountedRef.current) {
+        setNoDataError(true);
+      }
+    } finally {
+      if (isMountedRef.current) {
         setSyncing(false);
       }
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    void initialLoad();
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, [initialLoad]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     setNoDataError(false);
-    await syncAllData();
-    const categoriesData = await fetchCategories(false);
-    if (categoriesData && categoriesData.length > 0) {
-      setCategories(categoriesData.map(categoryMetaToConfig));
-    }
-    setRefreshing(false);
-  }, []);
-
-  // Get quick access categories - most used first, then fill with others
-  const quickAccessCategories = useMemo(() => {
-    if (categories.length === 0) return [];
-    
-    const mostUsedKeys = getMostUsed(4);
-    const result: CategoryConfig[] = [];
-    
-    // First add most used categories (in order of usage)
-    mostUsedKeys.forEach(key => {
-      const cat = categories.find(c => c.key === key);
-      if (cat) result.push(cat);
-    });
-    
-    // If we have less than 4, fill with other categories
-    if (result.length < 4) {
-      const usedKeys = new Set(result.map(c => c.key));
-      for (const cat of categories) {
-        if (!usedKeys.has(cat.key)) {
-          result.push(cat);
-          if (result.length >= 4) break;
-        }
+    try {
+      await syncAllData();
+      const categoriesData = await fetchCategories(false);
+      if (isMountedRef.current && categoriesData && categoriesData.length > 0) {
+        setCategories(categoriesData.map(categoryMetaToConfig));
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setRefreshing(false);
       }
     }
-    
-    return result.slice(0, 4);
-  }, [categories, usageData, getMostUsed]);
+  }, []);
 
   const handleSearch = (query: string) => {
     setSearchQuery(query);
@@ -150,6 +164,322 @@ export default function HomeScreen() {
       });
     });
 
+    // Search in built-in water relay calculator
+    if (
+      'przetłaczanie'.includes(query) ||
+      'przetlaczanie'.includes(query) ||
+      'kalkulator przetłaczania wody'.includes(query)
+    ) {
+      results.push({
+        title: 'Woda - Przetłaczanie',
+        route: '/akcja/szybki-pomocnik/woda?tab=kalkulator_przetlaczania',
+        type: 'Kalkulator',
+      });
+    }
+
+    // Search in built-in offline hose types table
+    const hasHoseTypesAlready = results.some(
+      (r) => r.type === 'Karta' && r.title.toLowerCase().includes('rodzaje węży'),
+    );
+    if (
+      !hasHoseTypesAlready &&
+      ('rodzaje węży'.includes(query) ||
+        'rodzaje wezy'.includes(query) ||
+        'węże'.includes(query) ||
+        'weze'.includes(query) ||
+        ['w25', 'w52', 'w75', 'w110'].includes(query.trim()))
+    ) {
+      results.push({
+        title: 'Woda - Rodzaje węży',
+        route: '/akcja/szybki-pomocnik/woda?tab=rodzaje%20w%C4%99%C5%BCy',
+        type: 'Karta',
+      });
+    }
+
+    // Search in built-in offline foam agents table
+    const hasFoamAgentsAlready = results.some(
+      (r) =>
+        r.type === 'Karta' &&
+        (r.title.toLowerCase().includes('środki pianotw') ||
+          r.title.toLowerCase().includes('srodki pianotw')),
+    );
+    if (
+      !hasFoamAgentsAlready &&
+      ('środki pianotwórcze'.includes(query) ||
+        'srodki pianotworcze'.includes(query) ||
+        'pianotwórcze'.includes(query) ||
+        'pianotworcze'.includes(query) ||
+        ['afff', 'fffp', 'f3', 'ar', 'turbojet'].includes(query.trim()))
+    ) {
+      results.push({
+        title: 'Piana - Środki pianotwórcze',
+        route: '/akcja/szybki-pomocnik/piana?tab=%C5%9Arodki_pianotworcze',
+        type: 'Karta',
+      });
+    }
+
+    // Search in built-in offline foam usage calculator
+    if (
+      'zużycie środka pianotwórczego'.includes(query) ||
+      'zuzycie srodka pianotworczego'.includes(query) ||
+      'kalkulator piany'.includes(query) ||
+      'czas podawania piany'.includes(query) ||
+      'stoper piany'.includes(query)
+    ) {
+      results.push({
+        title: 'Piana - Zużycie środka pianotwórczego',
+        route: '/akcja/szybki-pomocnik/piana?tab=zuzycie_srodka_pianotworczego',
+        type: 'Kalkulator',
+      });
+    }
+
+    // Search in built-in ADR UN lookup
+    if (
+      'szukaj po kod un'.includes(query) ||
+      'szukaj po un'.includes(query) ||
+      'numer un'.includes(query) ||
+      'kod un'.includes(query) ||
+      'adr un'.includes(query) ||
+      /^\d{4}$/.test(query.trim())
+    ) {
+      results.push({
+        title: 'ADR - Szukaj po kod UN',
+        route: '/akcja/szybki-pomocnik/adr?tab=szukaj_po_un',
+        type: 'Narzędzie ADR',
+      });
+    }
+
+    // Search in built-in offline ADR placard guide
+    const hasAdrPlacardAlready = results.some(
+      (r) => r.type === 'Karta' && r.title.toLowerCase().includes('tablica adr'),
+    );
+    if (
+      !hasAdrPlacardAlready &&
+      ('tablica adr'.includes(query) ||
+        'kemler'.includes(query) ||
+        'pomarańczowa tablica'.includes(query) ||
+        'pomaranczowa tablica'.includes(query))
+    ) {
+      results.push({
+        title: 'ADR - Tablica ADR',
+        route: '/akcja/szybki-pomocnik/adr?tab=Tablica%20ADR',
+        type: 'Karta',
+      });
+    }
+
+    // Search in built-in offline LPR landing security guide
+    const hasLprSecurityAlready = results.some(
+      (r) => r.type === 'Karta' && r.title.toLowerCase().includes('opis zabezpieczenia'),
+    );
+    if (
+      !hasLprSecurityAlready &&
+      ('opis zabezpieczenia'.includes(query) ||
+        'lądowisko'.includes(query) ||
+        'ladowisko'.includes(query) ||
+        'śmigłowiec'.includes(query) ||
+        'smiglowiec'.includes(query) ||
+        ['lpr', 'ec135', 'h135', 'u02', 'nvg'].includes(query.trim()))
+    ) {
+      results.push({
+        title: 'LPR - Opis zabezpieczenia',
+        route: '/akcja/szybki-pomocnik/lpr?tab=Opis%20zabezpieczenia',
+        type: 'Karta',
+      });
+    }
+
+    // Search in built-in offline explosive gas LEL calculator
+    const hasGasResultAlready = results.some((r) =>
+      r.title.toLowerCase().includes('przeliczenie gazu wybuchowego'),
+    );
+    if (
+      !hasGasResultAlready &&
+      ('przeliczenie gazu wybuchowego'.includes(query) ||
+        'gaz wybuchowy'.includes(query) ||
+        'lel'.includes(query) ||
+        'dgw'.includes(query))
+    ) {
+      results.push({
+        title: 'Chemia - Przeliczenie gazu wybuchowego',
+        route: '/akcja/szybki-pomocnik/chemia?tab=Przeliczenie%20gazu%20wybuchowego',
+        type: 'Kalkulator',
+      });
+    }
+
+    // Search in built-in offline Acetylene guide
+    const hasAcetyleneCardAlready = results.some(
+      (r) => r.type === 'Karta' && r.title.toLowerCase().includes('acetylen'),
+    );
+    if (!hasAcetyleneCardAlready && ('acetylen'.includes(query) || 'un 1001'.includes(query))) {
+      results.push({
+        title: 'Chemia - Acetylen',
+        route: '/akcja/szybki-pomocnik/chemia?tab=acetylen',
+        type: 'Karta',
+      });
+    }
+
+    // Search in built-in offline LPG guide
+    const hasLpgCardAlready = results.some(
+      (r) => r.type === 'Karta' && r.title.toLowerCase().includes('lpg'),
+    );
+    if (
+      !hasLpgCardAlready &&
+      ('lpg'.includes(query) ||
+        'propan'.includes(query) ||
+        'butan'.includes(query) ||
+        'bleve'.includes(query) ||
+        'un 1965'.includes(query))
+    ) {
+      results.push({
+        title: 'Chemia - LPG',
+        route: '/akcja/szybki-pomocnik/chemia?tab=LPG',
+        type: 'Karta',
+      });
+    }
+
+    // Search in built-in offline Methane / LNG guide
+    const hasMethaneCardAlready = results.some(
+      (r) => r.type === 'Karta' && r.title.toLowerCase().includes('metan'),
+    );
+    if (
+      !hasMethaneCardAlready &&
+      ('metan'.includes(query) ||
+        'lng'.includes(query) ||
+        'cng'.includes(query) ||
+        'gaz ziemny'.includes(query) ||
+        'un 1971'.includes(query) ||
+        'un 1972'.includes(query))
+    ) {
+      results.push({
+        title: 'Chemia - Metan (LNG / CNG)',
+        route: '/akcja/szybki-pomocnik/chemia?tab=metan',
+        type: 'Karta',
+      });
+    }
+
+    // Search in built-in offline Odor phenomena guide
+    const hasOdorCardAlready = results.some(
+      (r) => r.type === 'Karta' && r.title.toLowerCase().includes('zapach'),
+    );
+    if (
+      !hasOdorCardAlready &&
+      ('zapach'.includes(query) ||
+        'fenomeny zapachowe'.includes(query) ||
+        'migdały'.includes(query) ||
+        'migdaly'.includes(query) ||
+        'zgniłe jaja'.includes(query) ||
+        'siarkowodór'.includes(query) ||
+        'siarkowodor'.includes(query) ||
+        'fosgen'.includes(query) ||
+        'czosnek'.includes(query))
+    ) {
+      results.push({
+        title: 'Chemia - Zapach (fenomeny zapachowe)',
+        route: '/akcja/szybki-pomocnik/chemia?tab=Zapach',
+        type: 'Karta',
+      });
+    }
+
+    // Search in built-in offline KDR rights regulation
+    const hasKdrRightsAlready = results.some(
+      (r) => r.type === 'Karta' && r.title.toLowerCase().includes('uprawnienia'),
+    );
+    if (
+      !hasKdrRightsAlready &&
+      ('uprawnienia kdr'.includes(query) ||
+        'uprawnienia'.includes(query) ||
+        'rozporządzenie'.includes(query) ||
+        'rozporzadzenie'.includes(query) ||
+        'pokwitowanie'.includes(query))
+    ) {
+      results.push({
+        title: 'KDR - Uprawnienia',
+        route: '/akcja/szybki-pomocnik/kdr?tab=Uprawnienia',
+        type: 'Karta',
+      });
+    }
+
+    // Search in built-in offline KDR command regulation
+    const hasKdrCommandAlready = results.some(
+      (r) => r.type === 'Karta' && r.title.toLowerCase().includes('kierowanie'),
+    );
+    if (
+      !hasKdrCommandAlready &&
+      ('kierowanie'.includes(query) ||
+        'interwencyjne'.includes(query) ||
+        'taktyczne'.includes(query) ||
+        'strategiczne'.includes(query) ||
+        'sztab'.includes(query))
+    ) {
+      results.push({
+        title: 'KDR - Kierowanie',
+        route: '/akcja/szybki-pomocnik/kdr?tab=Kierowanie',
+        type: 'Karta',
+      });
+    }
+
+    // Search in built-in offline KDR incident sizes guide
+    const hasIncidentSizeAlready = results.some(
+      (r) =>
+        r.type === 'Karta' &&
+        (r.title.toLowerCase().includes('wielkość zdarzeń') ||
+          r.title.toLowerCase().includes('wielkosc zdarzen')),
+    );
+    if (
+      !hasIncidentSizeAlready &&
+      ('wielkość zdarzeń'.includes(query) ||
+        'wielkosc zdarzen'.includes(query) ||
+        'miejscowe zagrożenie'.includes(query) ||
+        'miejscowe zagrozenie'.includes(query) ||
+        ['mz/m', 'mz/l', 'mz/ś', 'mz/s', 'mz/d', 'mz/g', 'swd'].includes(query.trim()))
+    ) {
+      results.push({
+        title: 'KDR - Wielkość zdarzeń',
+        route: '/akcja/szybki-pomocnik/kdr?tab=Wielko%C5%9B%C4%87_zdarze%C5%84',
+        type: 'Karta',
+      });
+    }
+
+    // Search in built-in offline KDR building classification (WT 2026)
+    const hasBuildingsAlready = results.some(
+      (r) =>
+        r.type === 'Karta' &&
+        (r.title.toLowerCase().includes('klasyfikacja budynk') ||
+          r.title.toLowerCase().includes('kategorie zagrożenia')),
+    );
+    if (
+      !hasBuildingsAlready &&
+      ('klasyfikacja budynków'.includes(query) ||
+        'klasyfikacja budynkow'.includes(query) ||
+        'kategorie zagrożenia ludzi'.includes(query) ||
+        'wysokościowy'.includes(query) ||
+        'średniowysoki'.includes(query) ||
+        ['zl', 'zl i', 'zl ii', 'zl iii', 'zl iv', 'zl v', 'wt 2026'].includes(query.trim()))
+    ) {
+      results.push({
+        title: 'KDR - Klasyfikacja budynków',
+        route: '/akcja/szybki-pomocnik/kdr?tab=Klasyfikacja%20budynk%C3%B3w',
+        type: 'Karta',
+      });
+    }
+
+    // Search in built-in offline KPP procedures (ERC 2025)
+    KPP_OFFLINE_PROCEDURES.forEach((proc) => {
+      const titleLower = proc.title.toLowerCase();
+      const alreadyPresent = results.some(
+        (r) => r.type === 'Karta' && r.title.toLowerCase().includes(titleLower),
+      );
+      if (
+        !alreadyPresent &&
+        (titleLower.includes(query) || proc.matchKeys.some((k) => k.includes(query)))
+      ) {
+        results.push({
+          title: `KPP - ${proc.title}`,
+          route: '/akcja/szybki-pomocnik/kpp',
+          type: 'Karta',
+        });
+      }
+    });
+
     // Search in procedure titles
     const procedures = ['Acetylen', 'Samochody elektryczne', 'Fotowoltaika', 'Katastrofy budowlane', 'Promieniotwórczość', 'KPP'];
     procedures.forEach(proc => {
@@ -159,10 +489,14 @@ export default function HomeScreen() {
     });
 
     // Search in biuro items
-    const biuroItems = ['Testy wiedzy', 'Testy KPP', 'Pogadanki dzieci'];
+    const biuroItems = [
+      { title: 'Testy wiedzy', route: '/biuro' },
+      { title: 'Testy KPP', route: '/biuro/testy-kpp' },
+      { title: 'Pogadanki dzieci', route: '/biuro' },
+    ];
     biuroItems.forEach(item => {
-      if (item.toLowerCase().includes(query)) {
-        results.push({ title: item, route: '/biuro', type: 'Biuro' });
+      if (item.title.toLowerCase().includes(query)) {
+        results.push({ title: item.title, route: item.route, type: 'Biuro' });
       }
     });
 
@@ -212,8 +546,11 @@ export default function HomeScreen() {
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
+        scrollEnabled={!isDraggingFavorite}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />
+          !isEditingFavorites ? (
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />
+          ) : undefined
         }
       >
         {searchResults && searchResults.length > 0 ? (
@@ -307,28 +644,81 @@ export default function HomeScreen() {
               <Ionicons name="chevron-forward" size={24} color={colors.textSecondary} />
             </TouchableOpacity>
 
-            {/* Quick Access */}
-            <View style={styles.quickAccess}>
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>Szybki dostęp</Text>
-              <Text style={[styles.quickAccessHint, { color: colors.textSecondary }]}>
-                Najczęściej używane kategorie
-              </Text>
-              <View style={styles.quickAccessGrid}>
-                {quickAccessCategories.map((cat: CategoryConfig) => (
+            {/* Ulubione */}
+            <View style={styles.favoritesSection}>
+              <View style={styles.favoritesHeaderRow}>
+                <View style={styles.favoritesHeaderLeft}>
+                  <Text style={[styles.sectionTitle, { color: colors.text }]}>Ulubione</Text>
+                  <Text style={[styles.favoritesHint, { color: colors.textSecondary }]}>
+                    {isEditingFavorites
+                      ? 'Przytrzymaj kafelek i przeciągnij, aby ułożyć kolejność'
+                      : favorites.length > 0
+                        ? 'Twoje przypięte skróty • przytrzymaj, aby ułożyć'
+                        : 'Przypnij ulubione elementy gwiazdką w aplikacji'}
+                  </Text>
+                </View>
+
+                {favorites.length > 0 ? (
                   <TouchableOpacity
-                    key={cat.key}
-                    style={[styles.quickAccessItem, { backgroundColor: colors.card, borderColor: colors.border }]}
-                    onPress={() => router.push(`/akcja/szybki-pomocnik/${cat.key}` as any)}
+                    activeOpacity={0.8}
+                    onPress={() => {
+                      setIsEditingFavorites((prev) => !prev);
+                      setIsDraggingFavorite(false);
+                    }}
+                    style={[
+                      styles.editFavoritesBtn,
+                      {
+                        backgroundColor: isEditingFavorites ? colors.primary : colors.card,
+                        borderColor: isEditingFavorites ? colors.primary : colors.border,
+                      },
+                    ]}
+                    testID="home-edit-favorites-btn"
                   >
-                    <View style={[styles.quickAccessIcon, { backgroundColor: cat.color }]}>
-                      <Ionicons name={cat.icon} size={20} color="#FFFFFF" />
-                    </View>
-                    <Text style={[styles.quickAccessText, { color: colors.text }]} numberOfLines={1}>
-                      {cat.title}
+                    <Ionicons
+                      name={isEditingFavorites ? 'checkmark' : 'swap-vertical'}
+                      size={16}
+                      color={isEditingFavorites ? '#FFFFFF' : colors.text}
+                    />
+                    <Text
+                      style={[
+                        styles.editFavoritesBtnText,
+                        { color: isEditingFavorites ? '#FFFFFF' : colors.text },
+                      ]}
+                    >
+                      {isEditingFavorites ? 'Gotowe' : 'Ułóż'}
                     </Text>
                   </TouchableOpacity>
-                ))}
+                ) : null}
               </View>
+
+              {favorites.length === 0 ? (
+                <View
+                  style={[
+                    styles.emptyFavoritesCard,
+                    { backgroundColor: colors.card, borderColor: colors.border },
+                  ]}
+                >
+                  <Ionicons name="star-outline" size={32} color={colors.textSecondary} />
+                  <Text style={[styles.emptyFavoritesTitle, { color: colors.text }]}>
+                    Brak ulubionych kafelków
+                  </Text>
+                  <Text style={[styles.emptyFavoritesText, { color: colors.textSecondary }]}>
+                    Kliknij ikonę gwiazdki przy kategoriach, kartach, procedurach lub modułach (np. Karty ratownicze, Notatka z akcji, Kalendarz PSP, Testy KPP), aby dodać je tutaj.
+                  </Text>
+                </View>
+              ) : (
+                <SortableFavoritesGrid
+                  favorites={favorites}
+                  categories={categories}
+                  colors={colors}
+                  isEditing={isEditingFavorites}
+                  onPressItem={(item) => navigateToFavorite(item, router)}
+                  onLongPressEnterEdit={() => setIsEditingFavorites(true)}
+                  onRemoveItem={removeFavorite}
+                  onMoveItemById={moveFavoriteById}
+                  onDraggingChange={setIsDraggingFavorite}
+                />
+              )}
             </View>
           </>
         )}
@@ -390,40 +780,57 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.8)',
     marginTop: 4,
   },
-  quickAccess: {
+  favoritesSection: {
     padding: 16,
+  },
+  favoritesHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+    gap: 10,
+  },
+  favoritesHeaderLeft: {
+    flex: 1,
   },
   sectionTitle: {
     fontSize: 18,
     fontWeight: '700',
-    marginBottom: 4,
+    marginBottom: 2,
   },
-  quickAccessHint: {
+  favoritesHint: {
     fontSize: 12,
-    marginBottom: 12,
+    lineHeight: 16,
   },
-  quickAccessGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  quickAccessItem: {
-    width: '47%',
+  editFavoritesBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 14,
-    borderRadius: 12,
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
     borderWidth: 1,
   },
-  quickAccessIcon: {
-    borderRadius: 8,
-    padding: 8,
-    marginRight: 12,
+  editFavoritesBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
   },
-  quickAccessText: {
-    fontSize: 14,
-    fontWeight: '600',
-    flex: 1,
+  emptyFavoritesCard: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 20,
+    alignItems: 'center',
+    gap: 6,
+  },
+  emptyFavoritesTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    marginTop: 4,
+  },
+  emptyFavoritesText: {
+    fontSize: 13,
+    textAlign: 'center',
+    lineHeight: 18,
   },
   searchResults: {
     padding: 16,

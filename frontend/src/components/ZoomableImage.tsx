@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
   Image,
@@ -33,6 +33,10 @@ export const ZoomableImage: React.FC<ZoomableImageProps> = ({ uri, style }) => {
   const [imageError, setImageError] = useState(false);
   const [displayScale, setDisplayScale] = useState(100);
 
+  useEffect(() => {
+    setImageError(false);
+  }, [uri]);
+
   const scale = useSharedValue(1);
   const savedScale = useSharedValue(1);
   const translateX = useSharedValue(0);
@@ -42,11 +46,11 @@ export const ZoomableImage: React.FC<ZoomableImageProps> = ({ uri, style }) => {
   const focalX = useSharedValue(0);
   const focalY = useSharedValue(0);
 
-  const updateDisplayScale = (newScale: number) => {
+  const updateDisplayScale = useCallback((newScale: number) => {
     setDisplayScale(Math.round(newScale * 100));
-  };
+  }, []);
 
-  const resetZoom = () => {
+  const resetZoom = useCallback(() => {
     scale.value = withSpring(1);
     translateX.value = withSpring(0);
     translateY.value = withSpring(0);
@@ -54,7 +58,7 @@ export const ZoomableImage: React.FC<ZoomableImageProps> = ({ uri, style }) => {
     savedTranslateX.value = 0;
     savedTranslateY.value = 0;
     setDisplayScale(100);
-  };
+  }, [scale, translateX, translateY, savedScale, savedTranslateX, savedTranslateY]);
 
   const openModal = () => {
     resetZoom();
@@ -85,93 +89,99 @@ export const ZoomableImage: React.FC<ZoomableImageProps> = ({ uri, style }) => {
     setDisplayScale(Math.round(newScale * 100));
   };
 
-  const pinchGesture = Gesture.Pinch()
-    .onStart((event) => {
-      savedScale.value = scale.value;
-      savedTranslateX.value = translateX.value;
-      savedTranslateY.value = translateY.value;
-      focalX.value = event.focalX;
-      focalY.value = event.focalY;
-    })
-    .onUpdate((event) => {
-      const newScale = Math.min(Math.max(savedScale.value * event.scale, 1), 5);
-      const centerX = SCREEN_WIDTH / 2;
-      const centerY = SCREEN_HEIGHT * 0.35;
-      const scaleDiff = newScale - savedScale.value;
-      const focalOffsetX = (focalX.value - centerX) * scaleDiff / savedScale.value;
-      const focalOffsetY = (focalY.value - centerY) * scaleDiff / savedScale.value;
-
-      scale.value = newScale;
-      translateX.value = savedTranslateX.value - focalOffsetX;
-      translateY.value = savedTranslateY.value - focalOffsetY;
-      runOnJS(updateDisplayScale)(newScale);
-    })
-    .onEnd(() => {
-      savedScale.value = scale.value;
-      savedTranslateX.value = translateX.value;
-      savedTranslateY.value = translateY.value;
-
-      if (scale.value < 1) {
-        runOnJS(resetZoom)();
-      } else {
-        const maxTranslateX = ((scale.value - 1) * IMAGE_WIDTH) / 2;
-        const maxTranslateY = ((scale.value - 1) * IMAGE_HEIGHT) / 2;
-
-        if (Math.abs(translateX.value) > maxTranslateX) {
-          translateX.value = withSpring(Math.sign(translateX.value) * maxTranslateX);
-        }
-        if (Math.abs(translateY.value) > maxTranslateY) {
-          translateY.value = withSpring(Math.sign(translateY.value) * maxTranslateY);
-        }
-      }
-    });
-
-  const panGesture = Gesture.Pan()
-    .onStart(() => {
-      savedTranslateX.value = translateX.value;
-      savedTranslateY.value = translateY.value;
-    })
-    .onUpdate((event) => {
-      if (scale.value > 1) {
-        const maxTranslateX = ((scale.value - 1) * IMAGE_WIDTH) / 2;
-        const maxTranslateY = ((scale.value - 1) * IMAGE_HEIGHT) / 2;
-
-        translateX.value = Math.min(
-          Math.max(savedTranslateX.value + event.translationX, -maxTranslateX),
-          maxTranslateX
-        );
-        translateY.value = Math.min(
-          Math.max(savedTranslateY.value + event.translationY, -maxTranslateY),
-          maxTranslateY
-        );
-      }
-    })
-    .onEnd(() => {
-      savedTranslateX.value = translateX.value;
-      savedTranslateY.value = translateY.value;
-    });
-
-  const doubleTapGesture = Gesture.Tap()
-    .numberOfTaps(2)
-    .onEnd((event) => {
-      if (scale.value > 1) {
-        runOnJS(resetZoom)();
-      } else {
-        const targetScale = 2.5;
+  const composedGesture = useMemo(() => {
+    const pinchGesture = Gesture.Pinch()
+      .onStart((event) => {
+        savedScale.value = scale.value;
+        savedTranslateX.value = translateX.value;
+        savedTranslateY.value = translateY.value;
+        focalX.value = event.focalX;
+        focalY.value = event.focalY;
+      })
+      .onUpdate((event) => {
+        const newScale = Math.min(Math.max(savedScale.value * event.scale, 1), 5);
         const centerX = SCREEN_WIDTH / 2;
         const centerY = SCREEN_HEIGHT * 0.35;
-        const offsetX = (event.x - centerX) * (targetScale - 1);
-        const offsetY = (event.y - centerY) * (targetScale - 1);
+        const scaleDiff = newScale - savedScale.value;
+        const focalOffsetX = ((focalX.value - centerX) * scaleDiff) / savedScale.value;
+        const focalOffsetY = ((focalY.value - centerY) * scaleDiff) / savedScale.value;
 
-        scale.value = withSpring(targetScale);
-        translateX.value = withSpring(-offsetX);
-        translateY.value = withSpring(-offsetY);
-        savedScale.value = targetScale;
-        savedTranslateX.value = -offsetX;
-        savedTranslateY.value = -offsetY;
-        runOnJS(updateDisplayScale)(targetScale);
-      }
-    });
+        scale.value = newScale;
+        translateX.value = savedTranslateX.value - focalOffsetX;
+        translateY.value = savedTranslateY.value - focalOffsetY;
+      })
+      .onEnd(() => {
+        savedScale.value = scale.value;
+        savedTranslateX.value = translateX.value;
+        savedTranslateY.value = translateY.value;
+
+        if (scale.value <= 1.02) {
+          runOnJS(resetZoom)();
+        } else {
+          const maxTranslateX = ((scale.value - 1) * IMAGE_WIDTH) / 2;
+          const maxTranslateY = ((scale.value - 1) * IMAGE_HEIGHT) / 2;
+
+          if (Math.abs(translateX.value) > maxTranslateX) {
+            translateX.value = withSpring(Math.sign(translateX.value) * maxTranslateX);
+            savedTranslateX.value = Math.sign(translateX.value) * maxTranslateX;
+          }
+          if (Math.abs(translateY.value) > maxTranslateY) {
+            translateY.value = withSpring(Math.sign(translateY.value) * maxTranslateY);
+            savedTranslateY.value = Math.sign(translateY.value) * maxTranslateY;
+          }
+          runOnJS(updateDisplayScale)(scale.value);
+        }
+      });
+
+    const panGesture = Gesture.Pan()
+      .onStart(() => {
+        savedTranslateX.value = translateX.value;
+        savedTranslateY.value = translateY.value;
+      })
+      .onUpdate((event) => {
+        if (scale.value > 1) {
+          const maxTranslateX = ((scale.value - 1) * IMAGE_WIDTH) / 2;
+          const maxTranslateY = ((scale.value - 1) * IMAGE_HEIGHT) / 2;
+
+          translateX.value = Math.min(
+            Math.max(savedTranslateX.value + event.translationX, -maxTranslateX),
+            maxTranslateX
+          );
+          translateY.value = Math.min(
+            Math.max(savedTranslateY.value + event.translationY, -maxTranslateY),
+            maxTranslateY
+          );
+        }
+      })
+      .onEnd(() => {
+        savedTranslateX.value = translateX.value;
+        savedTranslateY.value = translateY.value;
+      });
+
+    const doubleTapGesture = Gesture.Tap()
+      .numberOfTaps(2)
+      .onEnd((event) => {
+        if (scale.value > 1) {
+          runOnJS(resetZoom)();
+        } else {
+          const targetScale = 2.5;
+          const centerX = SCREEN_WIDTH / 2;
+          const centerY = SCREEN_HEIGHT * 0.35;
+          const offsetX = (event.x - centerX) * (targetScale - 1);
+          const offsetY = (event.y - centerY) * (targetScale - 1);
+
+          scale.value = withSpring(targetScale);
+          translateX.value = withSpring(-offsetX);
+          translateY.value = withSpring(-offsetY);
+          savedScale.value = targetScale;
+          savedTranslateX.value = -offsetX;
+          savedTranslateY.value = -offsetY;
+          runOnJS(updateDisplayScale)(targetScale);
+        }
+      });
+
+    return Gesture.Simultaneous(pinchGesture, panGesture, doubleTapGesture);
+  }, [scale, savedScale, translateX, savedTranslateX, translateY, savedTranslateY, focalX, focalY, resetZoom, updateDisplayScale]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [
@@ -229,7 +239,7 @@ export const ZoomableImage: React.FC<ZoomableImageProps> = ({ uri, style }) => {
             </View>
 
             <View style={styles.imageContainer}>
-              <GestureDetector gesture={Gesture.Simultaneous(pinchGesture, panGesture, doubleTapGesture)}>
+              <GestureDetector gesture={composedGesture}>
                 <Animated.View style={styles.animatedContainer}>
                   <Animated.Image
                     source={{ uri }}

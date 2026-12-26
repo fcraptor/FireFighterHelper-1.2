@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../src/contexts/ThemeContext';
 import { useFavorites } from '../../src/contexts/FavoritesContext';
 import { fetchBiuro } from '../../src/utils/dataService';
+import { isTestyKppBiuroItem } from '../../src/utils/kppHelpers';
 
 // Color palette for dynamic tiles
 const TILE_COLORS = [
@@ -45,6 +46,16 @@ export default function BiuroScreen() {
   };
 
   const handleTilePress = (key: string, item: BiuroItem) => {
+    if (isTestyKppBiuroItem(key, item?.tytul)) {
+      router.push({
+        pathname: '/biuro/testy-kpp',
+        params: {
+          pdfUrl: item?.pdf_link || '',
+          pdfTitle: item?.tytul || 'Testy KPP',
+        },
+      } as any);
+      return;
+    }
     if (item?.pdf_link) {
       router.push({
         pathname: '/biuro/pdf-viewer',
@@ -85,6 +96,23 @@ export default function BiuroScreen() {
     });
   };
   const isBazaWiedzyFavorite = isFavorite('biuro-baza-wiedzy');
+
+  const hasDynamicTestyKpp = Boolean(
+    data &&
+      Object.entries(data).some(
+        ([key, item]) => !key.startsWith('_') && isTestyKppBiuroItem(key, item?.tytul),
+      ),
+  );
+
+  const handleFallbackTestyKppFavorite = () => {
+    toggleFavorite({
+      id: 'biuro-testy_kpp',
+      type: 'biuro',
+      title: 'Testy KPP',
+      route: '/biuro/testy-kpp',
+    });
+  };
+  const isFallbackTestyKppFavorite = isFavorite('biuro-testy_kpp');
 
   // Get color based on index
   const getColor = (index: number) => TILE_COLORS[index % TILE_COLORS.length];
@@ -204,6 +232,36 @@ export default function BiuroScreen() {
                 />
               </TouchableOpacity>
             </TouchableOpacity>
+
+            {!hasDynamicTestyKpp ? (
+              <TouchableOpacity
+                style={[styles.tile, { backgroundColor: colors.card, borderColor: colors.border }]}
+                onPress={() => router.push('/biuro/testy-kpp' as any)}
+                activeOpacity={0.8}
+                testID="biuro-testy-kpp-fallback-tile"
+              >
+                <View style={[styles.tileIcon, { backgroundColor: '#2E7D32' }]}>
+                  <Ionicons name="medkit" size={36} color="#FFFFFF" />
+                </View>
+                <Text style={[styles.tileTitle, { color: colors.text }]}>Testy KPP</Text>
+                <Text style={[styles.tileDescription, { color: colors.textSecondary }]}>
+                  Nauka, klucz odpowiedzi, symulator egzaminu i PDF
+                </Text>
+                <TouchableOpacity
+                  style={styles.favoriteButton}
+                  onPress={(e) => {
+                    e.stopPropagation();
+                    handleFallbackTestyKppFavorite();
+                  }}
+                >
+                  <Ionicons
+                    name={isFallbackTestyKppFavorite ? 'star' : 'star-outline'}
+                    size={24}
+                    color={isFallbackTestyKppFavorite ? colors.accent : colors.textSecondary}
+                  />
+                </TouchableOpacity>
+              </TouchableOpacity>
+            ) : null}
 
             {data && Object.keys(data).filter(k => !k.startsWith('_')).length > 0 ? renderTiles() : null}
 

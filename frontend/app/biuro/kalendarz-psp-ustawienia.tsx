@@ -21,6 +21,44 @@ import { useCalendarPsp } from '../../src/contexts/CalendarPspContext';
 import { ColorPickerModal } from '../../src/components/calendar/ColorPickerModal';
 import { DEFAULT_SHIFT_COLORS, ShiftNumber } from '../../src/types/calendarPsp';
 import { MONTH_NAMES } from '../../src/utils/calendarPsp';
+import { devError } from '../../src/utils/devLog';
+
+const SettingsSection = ({
+  title,
+  colors,
+  children,
+}: {
+  title: string;
+  colors: { text: string; card: string; border: string };
+  children: React.ReactNode;
+}) => (
+  <View style={styles.section}>
+    <Text style={[styles.sectionTitle, { color: colors.text }]}>{title}</Text>
+    <View style={[styles.sectionBody, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      {children}
+    </View>
+  </View>
+);
+
+const ShiftColorRow = ({
+  label,
+  color,
+  textColor,
+  chevronColor,
+  onPress,
+}: {
+  label: string;
+  color: string;
+  textColor: string;
+  chevronColor: string;
+  onPress: () => void;
+}) => (
+  <TouchableOpacity style={styles.row} onPress={onPress}>
+    <View style={[styles.swatch, { backgroundColor: color }]} />
+    <Text style={[styles.rowLabel, { color: textColor }]}>{label}</Text>
+    <Ionicons name="chevron-forward" size={18} color={chevronColor} />
+  </TouchableOpacity>
+);
 
 export default function KalendarzPspUstawieniaScreen() {
   const { colors, theme } = useTheme();
@@ -79,7 +117,7 @@ export default function KalendarzPspUstawieniaScreen() {
               });
               Alert.alert('Gotowe', `Zapisano ${cnt} dni służby (${autofillShift} zmiana).`);
             } catch (err) {
-              console.error(err);
+              devError(err);
               Alert.alert('Błąd', 'Nie udało się uruchomić autouzupełniania.');
             } finally {
               setAutofillRunning(false);
@@ -144,7 +182,7 @@ export default function KalendarzPspUstawieniaScreen() {
         Alert.alert('Eksport', `Plik zapisany: ${path}`);
       }
     } catch (err) {
-      console.error(err);
+      devError(err);
       Alert.alert('Eksport', 'Nie udało się wyeksportować kopii zapasowej.');
     }
   };
@@ -173,7 +211,7 @@ export default function KalendarzPspUstawieniaScreen() {
                 await importBackup(parsed);
                 Alert.alert('Gotowe', 'Dane zostały zaimportowane.');
               } catch (err: any) {
-                console.error(err);
+                devError(err);
                 Alert.alert('Błąd', err?.message || 'Nie udało się zaimportować.');
               }
             },
@@ -181,7 +219,7 @@ export default function KalendarzPspUstawieniaScreen() {
         ],
       );
     } catch (err) {
-      console.error(err);
+      devError(err);
       Alert.alert('Import', 'Nie udało się otworzyć pliku.');
     }
   };
@@ -198,23 +236,6 @@ export default function KalendarzPspUstawieniaScreen() {
     ]);
   };
 
-  const Section = ({ title, children }: any) => (
-    <View style={styles.section}>
-      <Text style={[styles.sectionTitle, { color: colors.text }]}>{title}</Text>
-      <View style={[styles.sectionBody, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        {children}
-      </View>
-    </View>
-  );
-
-  const ShiftColorRow = ({ shift, label, color }: { shift: ShiftNumber; label: string; color: string }) => (
-    <TouchableOpacity style={styles.row} onPress={() => setColorPicker(shift)}>
-      <View style={[styles.swatch, { backgroundColor: color }]} />
-      <Text style={[styles.rowLabel, { color: colors.text }]}>{label}</Text>
-      <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
-    </TouchableOpacity>
-  );
-
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
       <Stack.Screen options={{ headerShown: false }} />
@@ -227,18 +248,18 @@ export default function KalendarzPspUstawieniaScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.scroll}>
-        <Section title="Kolory zmian">
-          <ShiftColorRow shift={1} label="1 zmiana" color={shiftColors.shift1} />
-          <ShiftColorRow shift={2} label="2 zmiana" color={shiftColors.shift2} />
-          <ShiftColorRow shift={3} label="3 zmiana" color={shiftColors.shift3} />
+        <SettingsSection title="Kolory zmian" colors={colors}>
+          <ShiftColorRow label="1 zmiana" color={shiftColors.shift1} textColor={colors.text} chevronColor={colors.textSecondary} onPress={() => setColorPicker(1)} />
+          <ShiftColorRow label="2 zmiana" color={shiftColors.shift2} textColor={colors.text} chevronColor={colors.textSecondary} onPress={() => setColorPicker(2)} />
+          <ShiftColorRow label="3 zmiana" color={shiftColors.shift3} textColor={colors.text} chevronColor={colors.textSecondary} onPress={() => setColorPicker(3)} />
           <TouchableOpacity style={styles.row} onPress={handleResetColors}>
             <Ionicons name="refresh" size={18} color={colors.textSecondary} />
             <Text style={[styles.rowLabel, { color: colors.text }]}>Przywróć domyślne kolory</Text>
             <View />
           </TouchableOpacity>
-        </Section>
+        </SettingsSection>
 
-        <Section title="Autouzupełnianie">
+        <SettingsSection title="Autouzupełnianie" colors={colors}>
           <Text style={[styles.helperText, { color: colors.textSecondary }]}>
             Po autouzupełnianiu służb, wystarczy wprowadzić wolne służby i urlopy.
           </Text>
@@ -315,9 +336,9 @@ export default function KalendarzPspUstawieniaScreen() {
           <Text style={[styles.helperSmall, { color: colors.textSecondary }]}>
             ⚠️ Istniejące wpisy w wybranych dniach zostaną nadpisane.
           </Text>
-        </Section>
+        </SettingsSection>
 
-        <Section title="Kopia zapasowa">
+        <SettingsSection title="Kopia zapasowa" colors={colors}>
           <TouchableOpacity style={styles.row} onPress={handleExportBackup}>
             <Ionicons name="cloud-upload-outline" size={20} color={colors.primary} />
             <Text style={[styles.rowLabel, { color: colors.text }]}>Eksportuj kopię zapasową</Text>
@@ -331,9 +352,9 @@ export default function KalendarzPspUstawieniaScreen() {
           <Text style={[styles.helperText, { color: colors.textSecondary }]}>
             Backup zawiera zdarzenia, notatki, zdjęcia miesięcy oraz ustawienia kolorów i autouzupełniania.
           </Text>
-        </Section>
+        </SettingsSection>
 
-        <Section title="Czyszczenie danych">
+        <SettingsSection title="Czyszczenie danych" colors={colors}>
           <TouchableOpacity style={styles.row} onPress={() => confirmClearAll(false)}>
             <Ionicons name="trash-outline" size={20} color="#E53935" />
             <Text style={[styles.rowLabel, { color: colors.text }]}>Wyczyść kalendarz</Text>
@@ -344,14 +365,14 @@ export default function KalendarzPspUstawieniaScreen() {
             <Text style={[styles.rowLabel, { color: colors.text }]}>Pełny reset (z kolorami)</Text>
             <View />
           </TouchableOpacity>
-        </Section>
+        </SettingsSection>
 
-        <Section title="Informacje">
+        <SettingsSection title="Informacje" colors={colors}>
           <View style={styles.infoBlock}>
             <Text style={[styles.infoText, { color: colors.text }]}>
               • Pojedyncze kliknięcie dnia = podgląd informacji o dniu.{'\n'}
-              • Przytrzymanie dnia = ustawia automatycznie zdarzenie „wolna służba".{'\n'}
-              • Przycisk „+" otwiera dolny arkusz wyboru zdarzenia lub notatki.{'\n'}
+              • Przytrzymanie dnia = ustawia automatycznie zdarzenie „wolna służba”.{'\n'}
+              • Przycisk „+” otwiera dolny arkusz wyboru zdarzenia lub notatki.{'\n'}
               • Dla każdego miesiąca możesz dodać zdjęcie grafiku (ikona aparatu).{'\n'}
               • Jeden dzień ma tylko jedno główne zdarzenie. Nowe zdarzenie nadpisuje poprzednie.{'\n'}
               • Notatka jest dodatkiem do dnia – pokazuje się jako czerwona kropka w rogu kafla.{'\n'}
@@ -359,7 +380,7 @@ export default function KalendarzPspUstawieniaScreen() {
               • Wszystkie dane zapisują się lokalnie na urządzeniu (offline).
             </Text>
           </View>
-        </Section>
+        </SettingsSection>
       </ScrollView>
 
       <ColorPickerModal

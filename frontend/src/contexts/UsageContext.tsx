@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { devError } from '../utils/devLog';
 
 const USAGE_STORAGE_KEY = '@firefighter_category_usage';
 
@@ -28,10 +29,13 @@ export const UsageProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     try {
       const stored = await AsyncStorage.getItem(USAGE_STORAGE_KEY);
       if (stored) {
-        setUsageData(JSON.parse(stored));
+        const parsed = JSON.parse(stored);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          setUsageData(parsed as CategoryUsage);
+        }
       }
     } catch (error) {
-      console.error('Error loading usage data:', error);
+      devError('Error loading usage data:', error);
     }
   };
 
@@ -39,7 +43,7 @@ export const UsageProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     try {
       await AsyncStorage.setItem(USAGE_STORAGE_KEY, JSON.stringify(data));
     } catch (error) {
-      console.error('Error saving usage data:', error);
+      devError('Error saving usage data:', error);
     }
   };
 
@@ -66,7 +70,7 @@ export const UsageProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     try {
       await AsyncStorage.removeItem(USAGE_STORAGE_KEY);
     } catch (error) {
-      console.error('Error clearing usage data:', error);
+      devError('Error clearing usage data:', error);
     }
   }, []);
 

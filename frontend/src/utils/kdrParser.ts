@@ -1,5 +1,16 @@
 import { kdrParserConfig } from '../config/kdrParserConfig';
 import { KdrNote } from '../types/kdr';
+import {
+  buildLinguisticText,
+  findFirstAffirmativeMatch,
+  hasAffirmativeMatch,
+  isMatchNegatedInClause,
+  matchPreservingOriginal,
+  splitIntoClauses,
+  stripPolishDiacritics,
+  TextClause,
+  toPlainRegex,
+} from './kdrLinguistics';
 
 const normalizeText = (text: string): string => {
   let normalized = text
@@ -16,6 +27,10 @@ const normalizeText = (text: string): string => {
       if (key in kdrParserConfig.numberWords) {
         return `${prefix}${kdrParserConfig.numberWords[key]}`;
       }
+      const plainKey = stripPolishDiacritics(key);
+      if (plainKey in kdrParserConfig.numberWords) {
+        return `${prefix}${kdrParserConfig.numberWords[plainKey]}`;
+      }
       return full;
     },
   );
@@ -24,20 +39,22 @@ const normalizeText = (text: string): string => {
 
 const parseNumericToken = (raw: string): number => Number(raw.replace(/\s+/g, '').replace(',', '.'));
 
-const PL_CHAR = 'A-Za-z0-9_ĄąĆćĘęŁłŃńÓóŚśŹźŻż';
-const PL_END = `(?=$|[^${PL_CHAR}])`;
+const PLAIN_CHAR = 'A-Za-z0-9_';
+const PLAIN_END = `(?=$|[^${PLAIN_CHAR}])`;
 
-const VEHICLE_UNITS = '(?:pojazd[a-ząćęłńóśźż]*|samoch[óo]d[a-ząćęłńóśźż]*|aut(?:o|a|em|ach)?|w(?:óz|ozu|ozy|ozów|ozem)|radiow(?:óz|ozu|ozy|ozów|ozem)|karetk[a-ząćęłńóśźż]*|ambulans[a-ząćęłńóśźż]*|zesp(?:ół|ołu|oły|ołów)|zastęp[a-ząćęłńóśźż]*|patrol[a-ząćęłńóśźż]*|śmigłow(?:iec|ca|ce|ców)|helikopter[a-ząćęłńóśźż]*|lawet[a-ząćęłńóśźż]*|jednostk[a-ząćęłńóśźż]*|szt(?:uk[a-ząćęłńóśźż]*|\\.)?)';
-const PERSON_UNITS = '(?:os[óo]b[a-ząćęłńóśźż]*|osob[a-ząćęłńóśźż]*|os\\.|ratownik[a-ząćęłńóśźż]*|policjant[a-ząćęłńóśźż]*|funkcjonariusz[a-ząćęłńóśźż]*|pracownik[a-ząćęłńóśźż]*|energetyk[a-ząćęłńóśźż]*|energetycy|gazownik[a-ząćęłńóśźż]*|żołnierz[a-ząćęłńóśźż]*|strażnik[a-ząćęłńóśźż]*|strażnicy|leśnik[a-ząćęłńóśźż]*|inspektor[a-ząćęłńóśźż]*|medyk[a-ząćęłńóśźż]*|lekarz[a-ząćęłńóśźż]*|ludzi[a-ząćęłńóśźż]*)';
+const VEHICLE_UNITS_PLAIN =
+  '(?:pojazd[a-z]*|samochod[a-z]*|aut(?:o|a|em|ach)?|w(?:oz|ozu|ozy|ozow|ozem)|radiow(?:oz|ozu|ozy|ozow|ozem)|karetk[a-z]*|ambulans[a-z]*|zesp(?:ol|olu|oly|olow)|zastep[a-z]*|patrol[a-z]*|smiglow(?:iec|ca|ce|cow)|helikopter[a-z]*|lawet[a-z]*|jednostk[a-z]*|szt(?:uk[a-z]*|\\.)?)';
+const PERSON_UNITS_PLAIN =
+  '(?:osob[a-z]*|os\\.|ratownik[a-z]*|policjant[a-z]*|funkcjonariusz[a-z]*|pracownik[a-z]*|energetyk[a-z]*|energetycy|gazownik[a-z]*|zolnierz[a-z]*|straznik[a-z]*|straznicy|lesnik[a-z]*|inspektor[a-z]*|medyk[a-z]*|lekarz[a-z]*|ludzi[a-z]*)';
 
-// Jednoprzebiegowy skaner par (liczba + jednostka lub jednostka + liczba),
-// który zapobiega przechwyceniu liczby z "pojazdy 1" przez kolejne słowo "osoby 3".
+// Jednoprzebiegowy skaner par (liczba + jednostka lub jednostka + liczba) na tekście bez diakrytyków,
+// zapobiegający przechwyceniu liczby z "pojazdy 1" przez kolejne słowo "osoby 3".
 const COUNT_PAIR_REGEX = new RegExp(
-  `(?:^|[^${PL_CHAR}])(?:` +
-    `(\\d+)\\s*${VEHICLE_UNITS}${PL_END}` +
-    `|${VEHICLE_UNITS}\\s*[:\\-]?\\s*(\\d+)${PL_END}` +
-    `|(\\d+)\\s*${PERSON_UNITS}${PL_END}` +
-    `|${PERSON_UNITS}\\s*[:\\-]?\\s*(\\d+)${PL_END}` +
+  `(?:^|[^${PLAIN_CHAR}])(?:` +
+    `(\\d+)\\s*${VEHICLE_UNITS_PLAIN}${PLAIN_END}` +
+    `|${VEHICLE_UNITS_PLAIN}\\s*[:\\-]?\\s*(\\d+)${PLAIN_END}` +
+    `|(\\d+)\\s*${PERSON_UNITS_PLAIN}${PLAIN_END}` +
+    `|${PERSON_UNITS_PLAIN}\\s*[:\\-]?\\s*(\\d+)${PLAIN_END}` +
   `)`,
   'gi',
 );
@@ -48,22 +65,45 @@ interface ServiceHit {
   end: number;
 }
 
+const findClauseForOffset = (clauses: readonly TextClause[], offset: number): TextClause | null => {
+  for (const c of clauses) {
+    if (offset >= c.start && offset <= c.end) {
+      return c;
+    }
+  }
+  return null;
+};
+
 const extractPodmiotyCounts = (
-  text: string,
+  plainText: string,
+  clauses: readonly TextClause[],
   podmiotyPatterns: Record<string, RegExp>,
 ): { vehicles: Record<string, string>; persons: Record<string, string> } => {
   const hits: ServiceHit[] = [];
 
-  for (const [label, pattern] of Object.entries(podmiotyPatterns)) {
+  for (const [label, rawPattern] of Object.entries(podmiotyPatterns)) {
+    const pattern = toPlainRegex(rawPattern);
     const flags = pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`;
     const globalRegex = new RegExp(pattern.source, flags);
     let m: RegExpExecArray | null;
-    while ((m = globalRegex.exec(text)) !== null) {
+    while ((m = globalRegex.exec(plainText)) !== null) {
       if (m[0].length === 0) {
         globalRegex.lastIndex += 1;
         continue;
       }
-      hits.push({ label, start: m.index, end: m.index + m[0].length });
+
+      const hitStart = m.index;
+      const hitEnd = m.index + m[0].length;
+      const clause = findClauseForOffset(clauses, hitStart);
+      if (clause) {
+        const relStart = Math.max(0, hitStart - clause.start);
+        const relEnd = Math.min(clause.text.length, hitEnd - clause.start);
+        if (isMatchNegatedInClause(clause.text, relStart, relEnd)) {
+          continue;
+        }
+      }
+
+      hits.push({ label, start: hitStart, end: hitEnd });
     }
   }
 
@@ -84,12 +124,12 @@ const extractPodmiotyCounts = (
     deduped.push(hit);
   }
 
-  // Merge adjacent hits belonging to the same service (e.g. "karetki ZRM" or "radiowóz policji")
+  // Merge adjacent hits belonging to the same service (e.g. "karetki ZRM" or "radiowoz policji")
   const merged: ServiceHit[] = [];
   for (const hit of deduped) {
     const prev = merged[merged.length - 1];
     if (prev && prev.label === hit.label && hit.start - prev.end <= 24) {
-      const gap = text.slice(prev.end, hit.start);
+      const gap = plainText.slice(prev.end, hit.start);
       if (!/[.;\n]/.test(gap)) {
         prev.end = Math.max(prev.end, hit.end);
         continue;
@@ -105,11 +145,11 @@ const extractPodmiotyCounts = (
   for (let i = 0; i < merged.length; i += 1) {
     const cur = merged[i];
     const prevBound = Math.max(consumedEnd, i > 0 ? merged[i - 1].end : 0);
-    const nextStart = i + 1 < merged.length ? merged[i + 1].start : text.length;
+    const nextStart = i + 1 < merged.length ? merged[i + 1].start : plainText.length;
 
     // Look back up to 24 chars (stopping at previous service, consumed counts, punctuation, or conjunctions)
     let lookbackStart = Math.max(prevBound, cur.start - 24);
-    const beforeSlice = text.slice(lookbackStart, cur.start);
+    const beforeSlice = plainText.slice(lookbackStart, cur.start);
     const boundaryMatches = beforeSlice.match(/.*(?:[.;,\n]|\s+(?:oraz|i|plus)\s+)/i);
     if (boundaryMatches) {
       lookbackStart += boundaryMatches[0].length;
@@ -117,13 +157,13 @@ const extractPodmiotyCounts = (
 
     // Look ahead up to 60 chars (stopping at next service or sentence boundary)
     let lookaheadEnd = Math.min(nextStart, cur.end + 60);
-    const afterSlice = text.slice(cur.end, lookaheadEnd);
+    const afterSlice = plainText.slice(cur.end, lookaheadEnd);
     const nextSentenceMatch = afterSlice.match(/[.;\n]/);
     if (nextSentenceMatch && typeof nextSentenceMatch.index === 'number') {
       lookaheadEnd = cur.end + nextSentenceMatch.index;
     }
 
-    const segment = text.slice(lookbackStart, lookaheadEnd);
+    const segment = plainText.slice(lookbackStart, lookaheadEnd);
 
     let parsedVehicles: number | null = null;
     let parsedPersons: number | null = null;
@@ -161,8 +201,6 @@ const extractPodmiotyCounts = (
   return { vehicles, persons };
 };
 
-const firstMatch = (pattern: RegExp, text: string): RegExpMatchArray | null => text.match(pattern);
-
 const mergeParsed = (note: KdrNote, field: keyof KdrNote, value: unknown, touched: string[]): void => {
   if (note.manuallyEdited[field as string]) return;
   if (value === undefined || value === null || value === '') return;
@@ -170,65 +208,80 @@ const mergeParsed = (note: KdrNote, field: keyof KdrNote, value: unknown, touche
   touched.push(field as string);
 };
 
-export interface ParseResult { note: KdrNote; touched: string[] }
+export interface ParseResult {
+  note: KdrNote;
+  touched: string[];
+}
 
 export const parseKdrDictation = (originalText: string, base: KdrNote): ParseResult => {
   const note: KdrNote = JSON.parse(JSON.stringify(base));
   const touched: string[] = [];
   const text = normalizeText(originalText);
+  const linguisticText = buildLinguisticText(text);
+  const clauses = splitIntoClauses(linguisticText);
 
   if (!note.manuallyEdited.incidentType) {
-    if (kdrParserConfig.incidentTypes.AF_EXPLICIT.test(text)) {
-      note.incidentType = 'AF'; touched.push('incidentType');
-    } else if (kdrParserConfig.incidentTypes.MZ_EXPLICIT.test(text)) {
-      note.incidentType = 'MZ'; touched.push('incidentType');
-    } else if (kdrParserConfig.incidentTypes.POŻAR.test(text)) {
-      note.incidentType = 'POŻAR'; touched.push('incidentType');
-    } else if (kdrParserConfig.incidentTypes.MZ.test(text)) {
-      note.incidentType = 'MZ'; touched.push('incidentType');
+    if (hasAffirmativeMatch(kdrParserConfig.incidentTypes.AF_EXPLICIT, clauses, { ignoreNegation: true })) {
+      note.incidentType = 'AF';
+      touched.push('incidentType');
+    } else if (hasAffirmativeMatch(kdrParserConfig.incidentTypes.MZ_EXPLICIT, clauses)) {
+      note.incidentType = 'MZ';
+      touched.push('incidentType');
+    } else if (hasAffirmativeMatch(kdrParserConfig.incidentTypes.POŻAR, clauses)) {
+      note.incidentType = 'POŻAR';
+      touched.push('incidentType');
+    } else if (hasAffirmativeMatch(kdrParserConfig.incidentTypes.MZ, clauses)) {
+      note.incidentType = 'MZ';
+      touched.push('incidentType');
     }
   }
 
   const p = kdrParserConfig.textAndNumberPatterns as Record<string, RegExp>;
 
-  const nrOnz = firstMatch(p.nrOnz, text);
+  const nrOnz = findFirstAffirmativeMatch(p.nrOnz, clauses);
   if (nrOnz) mergeParsed(note, 'nrOnz', nrOnz[1], touched);
 
-  const straty = firstMatch(p.straty, text);
+  const straty = findFirstAffirmativeMatch(p.straty, clauses);
   if (straty) {
     let value = parseNumericToken(straty[1]);
     const unit = (straty[2] || '').toLowerCase();
     if (unit.includes('mln') || unit.includes('milion')) value *= 1000;
-    if (unit.startsWith('zł') || unit === 'pln') value /= 1000;
-    mergeParsed(note, 'straty', String(Math.round(value * 10) / 10), touched);
+    if (unit.startsWith('zl') || unit === 'pln') value /= 1000;
+    if (Number.isFinite(value)) {
+      mergeParsed(note, 'straty', String(Math.round(value * 10) / 10), touched);
+    }
   }
 
-  const stratyBudynki = firstMatch(p.stratyBudynki, text);
+  const stratyBudynki = findFirstAffirmativeMatch(p.stratyBudynki, clauses);
   if (stratyBudynki) {
     let value = parseNumericToken(stratyBudynki[1]);
     const unit = (stratyBudynki[2] || '').toLowerCase();
     if (unit.includes('mln') || unit.includes('milion')) value *= 1000;
-    if (unit.startsWith('zł') || unit === 'pln') value /= 1000;
-    mergeParsed(note, 'stratyBudynki', String(Math.round(value * 10) / 10), touched);
+    if (unit.startsWith('zl') || unit === 'pln') value /= 1000;
+    if (Number.isFinite(value)) {
+      mergeParsed(note, 'stratyBudynki', String(Math.round(value * 10) / 10), touched);
+    }
   }
 
-  const uratowane = firstMatch(p.uratowaneMienie, text);
+  const uratowane = findFirstAffirmativeMatch(p.uratowaneMienie, clauses);
   if (uratowane) {
     let value = parseNumericToken(uratowane[1]);
     const unit = (uratowane[2] || '').toLowerCase();
     if (unit.includes('mln') || unit.includes('milion')) value *= 1000;
-    if (unit.startsWith('zł') || unit === 'pln') value /= 1000;
-    mergeParsed(note, 'uratowaneMienie', String(Math.round(value * 10) / 10), touched);
+    if (unit.startsWith('zl') || unit === 'pln') value /= 1000;
+    if (Number.isFinite(value)) {
+      mergeParsed(note, 'uratowaneMienie', String(Math.round(value * 10) / 10), touched);
+    }
   }
 
-  const powierzchnia = firstMatch(p.wielkoscZdarzeniaPowierzchnia, text);
+  const powierzchnia = findFirstAffirmativeMatch(p.wielkoscZdarzeniaPowierzchnia, clauses);
   if (powierzchnia) {
     const amountRaw = powierzchnia[1] || powierzchnia[3];
     const unit = (powierzchnia[2] || powierzchnia[4] || '').toLowerCase();
     if (amountRaw) {
       const amount = amountRaw.replace(',', '.');
       const hasHa = /ha|hektar/.test(unit);
-      const hasAr = /^ar(?:a|y|ów)?$/.test(unit);
+      const hasAr = /^ar(?:a|y|ow)?$/.test(unit);
       if (hasHa) {
         mergeParsed(note, 'wielkoscZdarzeniaPowierzchnia', `${amount} ha`, touched);
       } else if (hasAr) {
@@ -240,10 +293,12 @@ export const parseKdrDictation = (originalText: string, base: KdrNote): ParseRes
     }
   }
 
-  const kubatura = firstMatch(p.wielkoscZdarzeniaKubatura, text);
-  if (kubatura) mergeParsed(note, 'wielkoscZdarzeniaKubatura', `${kubatura[1].replace(',', '.')} m³`, touched);
+  const kubatura = findFirstAffirmativeMatch(p.wielkoscZdarzeniaKubatura, clauses);
+  if (kubatura) {
+    mergeParsed(note, 'wielkoscZdarzeniaKubatura', `${kubatura[1].replace(',', '.')} m³`, touched);
+  }
 
-  const wymiary = firstMatch(p.wielkoscObiektu, text);
+  const wymiary = findFirstAffirmativeMatch(p.wielkoscObiektu, clauses);
   if (wymiary) {
     const dl = wymiary[1]?.replace(',', '.') || '';
     const szer = wymiary[2]?.replace(',', '.') || '';
@@ -254,9 +309,9 @@ export const parseKdrDictation = (originalText: string, base: KdrNote): ParseRes
       mergeParsed(note, 'wymiaryObiektu', { dl, szer, wys }, touched);
     }
   } else {
-    const dlMatch = firstMatch(p.wymiarDl, text);
-    const szerMatch = firstMatch(p.wymiarSzer, text);
-    const wysMatch = firstMatch(p.wymiarWys, text);
+    const dlMatch = findFirstAffirmativeMatch(p.wymiarDl, clauses);
+    const szerMatch = findFirstAffirmativeMatch(p.wymiarSzer, clauses);
+    const wysMatch = findFirstAffirmativeMatch(p.wymiarWys, clauses);
     if (dlMatch || szerMatch || wysMatch) {
       const dl = dlMatch?.[1]?.replace(',', '.') || note.wymiaryObiektu?.dl || '';
       const szer = szerMatch?.[1]?.replace(',', '.') || note.wymiaryObiektu?.szer || '';
@@ -271,133 +326,188 @@ export const parseKdrDictation = (originalText: string, base: KdrNote): ParseRes
     }
   }
 
-  const kondygnacje = firstMatch(p.liczbaKondygnacji, text);
+  const kondygnacje = findFirstAffirmativeMatch(p.liczbaKondygnacji, clauses);
   if (kondygnacje) {
     const val = kondygnacje[1] || kondygnacje[2];
     if (val) mergeParsed(note, 'liczbaKondygnacji', val, touched);
   }
 
-  const prady = firstMatch(p.liczbaPradow, text);
+  const prady = findFirstAffirmativeMatch(p.liczbaPradow, clauses);
   if (prady) {
     const val = prady[1] || prady[2];
-    if (val) mergeParsed(note, 'liczbaPradow', val, touched);
+    if (val && Number(val) > 0) mergeParsed(note, 'liczbaPradow', val, touched);
   }
 
-  const woda = firstMatch(p.zuzycieWody, text);
+  const woda = findFirstAffirmativeMatch(p.zuzycieWody, clauses);
   if (woda) {
     const amount = woda[1] || woda[3] || woda[5];
     const unit = woda[2] || woda[4] || woda[6] || '';
     if (amount) {
       let value = Number(amount.replace(',', '.'));
       if (/^l$|litr/i.test(unit)) value /= 1000;
-      mergeParsed(note, 'zuzycieWody', String(Math.round(value * 100) / 100), touched);
+      if (Number.isFinite(value) && value > 0) {
+        mergeParsed(note, 'zuzycieWody', String(Math.round(value * 100) / 100), touched);
+      }
     }
   }
 
-  const pian = firstMatch(p.zuzyciePiany, text);
+  const pian = findFirstAffirmativeMatch(p.zuzyciePiany, clauses);
   if (pian) {
     let value = parseNumericToken(pian[1]);
     const unit = (pian[2] || '').toLowerCase();
     if (unit === 'm3' || unit === 'm³') value *= 1000;
-    mergeParsed(note, 'zuzyciePiany', String(Math.round(value * 100) / 100), touched);
+    if (Number.isFinite(value) && value > 0) {
+      mergeParsed(note, 'zuzyciePiany', String(Math.round(value * 100) / 100), touched);
+    }
   }
 
-  const neutralizator = firstMatch(p.zuzycieNeutralizatorow, text);
-  if (neutralizator) {
-    mergeParsed(note, 'zuzycieNeutralizatorow', `${neutralizator[1].replace(',', '.')}${neutralizator[2] ? ` ${neutralizator[2]}` : ''}`, touched);
+  const neutralizator = findFirstAffirmativeMatch(p.zuzycieNeutralizatorow, clauses);
+  if (neutralizator && Number(neutralizator[1].replace(',', '.')) > 0) {
+    mergeParsed(
+      note,
+      'zuzycieNeutralizatorow',
+      `${neutralizator[1].replace(',', '.')}${neutralizator[2] ? ` ${neutralizator[2]}` : ''}`,
+      touched,
+    );
   }
 
-  const sorbent = firstMatch(p.zuzycieSorbentu, text);
-  if (sorbent) mergeParsed(note, 'zuzycieSorbentu', `${sorbent[1].replace(',', '.')}${sorbent[2] ? ` ${sorbent[2]}` : ''}`, touched);
+  const sorbent = findFirstAffirmativeMatch(p.zuzycieSorbentu, clauses);
+  if (sorbent && Number(sorbent[1].replace(',', '.')) > 0) {
+    mergeParsed(
+      note,
+      'zuzycieSorbentu',
+      `${sorbent[1].replace(',', '.')}${sorbent[2] ? ` ${sorbent[2]}` : ''}`,
+      touched,
+    );
+  }
 
   const medicalFields: [string, keyof KdrNote][] = [
-    ['medyczneRazem', 'medyczneRazem'], ['medyczneKpp', 'medyczneKpp'],
-    ['medycznePrzekazanoZrm', 'medycznePrzekazanoZrm'], ['medyczneEwakuowano', 'medyczneEwakuowano'],
+    ['medyczneRazem', 'medyczneRazem'],
+    ['medyczneKpp', 'medyczneKpp'],
+    ['medycznePrzekazanoZrm', 'medycznePrzekazanoZrm'],
+    ['medyczneEwakuowano', 'medyczneEwakuowano'],
   ];
   medicalFields.forEach(([configKey, field]) => {
-    const match = firstMatch(p[configKey], text);
+    const match = findFirstAffirmativeMatch(p[configKey], clauses);
     if (match) {
       const value = match[1] || match[2] || match[3] || match[4];
-      if (value) mergeParsed(note, field, value, touched);
+      if (value && Number(value) > 0) mergeParsed(note, field, value, touched);
     }
   });
 
-  const koordynator = firstMatch(p.koordynatorMedyczny, text);
-  if (koordynator) mergeParsed(note, 'koordynatorMedyczny', koordynator[1], touched);
+  // Pola wolnotekstowe: zachowujemy polskie znaki i wielkość liter z oryginału,
+  // jednocześnie pozwalając na brak diakrytyków w słowach kluczowych (np. "wlasciciel Łukasz Żółć").
+  const koordynator = matchPreservingOriginal(p.koordynatorMedyczny, text);
+  if (koordynator && koordynator[1]) mergeParsed(note, 'koordynatorMedyczny', koordynator[1], touched);
 
   if (!note.manuallyEdited.adres) {
-    const adres = firstMatch(p.adres, text);
+    const adres = matchPreservingOriginal(p.adres, text);
     const val = adres?.[1] || adres?.[2];
     if (val) mergeParsed(note, 'adres', val.trim(), touched);
   }
 
   if (!note.manuallyEdited.pogoda) {
-    const pogoda = firstMatch(p.pogoda, text);
-    if (pogoda) mergeParsed(note, 'pogoda', pogoda[1].trim(), touched);
+    const pogoda = matchPreservingOriginal(p.pogoda, text);
+    if (pogoda && pogoda[1]) mergeParsed(note, 'pogoda', pogoda[1].trim(), touched);
   }
 
   if (!note.manuallyEdited.obiekt) {
-    const obiekt = firstMatch(p.obiekt, text);
-    if (obiekt) mergeParsed(note, 'obiekt', obiekt[1].trim(), touched);
+    const obiekt = matchPreservingOriginal(p.obiekt, text);
+    if (obiekt && obiekt[1]) mergeParsed(note, 'obiekt', obiekt[1].trim(), touched);
   }
 
   if (!note.manuallyEdited.wlasciciel) {
-    const wlasciciel = firstMatch(p.wlasciciel, text);
-    if (wlasciciel) mergeParsed(note, 'wlasciciel', wlasciciel[1].trim(), touched);
+    const wlasciciel = matchPreservingOriginal(p.wlasciciel, text);
+    if (wlasciciel && wlasciciel[1]) mergeParsed(note, 'wlasciciel', wlasciciel[1].trim(), touched);
   }
 
   if (!note.manuallyEdited.przyczynaOpis) {
-    const przyczyna = firstMatch(p.przyczynaOpis, text);
-    if (przyczyna) mergeParsed(note, 'przyczynaOpis', przyczyna[1].trim(), touched);
+    const przyczyna = matchPreservingOriginal(p.przyczynaOpis, text);
+    if (przyczyna && przyczyna[1]) mergeParsed(note, 'przyczynaOpis', przyczyna[1].trim(), touched);
   }
 
   const maps = kdrParserConfig.keywordMaps;
 
   if (!note.manuallyEdited.wielkoscPozaru) {
-    const found = Object.entries(maps.wielkoscPozaru).find(([, pattern]) => (pattern as RegExp).test(text));
+    const found = Object.entries(maps.wielkoscPozaru).find(([, pattern]) =>
+      hasAffirmativeMatch(pattern as RegExp, clauses),
+    );
     if (found) mergeParsed(note, 'wielkoscPozaru', found[0], touched);
   }
 
   if (!note.manuallyEdited.wielkoscMz) {
-    const found = Object.entries(maps.wielkoscMz).find(([, pattern]) => (pattern as RegExp).test(text));
+    const found = Object.entries(maps.wielkoscMz).find(([, pattern]) =>
+      hasAffirmativeMatch(pattern as RegExp, clauses),
+    );
     if (found) mergeParsed(note, 'wielkoscMz', found[0], touched);
   }
 
   if (!note.manuallyEdited.rodzajObiektuPozar) {
-    const found = Object.entries(maps.rodzajObiektuPozar).find(([, pattern]) => (pattern as RegExp).test(text));
+    const found = Object.entries(maps.rodzajObiektuPozar).find(([, pattern]) =>
+      hasAffirmativeMatch(pattern as RegExp, clauses),
+    );
     if (found) mergeParsed(note, 'rodzajObiektuPozar', found[0], touched);
   }
 
   if (!note.manuallyEdited.instalacjeOchronne) {
-    const found = Object.entries(maps.instalacjeOchronne).filter(([, pattern]) => (pattern as RegExp).test(text)).map(([label]) => label);
-    if (found.length) mergeParsed(note, 'instalacjeOchronne', Array.from(new Set([...note.instalacjeOchronne, ...found])), touched);
+    const found = Object.entries(maps.instalacjeOchronne)
+      .filter(([, pattern]) => hasAffirmativeMatch(pattern as RegExp, clauses))
+      .map(([label]) => label);
+    if (found.length) {
+      mergeParsed(note, 'instalacjeOchronne', Array.from(new Set([...note.instalacjeOchronne, ...found])), touched);
+    }
   }
+
   if (!note.manuallyEdited.podrodzajeMz) {
-    const found = Object.entries(maps.podrodzajeMz).filter(([, pattern]) => (pattern as RegExp).test(text)).map(([label]) => label);
-    if (found.length) mergeParsed(note, 'podrodzajeMz', Array.from(new Set([...note.podrodzajeMz, ...found])), touched);
+    const found = Object.entries(maps.podrodzajeMz)
+      .filter(([, pattern]) => hasAffirmativeMatch(pattern as RegExp, clauses))
+      .map(([label]) => label);
+    if (found.length) {
+      mergeParsed(note, 'podrodzajeMz', Array.from(new Set([...note.podrodzajeMz, ...found])), touched);
+    }
   }
 
   if (!note.manuallyEdited.prowadzonoDzialania) {
-    const found = Object.entries(maps.dzialania).filter(([, pattern]) => (pattern as RegExp).test(text)).map(([label]) => label);
-    if (found.length) mergeParsed(note, 'prowadzonoDzialania', Array.from(new Set([...note.prowadzonoDzialania, ...found])), touched);
+    const found = Object.entries(maps.dzialania)
+      .filter(([, pattern]) => hasAffirmativeMatch(pattern as RegExp, clauses))
+      .map(([label]) => label);
+    if (found.length) {
+      mergeParsed(note, 'prowadzonoDzialania', Array.from(new Set([...note.prowadzonoDzialania, ...found])), touched);
+    }
   }
 
   if (!note.manuallyEdited.uzytySprzet) {
-    const found = Object.entries(maps.sprzet).filter(([, pattern]) => (pattern as RegExp).test(text)).map(([label]) => label);
-    if (found.length) mergeParsed(note, 'uzytySprzet', Array.from(new Set([...note.uzytySprzet, ...found])), touched);
+    const found = Object.entries(maps.sprzet)
+      .filter(([, pattern]) => hasAffirmativeMatch(pattern as RegExp, clauses))
+      .map(([label]) => label);
+    if (found.length) {
+      mergeParsed(note, 'uzytySprzet', Array.from(new Set([...note.uzytySprzet, ...found])), touched);
+    }
   }
 
   if (!note.manuallyEdited.miejscaDzialan) {
-    const found = Object.entries(maps.miejsca).filter(([, pattern]) => (pattern as RegExp).test(text)).map(([label]) => label);
-    if (found.length) mergeParsed(note, 'miejscaDzialan', Array.from(new Set([...note.miejscaDzialan, ...found])), touched);
+    const found = Object.entries(maps.miejsca)
+      .filter(([, pattern]) => hasAffirmativeMatch(pattern as RegExp, clauses))
+      .map(([label]) => label);
+    if (found.length) {
+      mergeParsed(note, 'miejscaDzialan', Array.from(new Set([...note.miejscaDzialan, ...found])), touched);
+    }
   }
 
   if (!note.manuallyEdited.zrodlaWody) {
-    const found = Object.entries(maps.zrodlaWody).filter(([, pattern]) => (pattern as RegExp).test(text)).map(([label]) => label);
-    if (found.length) mergeParsed(note, 'zrodlaWody', Array.from(new Set([...note.zrodlaWody, ...found])), touched);
+    const found = Object.entries(maps.zrodlaWody)
+      .filter(([, pattern]) => hasAffirmativeMatch(pattern as RegExp, clauses))
+      .map(([label]) => label);
+    if (found.length) {
+      mergeParsed(note, 'zrodlaWody', Array.from(new Set([...note.zrodlaWody, ...found])), touched);
+    }
   }
 
-  const parsedPodmioty = extractPodmiotyCounts(text, maps.podmioty as Record<string, RegExp>);
+  const parsedPodmioty = extractPodmiotyCounts(
+    linguisticText,
+    clauses,
+    maps.podmioty as Record<string, RegExp>,
+  );
 
   if (!note.manuallyEdited.pozostalePodmioty && Object.keys(parsedPodmioty.vehicles).length > 0) {
     const next = { ...note.pozostalePodmioty };

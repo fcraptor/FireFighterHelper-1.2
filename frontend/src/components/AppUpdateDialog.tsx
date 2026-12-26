@@ -48,17 +48,17 @@ export function AppUpdateDialog({
             </TouchableOpacity>
 
             <TouchableOpacity
-              activeOpacity={0.9}
+              activeOpacity={0.85}
               onPress={onClose}
               style={[
                 styles.secondaryButton,
                 {
-                  backgroundColor: colors.primary,
-                  borderColor: colors.primary,
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
                 },
               ]}
             >
-              <Text style={styles.secondaryButtonText}>POMIŃ</Text>
+              <Text style={[styles.secondaryButtonText, { color: colors.textSecondary }]}>POMIŃ</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -117,19 +117,18 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   secondaryButton: {
-    minHeight: 72,
+    minHeight: 46,
     borderRadius: 14,
     borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingVertical: 14,
+    paddingVertical: 10,
     paddingHorizontal: 18,
   },
   secondaryButtonText: {
-    color: '#FFFFFF',
-    fontSize: 19,
-    fontWeight: '800',
+    fontSize: 15,
+    fontWeight: '700',
     textAlign: 'center',
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
   },
 });

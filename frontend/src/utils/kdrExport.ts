@@ -60,8 +60,8 @@ export const buildKdrHtml = (note: KdrNote, meta?: KdrExportMeta): string => {
     row('Rodzaj zdarzenia', note.incidentType), row('Adres', note.adres),
     row('Pogoda', note.pogoda), row('Obiekt', note.obiekt), row('Właściciel / użytkownik', note.wlasciciel),
     note.incidentType === 'POŻAR' ? row('Wielkość pożaru', note.wielkoscPozaru) : note.incidentType === 'MZ' ? row('Wielkość zagrożenia', note.wielkoscMz) : '',
-    note.incidentType === 'POŻAR' ? row('Rodzaj obiektu', note.rodzajObiektuPozar) : note.incidentType === 'MZ' ? row('Podrodzaje MZ', note.podrodzajeMz.join(', ')) : '',
-    note.incidentType === 'POŻAR' ? row('Instalacje ochronne', note.instalacjeOchronne.join(', ')) : note.incidentType === 'MZ' ? row('Nr ONZ substancji', note.nrOnz) : '',
+    note.incidentType === 'POŻAR' ? row('Rodzaj obiektu', note.rodzajObiektuPozar) : note.incidentType === 'MZ' ? row('Podrodzaje MZ', (note.podrodzajeMz || []).join(', ')) : '',
+    note.incidentType === 'POŻAR' ? row('Instalacje ochronne', (note.instalacjeOchronne || []).join(', ')) : note.incidentType === 'MZ' ? row('Nr ONZ substancji', note.nrOnz) : '',
   ].join('');
 
   const podmiotyVehicles = note.pozostalePodmioty || {};
@@ -82,11 +82,11 @@ export const buildKdrHtml = (note: KdrNote, meta?: KdrExportMeta): string => {
     .filter(Boolean)
     .join('; ');
   const card3 = [
-    row('Pozostałe podmioty', podmioty), row('Rodzaj prowadzonych działań', note.prowadzonoDzialania.join(', ')),
-    row('Działania z użyciem sprzętu', note.uzytySprzet.join(', ')), row('Miejsce prowadzenia działań', note.miejscaDzialan.join(', ')),
+    row('Pozostałe podmioty', podmioty), row('Rodzaj prowadzonych działań', (note.prowadzonoDzialania || []).join(', ')),
+    row('Działania z użyciem sprzętu', (note.uzytySprzet || []).join(', ')), row('Miejsce prowadzenia działań', (note.miejscaDzialan || []).join(', ')),
     row('Liczba podanych prądów', note.liczbaPradow), row('Zużycie wody (m³)', note.zuzycieWody),
     row('Środek pianotwórczy (l)', note.zuzyciePiany), row('Neutralizatory (l)', note.zuzycieNeutralizatorow),
-    row('Sorbenty (kg)', note.zuzycieSorbentu), row('Źródła wody', note.zrodlaWody.join(', ')),
+    row('Sorbenty (kg)', note.zuzycieSorbentu), row('Źródła wody', (note.zrodlaWody || []).join(', ')),
   ].join('');
 
   const card4 = [
@@ -117,7 +117,8 @@ export const buildKdrHtml = (note: KdrNote, meta?: KdrExportMeta): string => {
     row(note.przyczyna ? 'Opis przyczyny' : 'Przypuszczalna przyczyna zdarzenia', note.przyczynaOpis),
   ].join('');
 
-  const photos = note.photos.map((uri) => `<div class="photo"><img src="${esc(uri)}" /></div>`).join('');
+  const photoList = Array.isArray(note.photos) ? note.photos : [];
+  const photos = photoList.map((uri) => `<div class="photo"><img src="${esc(uri)}" /></div>`).join('');
 
   return `<!doctype html><html><head><meta charset="utf-8"><style>
     @page { size: A4; margin: 14mm; } body { font-family: Arial, sans-serif; color:#222; font-size:11px; }
@@ -134,7 +135,7 @@ export const buildKdrHtml = (note: KdrNote, meta?: KdrExportMeta): string => {
     ${section('3. Działania, pozostałe podmioty i sprzęt', card3)}
     ${section('4. Czynności medyczne', card4)}
     ${section('5. Wielkość, straty i przypuszczalna przyczyna', card5)}
-    ${note.photos.length ? `<section><h2>Zdjęcia z akcji</h2><div class="photos">${photos}</div></section>` : ''}
+    ${photoList.length ? `<section><h2>Zdjęcia z akcji</h2><div class="photos">${photos}</div></section>` : ''}
   </body></html>`;
 };
 

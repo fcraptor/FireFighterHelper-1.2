@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { StyleSheet, Platform } from 'react-native';
 import Markdown from '@ronradtke/react-native-markdown-display';
 import { useTheme } from '../contexts/ThemeContext';
@@ -11,29 +11,39 @@ interface MarkdownTextProps {
 export const MarkdownText: React.FC<MarkdownTextProps> = ({ content, fontSize = 15 }) => {
   const { colors } = useTheme();
 
-  // Process content - convert common patterns to proper markdown
-  let processedContent = content;
-  
+  // Process content - convert common patterns to proper markdown safely
+  let processedContent = typeof content === 'string' ? content : '';
+
   // Convert literal \n to actual newlines
   processedContent = processedContent.replace(/\\n/g, '\n');
-  
+
   // Split by newlines and process each line
-  const lines = processedContent.split('\n').map(line => {
+  const lines = processedContent.split('\n').map((line) => {
     const trimmedLine = line.trim();
-    // Convert asterisk without space to bullet
-    if (trimmedLine.startsWith('*') && !trimmedLine.startsWith('* ') && !trimmedLine.startsWith('**')) {
+    // Convert asterisk without space to bullet ONLY if it's not bold (**), horizontal rule (***), or *italic*
+    if (
+      trimmedLine.startsWith('*') &&
+      !trimmedLine.startsWith('* ') &&
+      !trimmedLine.startsWith('**') &&
+      !trimmedLine.slice(1).includes('*')
+    ) {
       return '• ' + trimmedLine.slice(1).trim();
     }
-    // Convert dash without space to bullet
-    if (trimmedLine.startsWith('-') && !trimmedLine.startsWith('- ')) {
+    // Convert dash without space to bullet ONLY if it's not a negative number (-20°C) or horizontal rule (---)
+    if (
+      trimmedLine.startsWith('-') &&
+      !trimmedLine.startsWith('- ') &&
+      !trimmedLine.startsWith('--') &&
+      !/^-\s*\d/.test(trimmedLine)
+    ) {
       return '• ' + trimmedLine.slice(1).trim();
     }
     return line;
   });
-  
+
   processedContent = lines.join('\n');
 
-  const markdownStyles = StyleSheet.create({
+  const markdownStyles = useMemo(() => StyleSheet.create({
     body: {
       color: colors.text,
       fontSize: fontSize,
@@ -148,7 +158,7 @@ export const MarkdownText: React.FC<MarkdownTextProps> = ({ content, fontSize = 
       borderTopWidth: 1,
       borderColor: colors.border,
     },
-  });
+  }), [colors, fontSize]);
 
   return (
     <Markdown style={markdownStyles}>

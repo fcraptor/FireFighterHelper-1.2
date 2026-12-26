@@ -3,7 +3,7 @@
 // Knowledge base with tree navigation and search
 // ============================================================
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -19,7 +19,6 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 
 import { useTheme } from '../../src/contexts/ThemeContext';
@@ -29,15 +28,16 @@ import { KnowledgeSearchResults } from '../../src/components/knowledge/Knowledge
 import {
   syncKnowledgeData,
   loadKnowledgeFromCache,
-  SyncResult,
 } from '../../src/services/knowledgeSyncService';
 import { searchKnowledgeIndex } from '../../src/services/knowledgeTreeBuilder';
 
 type ViewMode = 'tree' | 'search';
 
+const VALID_HTTP_URL_RE = /^https?:\/\/[^/\s]+\.[^/\s]+/i;
+
 export default function BazaWiedzyScreen() {
   const { colors } = useTheme();
-  const router = useRouter();
+  const isMountedRef = useRef(true);
 
   // Data state
   const [tree, setTree] = useState<KnowledgeNode[]>([]);
@@ -47,7 +47,6 @@ export default function BazaWiedzyScreen() {
   // UI state
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
@@ -59,61 +58,29 @@ export default function BazaWiedzyScreen() {
     return searchKnowledgeIndex(index, searchQuery);
   }, [index, searchQuery]);
 
-  // Initial load
-  useEffect(() => {
-    loadInitialData();
-  }, []);
-
-  // Load cached data first, then sync
-  const loadInitialData = async () => {
-    setLoading(true);
-    setError(null);
-
-    try {
-      // First, try to load from cache
-      const cached = await loadKnowledgeFromCache();
-      if (cached) {
-        setTree(cached.tree);
-        setIndex(cached.index);
-        setMeta(cached.meta);
-        setLoading(false);
-
-        // Then sync in background
-        performBackgroundSync();
-      } else {
-        // No cache - must sync
-        await performSync();
-      }
-    } catch (err) {
-      setError('Wystąpił błąd podczas ładowania danych.');
-      setLoading(false);
-    }
-  };
-
   // Background sync (no loading indicator)
-  const performBackgroundSync = async () => {
-    setSyncing(true);
+  const performBackgroundSync = useCallback(async () => {
     try {
       const result = await syncKnowledgeData();
+      if (!isMountedRef.current) return;
       if (result.success && !result.fromCache) {
         setTree(result.tree);
         setIndex(result.index);
         setMeta(result.meta);
       }
-    } catch (err) {
+    } catch {
       // Silent fail for background sync
-    } finally {
-      setSyncing(false);
     }
-  };
+  }, []);
 
   // Full sync with loading
-  const performSync = async () => {
+  const performSync = useCallback(async () => {
     setLoading(true);
     setError(null);
 
     try {
       const result = await syncKnowledgeData();
+      if (!isMountedRef.current) return;
       setTree(result.tree);
       setIndex(result.index);
       setMeta(result.meta);
@@ -124,18 +91,62 @@ export default function BazaWiedzyScreen() {
         // Show warning but continue with cached data
         Alert.alert('Informacja', result.error);
       }
-    } catch (err) {
-      setError('Wystąpił błąd podczas synchronizacji.');
+    } catch {
+      if (isMountedRef.current) {
+        setError('Wystąpił błąd podczas synchronizacji.');
+      }
     } finally {
-      setLoading(false);
+      if (isMountedRef.current) {
+        setLoading(false);
+      }
     }
-  };
+  }, []);
+
+  // Load cached data first, then sync
+  const loadInitialData = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+
+    try {
+      // First, try to load from cache
+      const cached = await loadKnowledgeFromCache();
+      if (!isMountedRef.current) return;
+      if (cached) {
+        setTree(cached.tree);
+        setIndex(cached.index);
+        setMeta(cached.meta);
+        setLoading(false);
+
+        // Then sync in background
+        void performBackgroundSync();
+      } else {
+        // No cache - must sync
+        await performSync();
+      }
+    } catch {
+      if (isMountedRef.current) {
+        setError('Wystąpił błąd podczas ładowania danych.');
+        setLoading(false);
+      }
+    }
+  }, [performBackgroundSync, performSync]);
+
+  // Initial load
+  useEffect(() => {
+    isMountedRef.current = true;
+    void loadInitialData();
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, [loadInitialData]);
 
   // Pull to refresh
   const handleRefresh = async () => {
     setRefreshing(true);
     await performSync();
-    setRefreshing(false);
+    if (isMountedRef.current) {
+      setRefreshing(false);
+    }
   };
 
   // Toggle folder expand/collapse
@@ -153,29 +164,35 @@ export default function BazaWiedzyScreen() {
 
   // Open file or link
   const handleOpenItem = useCallback(async (item: KnowledgeNode | KnowledgeIndexItem) => {
-    const url = item.url;
-    if (!url) {
+    const rawUrl = (item.url || '').trim();
+    if (!rawUrl) {
       Alert.alert('Błąd', 'Brak adresu URL dla tego elementu.');
       return;
     }
 
+    if (!VALID_HTTP_URL_RE.test(rawUrl)) {
+      Alert.alert(
+        'Nieprawidłowy link',
+        'Ten materiał ma nieprawidłowy adres URL na stronie źródłowej gov.pl i nie może zostać otwarty.',
+      );
+      return;
+    }
+
+    const isCleartextHttp = /^http:\/\//i.test(rawUrl);
+
     try {
-      // Try expo-web-browser first
-      if (Platform.OS !== 'web') {
-        await WebBrowser.openBrowserAsync(url);
-      } else {
-        // Fallback to Linking for web
-        const canOpen = await Linking.canOpenURL(url);
-        if (canOpen) {
-          await Linking.openURL(url);
-        } else {
-          Alert.alert('Błąd', 'Nie można otworzyć tego linku.');
-        }
+      // Linki http:// (bez szyfrowania) otwieramy bezpośrednio w przeglądarce systemowej,
+      // aby nie blokowały ich ograniczenia Android cleartext w WebView/Custom Tabs.
+      if (isCleartextHttp || Platform.OS === 'web') {
+        await Linking.openURL(rawUrl);
+        return;
       }
-    } catch (err) {
-      // Fallback to Linking
+
+      await WebBrowser.openBrowserAsync(rawUrl);
+    } catch {
+      // Fallback to system browser via Linking
       try {
-        await Linking.openURL(url);
+        await Linking.openURL(rawUrl);
       } catch {
         Alert.alert('Błąd', 'Nie udało się otworzyć linku. Sprawdź połączenie z internetem.');
       }

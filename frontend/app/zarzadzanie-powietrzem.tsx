@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -19,6 +19,7 @@ import { StatusBar } from 'expo-status-bar';
 
 import { useAirManagement } from '../src/contexts/AirManagementContext';
 import { useTheme } from '../src/contexts/ThemeContext';
+import { useActionKeepAwake } from '../src/services/keepAwakeSettings';
 import { RotaCard } from '../src/components/air-management/RotaCard';
 import { InputModal } from '../src/components/air-management/InputModal';
 import { PressureModal } from '../src/components/air-management/PressureModal';
@@ -38,6 +39,7 @@ type InputModalState =
   | null;
 
 export default function ZarzadzaniePowietrzem() {
+  useActionKeepAwake('action-air-management');
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors: appColors, theme } = useTheme();
@@ -227,11 +229,15 @@ export default function ZarzadzaniePowietrzem() {
   const handleActionPress = (rota: Rota) => {
     animateLayout();
     if (rota.state === 'ready') {
+      if (!actionTimeRunning) {
+        startActionTime();
+      }
       const updatedRota: Rota = {
         ...rota,
         state: 'active',
         entryTimestamp: Date.now(),
         exitDurationSeconds: null,
+        exitTimestamp: null,
         lastControl: null,
         consumptionRateBarPerMin: null,
         restoreSnapshot: null,
@@ -244,13 +250,15 @@ export default function ZarzadzaniePowietrzem() {
       return;
     }
 
-    const elapsedSeconds = Math.max(0, Math.floor((Date.now() - (rota.entryTimestamp ?? Date.now())) / 1000));
+    const exitTime = Date.now();
+    const elapsedSeconds = Math.max(0, Math.floor((exitTime - (rota.entryTimestamp ?? exitTime)) / 1000));
     // Anuluj zaplanowane powiadomienia OS przy wyjściu roty ze strefy
     void cancelRotaNotifications(rota.id);
     updateRota(rota.id, (currentRota) => ({
       ...currentRota,
       state: 'exited',
       exitDurationSeconds: elapsedSeconds,
+      exitTimestamp: exitTime,
       entryTimestamp: null,
       restoreSnapshot: {
         label: currentRota.label,
@@ -285,6 +293,7 @@ export default function ZarzadzaniePowietrzem() {
       ...rota.restoreSnapshot,
       id: rota.id,
       entryTimestamp: restoredEntryTimestamp,
+      exitTimestamp: null,
       lastControl: restoredLastControl,
       restoreSnapshot: null,
     };
@@ -366,39 +375,32 @@ export default function ZarzadzaniePowietrzem() {
     setControlModal(null);
   };
 
+  const [showClearAllModal, setShowClearAllModal] = useState(false);
+  const [rotaToDelete, setRotaToDelete] = useState<Rota | null>(null);
+
   const handleClearPress = (rota: Rota) => {
-    Alert.alert('Usuń rotę', `Czy na pewno chcesz usunąć ${rota.label}?`, [
-      { text: 'Anuluj', style: 'cancel' },
-      {
-        text: 'Tak',
-        style: 'destructive',
-        onPress: () => {
-          animateLayout();
-          void cancelRotaNotifications(rota.id);
-          setRotas((currentRotas) => currentRotas.filter((item) => item.id !== rota.id));
-        },
-      },
-    ]);
+    setRotaToDelete(rota);
+  };
+
+  const confirmDeleteRota = () => {
+    if (!rotaToDelete) return;
+    const target = rotaToDelete;
+    setRotaToDelete(null);
+    animateLayout();
+    void cancelRotaNotifications(target.id);
+    setRotas((currentRotas) => currentRotas.filter((item) => item.id !== target.id));
   };
 
   const handleClearAllData = () => {
-    Alert.alert(
-      'Nowa akcja',
-      'Czy wyczyścić dane zarządzania czasem i utworzyć nową akcję?',
-      [
-        { text: 'Anuluj', style: 'cancel' },
-        {
-          text: 'Potwierdź',
-          style: 'destructive',
-          onPress: async () => {
-            animateLayout();
-            await clearAllData();
-            // Po wyczyszczeniu pokaż modal startu nowej akcji
-            setShowStartActionModal(true);
-          },
-        },
-      ]
-    );
+    setShowClearAllModal(true);
+  };
+
+  const confirmClearAllData = async () => {
+    setShowClearAllModal(false);
+    animateLayout();
+    await clearAllData();
+    // Po wyczyszczeniu pokaż modal startu nowej akcji
+    setShowStartActionModal(true);
   };
 
   if (loading) {
@@ -575,6 +577,98 @@ export default function ZarzadzaniePowietrzem() {
 
       <RotaLabelModal colors={colors} onClose={() => setLabelModal(null)} onSave={handleSaveLabelModal} visible={Boolean(labelModal)} />
 
+      {/* Modal potwierdzenia wyczyszczenia wszystkich danych (ikona kosza) */}
+      <Modal
+        visible={showClearAllModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowClearAllModal(false)}
+      >
+        <Pressable
+          style={styles.startActionModalOverlay}
+          onPress={() => setShowClearAllModal(false)}
+        >
+          <Pressable
+            style={[styles.startActionModalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <Ionicons name="trash-outline" size={46} color="#E53935" style={styles.startActionIcon} />
+            <Text style={[styles.startActionTitle, { color: colors.text }]}>Nowa akcja</Text>
+            <Text style={[styles.startActionSubtitle, { color: colors.secondary }]}>
+              Czy wyczyścić dane zarządzania czasem i utworzyć nową akcję?
+            </Text>
+            <View style={styles.modalButtonStack}>
+              <Pressable
+                onPress={confirmClearAllData}
+                testID="air-clear-all-confirm"
+                style={({ pressed }) => [
+                  styles.startActionButton,
+                  { backgroundColor: '#E53935', opacity: pressed ? 0.84 : 1 },
+                ]}
+              >
+                <Text style={[styles.startActionButtonText, { color: '#FFFFFF' }]}>Potwierdź</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setShowClearAllModal(false)}
+                testID="air-clear-all-cancel"
+                style={({ pressed }) => [
+                  styles.startActionCancelButton,
+                  { borderColor: colors.border, opacity: pressed ? 0.8 : 1 },
+                ]}
+              >
+                <Text style={[styles.startActionCancelButtonText, { color: colors.text }]}>Anuluj</Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Modal potwierdzenia usunięcia pojedynczej roty */}
+      <Modal
+        visible={Boolean(rotaToDelete)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setRotaToDelete(null)}
+      >
+        <Pressable
+          style={styles.startActionModalOverlay}
+          onPress={() => setRotaToDelete(null)}
+        >
+          <Pressable
+            style={[styles.startActionModalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <Ionicons name="trash-outline" size={44} color="#E53935" style={styles.startActionIcon} />
+            <Text style={[styles.startActionTitle, { color: colors.text }]}>Usuń rotę</Text>
+            <Text style={[styles.startActionSubtitle, { color: colors.secondary }]}>
+              Czy na pewno chcesz usunąć {rotaToDelete?.label}?
+            </Text>
+            <View style={styles.modalButtonStack}>
+              <Pressable
+                onPress={confirmDeleteRota}
+                testID="air-delete-rota-confirm"
+                style={({ pressed }) => [
+                  styles.startActionButton,
+                  { backgroundColor: '#E53935', opacity: pressed ? 0.84 : 1 },
+                ]}
+              >
+                <Text style={[styles.startActionButtonText, { color: '#FFFFFF' }]}>Usuń</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setRotaToDelete(null)}
+                testID="air-delete-rota-cancel"
+                style={({ pressed }) => [
+                  styles.startActionCancelButton,
+                  { borderColor: colors.border, opacity: pressed ? 0.8 : 1 },
+                ]}
+              >
+                <Text style={[styles.startActionCancelButtonText, { color: colors.text }]}>Anuluj</Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
       {/* Modal startu nowej akcji */}
       <Modal
         visible={showStartActionModal}
@@ -582,12 +676,12 @@ export default function ZarzadzaniePowietrzem() {
         animationType="fade"
         onRequestClose={() => setShowStartActionModal(false)}
       >
-        <Pressable 
+        <Pressable
           style={styles.startActionModalOverlay}
           onPress={() => setShowStartActionModal(false)}
         >
-          <Pressable 
-            style={[styles.startActionModalCard, { backgroundColor: colors.surface }]}
+          <Pressable
+            style={[styles.startActionModalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
             onPress={(e) => e.stopPropagation()}
           >
             <Ionicons name="time-outline" size={48} color={colors.buttonYellow} style={styles.startActionIcon} />
@@ -595,15 +689,28 @@ export default function ZarzadzaniePowietrzem() {
             <Text style={[styles.startActionSubtitle, { color: colors.secondary }]}>
               Pomiar czasu start
             </Text>
-            <Pressable
-              onPress={handleStartAction}
-              style={({ pressed }) => [
-                styles.startActionButton,
-                { backgroundColor: colors.buttonYellow, opacity: pressed ? 0.84 : 1 },
-              ]}
-            >
-              <Text style={styles.startActionButtonText}>OK</Text>
-            </Pressable>
+            <View style={styles.modalButtonStack}>
+              <Pressable
+                onPress={handleStartAction}
+                testID="air-start-action-ok"
+                style={({ pressed }) => [
+                  styles.startActionButton,
+                  { backgroundColor: colors.buttonYellow, opacity: pressed ? 0.84 : 1 },
+                ]}
+              >
+                <Text style={styles.startActionButtonText}>OK</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setShowStartActionModal(false)}
+                testID="air-start-action-cancel"
+                style={({ pressed }) => [
+                  styles.startActionCancelButton,
+                  { borderColor: colors.border, opacity: pressed ? 0.8 : 1 },
+                ]}
+              >
+                <Text style={[styles.startActionCancelButtonText, { color: colors.text }]}>Anuluj</Text>
+              </Pressable>
+            </View>
           </Pressable>
         </Pressable>
       </Modal>
@@ -681,6 +788,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     position: 'absolute',
     top: 4,
+    zIndex: 10,
   },
   headerButtonLeft: {
     left: 0,
@@ -763,7 +871,8 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 320,
     borderRadius: 24,
-    padding: 32,
+    borderWidth: 1,
+    padding: 28,
     alignItems: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
@@ -781,20 +890,37 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   startActionSubtitle: {
-    fontSize: 16,
+    fontSize: 15,
+    lineHeight: 21,
     textAlign: 'center',
     marginBottom: 24,
   },
+  modalButtonStack: {
+    width: '100%',
+    gap: 10,
+  },
   startActionButton: {
+    width: '100%',
     paddingVertical: 14,
-    paddingHorizontal: 48,
+    paddingHorizontal: 24,
     borderRadius: 16,
-    minWidth: 140,
     alignItems: 'center',
   },
   startActionButtonText: {
     color: '#000000',
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '800',
+  },
+  startActionCancelButton: {
+    width: '100%',
+    paddingVertical: 13,
+    paddingHorizontal: 24,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    alignItems: 'center',
+  },
+  startActionCancelButtonText: {
+    fontSize: 16,
+    fontWeight: '700',
   },
 });

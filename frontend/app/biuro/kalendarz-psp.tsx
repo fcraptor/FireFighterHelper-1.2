@@ -1,13 +1,11 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  Image,
   Alert,
-  Platform,
   Modal,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -40,6 +38,7 @@ import {
   EVENT_LABELS,
   EventType,
 } from '../../src/types/calendarPsp';
+import { devError, devWarn } from '../../src/utils/devLog';
 
 export default function KalendarzPspScreen() {
   const { colors, theme } = useTheme();
@@ -71,6 +70,15 @@ export default function KalendarzPspScreen() {
   const [exporting, setExporting] = useState(false);
 
   const exportRef = useRef<View>(null);
+  const noteModalTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (noteModalTimerRef.current) {
+        clearTimeout(noteModalTimerRef.current);
+      }
+    };
+  }, []);
 
   const goPrev = useCallback(() => {
     let m = month - 1;
@@ -128,7 +136,13 @@ export default function KalendarzPspScreen() {
 
   const handleAddNote = useCallback(() => {
     setSheetVisible(false);
-    setTimeout(() => setNoteVisible(true), 200);
+    if (noteModalTimerRef.current) {
+      clearTimeout(noteModalTimerRef.current);
+    }
+    noteModalTimerRef.current = setTimeout(() => {
+      noteModalTimerRef.current = null;
+      setNoteVisible(true);
+    }, 200);
   }, []);
 
   const handleDeleteEvent = useCallback(async () => {
@@ -184,7 +198,7 @@ export default function KalendarzPspScreen() {
           await FileSystem.copyAsync({ from: uri, to: dest });
           fileToShare = dest;
         } catch (copyErr) {
-          console.warn('KalendarzPsp: copyAsync failed, falling back to capture URI', copyErr);
+          devWarn('KalendarzPsp: copyAsync failed, falling back to capture URI', copyErr);
         }
       }
       const sharingAvailable = await Sharing.isAvailableAsync();
@@ -213,7 +227,7 @@ export default function KalendarzPspScreen() {
         setExportVisible(false);
       }
     } catch (err: any) {
-      console.error('export jpg error', err);
+      devError('export jpg error', err);
       Alert.alert('Eksport JPG', `Nie udało się wygenerować pliku JPG.\n${err?.message || ''}`);
     } finally {
       setExporting(false);

@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../src/contexts/ThemeContext';
+import { useFavorites } from '../../src/contexts/FavoritesContext';
 import { CategoryTile } from '../../src/components/CategoryTile';
 import { ProcedureItem } from '../../src/components/ProcedureItem';
 import { CategoryConfig, categoryMetaToConfig } from '../../src/utils/categoryConfig';
@@ -12,8 +13,21 @@ import { ProceduraItem } from '../../src/types';
 
 export default function AkcjaScreen() {
   const { colors } = useTheme();
+  const { isFavorite, toggleFavorite } = useFavorites();
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<'pomocnik' | 'procedury'>('pomocnik');
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const tabParam = Array.isArray(params.tab) ? params.tab[0] : params.tab;
+  const [activeTab, setActiveTab] = useState<'pomocnik' | 'procedury'>(
+    tabParam === 'procedury' ? 'procedury' : 'pomocnik',
+  );
+
+  useEffect(() => {
+    if (tabParam === 'procedury') {
+      setActiveTab('procedury');
+    } else if (tabParam === 'pomocnik') {
+      setActiveTab('pomocnik');
+    }
+  }, [tabParam]);
   const [procedures, setProcedures] = useState<ProceduraItem[]>([]);
   const [categories, setCategories] = useState<CategoryConfig[]>([]);
   const [loading, setLoading] = useState(false);
@@ -61,6 +75,26 @@ export default function AkcjaScreen() {
 
   const handleRescueCardsPress = () => {
     router.push('/akcja/karty-ratownicze' as any);
+  };
+
+  const isRescueCardsFav = isFavorite('akcja-karty-ratownicze');
+  const handleRescueCardsFavorite = () => {
+    toggleFavorite({
+      id: 'akcja-karty-ratownicze',
+      type: 'akcja-karty-ratownicze',
+      title: 'Karty ratownicze',
+      route: '/akcja/karty-ratownicze',
+    });
+  };
+
+  const isKdrNoteFav = isFavorite('akcja-notatka-kdr');
+  const handleKdrNoteFavorite = () => {
+    toggleFavorite({
+      id: 'akcja-notatka-kdr',
+      type: 'akcja-notatka-kdr',
+      title: 'Notatka z akcji',
+      route: '/akcja/historia-akcji',
+    });
   };
 
   return (
@@ -127,7 +161,23 @@ export default function AkcjaScreen() {
                 <Text style={[styles.rescueCardsTitle, { color: colors.text }]}>Karty ratownicze</Text>
                 <Text style={[styles.rescueCardsSubtitle, { color: colors.textSecondary }]}>Wyszukaj kartę po modelu lub rejestracji</Text>
               </View>
-              <Ionicons name="chevron-forward" size={24} color={colors.textSecondary} />
+              <TouchableOpacity
+                style={styles.favoriteStarBtn}
+                onPress={(e) => {
+                  e.stopPropagation();
+                  handleRescueCardsFavorite();
+                }}
+                hitSlop={8}
+                testID="akcja-karty-ratownicze-favorite-btn"
+                accessibilityLabel="Dodaj Karty ratownicze do ulubionych"
+              >
+                <Ionicons
+                  name={isRescueCardsFav ? 'star' : 'star-outline'}
+                  size={24}
+                  color={isRescueCardsFav ? colors.accent : colors.textSecondary}
+                />
+              </TouchableOpacity>
+              <Ionicons name="chevron-forward" size={22} color={colors.textSecondary} />
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -143,7 +193,23 @@ export default function AkcjaScreen() {
                 <Text style={[styles.rescueCardsTitle, { color: colors.text }]}>Notatka z akcji</Text>
                 <Text style={[styles.rescueCardsSubtitle, { color: colors.textSecondary }]}>Dane KDR, dyktowanie i eksport do PDF</Text>
               </View>
-              <Ionicons name="chevron-forward" size={24} color={colors.textSecondary} />
+              <TouchableOpacity
+                style={styles.favoriteStarBtn}
+                onPress={(e) => {
+                  e.stopPropagation();
+                  handleKdrNoteFavorite();
+                }}
+                hitSlop={8}
+                testID="akcja-notatka-kdr-favorite-btn"
+                accessibilityLabel="Dodaj Notatkę z akcji do ulubionych"
+              >
+                <Ionicons
+                  name={isKdrNoteFav ? 'star' : 'star-outline'}
+                  size={24}
+                  color={isKdrNoteFav ? colors.accent : colors.textSecondary}
+                />
+              </TouchableOpacity>
+              <Ionicons name="chevron-forward" size={22} color={colors.textSecondary} />
             </TouchableOpacity>
 
             <Text style={[styles.sectionTitle, { color: colors.text }]}>Szybki pomocnik</Text>
@@ -256,6 +322,9 @@ const styles = StyleSheet.create({
   },
   rescueCardsContent: {
     flex: 1,
+  },
+  favoriteStarBtn: {
+    padding: 4,
   },
   rescueCardsTitle: {
     fontSize: 17,

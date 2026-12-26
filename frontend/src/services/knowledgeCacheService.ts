@@ -10,6 +10,7 @@ import {
   KnowledgeSyncMeta,
   KnowledgeCacheData,
 } from '../types/knowledge';
+import { devError } from '../utils/devLog';
 
 // Cache keys
 const CACHE_KEYS = {
@@ -27,7 +28,7 @@ export const saveKnowledgeTree = async (tree: KnowledgeNode[]): Promise<void> =>
   try {
     await AsyncStorage.setItem(CACHE_KEYS.TREE, JSON.stringify(tree));
   } catch (error) {
-    console.error('[KnowledgeCache] Failed to save tree:', error);
+    devError('[KnowledgeCache] Failed to save tree:', error);
   }
 };
 
@@ -39,7 +40,7 @@ export const loadKnowledgeTree = async (): Promise<KnowledgeNode[] | null> => {
     }
     return null;
   } catch (error) {
-    console.error('[KnowledgeCache] Failed to load tree:', error);
+    devError('[KnowledgeCache] Failed to load tree:', error);
     return null;
   }
 };
@@ -52,7 +53,7 @@ export const saveKnowledgeIndex = async (index: KnowledgeIndexItem[]): Promise<v
   try {
     await AsyncStorage.setItem(CACHE_KEYS.INDEX, JSON.stringify(index));
   } catch (error) {
-    console.error('[KnowledgeCache] Failed to save index:', error);
+    devError('[KnowledgeCache] Failed to save index:', error);
   }
 };
 
@@ -64,7 +65,7 @@ export const loadKnowledgeIndex = async (): Promise<KnowledgeIndexItem[] | null>
     }
     return null;
   } catch (error) {
-    console.error('[KnowledgeCache] Failed to load index:', error);
+    devError('[KnowledgeCache] Failed to load index:', error);
     return null;
   }
 };
@@ -80,7 +81,7 @@ export const saveSyncMeta = async (meta: KnowledgeSyncMeta): Promise<void> => {
       await AsyncStorage.setItem(CACHE_KEYS.LAST_SYNC, meta.lastSync);
     }
   } catch (error) {
-    console.error('[KnowledgeCache] Failed to save sync meta:', error);
+    devError('[KnowledgeCache] Failed to save sync meta:', error);
   }
 };
 
@@ -92,7 +93,7 @@ export const loadSyncMeta = async (): Promise<KnowledgeSyncMeta | null> => {
     }
     return null;
   } catch (error) {
-    console.error('[KnowledgeCache] Failed to load sync meta:', error);
+    devError('[KnowledgeCache] Failed to load sync meta:', error);
     return null;
   }
 };
@@ -101,7 +102,7 @@ export const getLastSyncTime = async (): Promise<string | null> => {
   try {
     return await AsyncStorage.getItem(CACHE_KEYS.LAST_SYNC);
   } catch (error) {
-    console.error('[KnowledgeCache] Failed to get last sync time:', error);
+    devError('[KnowledgeCache] Failed to get last sync time:', error);
     return null;
   }
 };
@@ -149,7 +150,7 @@ export const clearKnowledgeCache = async (): Promise<void> => {
       CACHE_KEYS.SYNC_META,
     ]);
   } catch (error) {
-    console.error('[KnowledgeCache] Failed to clear cache:', error);
+    devError('[KnowledgeCache] Failed to clear cache:', error);
   }
 };
 

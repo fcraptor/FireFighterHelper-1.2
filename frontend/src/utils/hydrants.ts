@@ -1,5 +1,7 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import { Platform } from 'react-native';
+import { devError, devLog, devWarn } from './devLog';
+import { fetchWithTimeout } from './networkTimeout';
 
 // Debug receiver: allows UI to register a callback to receive debug messages from this module
 let debugReceiver: ((msg: string) => void) | null = null;
@@ -7,7 +9,7 @@ export function setHydrantsDebugReceiver(fn: ((msg: string) => void) | null) {
   debugReceiver = fn;
 }
 function sendDebug(msg: string) {
-  try { console.log('[Hydranty DEBUG]', msg); } catch {}
+  devLog('[Hydranty DEBUG]', msg);
   if (debugReceiver) {
     try { debugReceiver(msg); } catch {}
   }
@@ -89,15 +91,22 @@ export class OverpassError extends Error {
 const tryFetchOverpass = async (endpoint: string, query: string): Promise<Hydrant[]> => {
   let response: Response;
   try {
-    response = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-        'Accept': 'application/json, text/plain, */*',
+    response = await fetchWithTimeout(
+      endpoint,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Accept': 'application/json, text/plain, */*',
+        },
+        body: `data=${encodeURIComponent(query)}`,
       },
-      body: `data=${encodeURIComponent(query)}`,
-    });
-  } catch (e) {
+      12000
+    );
+  } catch (err: any) {
+    if (err?.name === 'AbortError') {
+      throw new OverpassError('Request timeout', 'timeout', endpoint);
+    }
     throw new OverpassError('Network error', 'network', endpoint);
   }
 
@@ -269,7 +278,7 @@ export function findPowiatEntry(rawQuery: string): PowiatEntry | null {
 export async function resolveCountyFromLocation(lat: number, lng: number): Promise<string | null> {
   try {
     const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&addressdetails=1`;
-    const response = await fetch(url, { headers: { 'User-Agent': 'FireFighterHelper' } });
+    const response = await fetchWithTimeout(url, { headers: { 'User-Agent': 'FireFighterHelper' } }, 8000);
     if (!response.ok) return null;
     const data = await response.json();
     return data.address?.county || data.address?.city || null;
@@ -286,24 +295,28 @@ export async function ensureGeojsonDirExists(folder: string): Promise<void> {
       await FileSystem.makeDirectoryAsync(folder, { intermediates: true });
     }
   } catch (error: any) {
-    console.error('Błąd katalogu:', error);
+    devError('Błąd katalogu:', error);
   }
 }
 
 async function tryFetchAndWriteGeojson(url: string, localFilePath: string): Promise<boolean> {
   try {
     const attemptMsg = `Próba pobrania z: ${url}`;
-    console.log(`[Hydranty] ${attemptMsg}`);
+    devLog(`[Hydranty] ${attemptMsg}`);
     sendDebug(attemptMsg);
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: {
-        Accept: 'application/json,application/octet-stream,text/plain,*/*',
+    const response = await fetchWithTimeout(
+      url,
+      {
+        method: 'GET',
+        headers: {
+          Accept: 'application/json,application/octet-stream,text/plain,*/*',
+        },
       },
-    });
+      15000
+    );
 
     const respMsg = `Odpowiedź: status=${response.status}, contentType=${response.headers.get('content-type') || '—'}`;
-    console.log(`[Hydranty] ${respMsg}`);
+    devLog(`[Hydranty] ${respMsg}`);
     sendDebug(respMsg);
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
@@ -316,11 +329,11 @@ async function tryFetchAndWriteGeojson(url: string, localFilePath: string): Prom
 
     await FileSystem.writeAsStringAsync(localFilePath, text);
     const info = await FileSystem.getInfoAsync(localFilePath);
-    console.log(`[Hydranty] Plik zapisany: ${localFilePath}, uri=${info.uri}`);
+    devLog(`[Hydranty] Plik zapisany: ${localFilePath}, uri=${info.uri}`);
     return true;
   } catch (error: any) {
     const errMsg = `Błąd pobierania z ${url}: ${error?.message || error}`;
-    console.warn(`[Hydranty] ${errMsg}`);
+    devWarn(`[Hydranty] ${errMsg}`);
     sendDebug(errMsg);
     return false;
   }
@@ -329,16 +342,20 @@ async function tryFetchAndWriteGeojson(url: string, localFilePath: string): Prom
 async function tryFetchGeojsonContent(url: string): Promise<string | null> {
   try {
     const attemptMsg = `Pobieram zawartość bez lokalnego FS: ${url}`;
-    console.log(`[Hydranty] ${attemptMsg}`);
+    devLog(`[Hydranty] ${attemptMsg}`);
     sendDebug(attemptMsg);
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: {
-        Accept: 'application/json,application/octet-stream,text/plain,*/*',
+    const response = await fetchWithTimeout(
+      url,
+      {
+        method: 'GET',
+        headers: {
+          Accept: 'application/json,application/octet-stream,text/plain,*/*',
+        },
       },
-    });
+      15000
+    );
     const respMsg = `Odpowiedź: status=${response.status}, contentType=${response.headers.get('content-type') || '—'}`;
-    console.log(`[Hydranty] ${respMsg}`);
+    devLog(`[Hydranty] ${respMsg}`);
     sendDebug(respMsg);
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
@@ -350,7 +367,7 @@ async function tryFetchGeojsonContent(url: string): Promise<string | null> {
     return text;
   } catch (error: any) {
     const errMsg = `Błąd pobierania zawartości z ${url}: ${error?.message || error}`;
-    console.warn(`[Hydranty] ${errMsg}`);
+    devWarn(`[Hydranty] ${errMsg}`);
     sendDebug(errMsg);
     return null;
   }
@@ -377,14 +394,18 @@ export async function ensurePowiatDataExists(fileNameGeoJSON: string): Promise<s
 
   const githubApiReleaseUrl = `https://api.github.com/repos/fcraptor/hydranty-data/releases/tags/${HYDRANTS_GEOJSON_RELEASE_TAG}`;
   try {
-    console.log(`[Hydranty] Sprawdzanie release API: ${githubApiReleaseUrl}`);
-    const apiResp = await fetch(githubApiReleaseUrl, { headers: { 'User-Agent': 'FireFighterHelper', Accept: 'application/vnd.github.v3+json' } });
+    devLog(`[Hydranty] Sprawdzanie release API: ${githubApiReleaseUrl}`);
+    const apiResp = await fetchWithTimeout(
+      githubApiReleaseUrl,
+      { headers: { 'User-Agent': 'FireFighterHelper', Accept: 'application/vnd.github.v3+json' } },
+      10000
+    );
     if (apiResp.ok) {
       const releaseJson = await apiResp.json();
       const assets = Array.isArray(releaseJson.assets) ? releaseJson.assets : [];
       const match = assets.find((a: any) => a && a.name === fileNameGeoJSON && a.browser_download_url);
       if (match) {
-        console.log(`[Hydranty] Znalazłem asset w release: ${match.browser_download_url}`);
+        devLog(`[Hydranty] Znalazłem asset w release: ${match.browser_download_url}`);
         if (localFilePath) {
           const ok = await tryFetchAndWriteGeojson(match.browser_download_url, localFilePath);
           if (ok) return localFilePath;
@@ -392,15 +413,15 @@ export async function ensurePowiatDataExists(fileNameGeoJSON: string): Promise<s
           const content = await tryFetchGeojsonContent(match.browser_download_url);
           if (content !== null) return match.browser_download_url;
         }
-        console.warn('[Hydranty] Pobranie z release asset zakończone niepowodzeniem, przechodzę do fallbacków.');
+        devWarn('[Hydranty] Pobranie z release asset zakończone niepowodzeniem, przechodzę do fallbacków.');
       } else {
-        console.warn('[Hydranty] Asset nieznaleziony w release API, przechodzę do fallbacków.');
+        devWarn('[Hydranty] Asset nieznaleziony w release API, przechodzę do fallbacków.');
       }
     } else {
-      console.warn(`[Hydranty] Release API zwróciło status ${apiResp.status}`);
+      devWarn(`[Hydranty] Release API zwróciło status ${apiResp.status}`);
     }
   } catch (error: any) {
-    console.warn('[Hydranty] Błąd podczas zapytania GitHub Release API:', error);
+    devWarn('[Hydranty] Błąd podczas zapytania GitHub Release API:', error);
   }
 
   const candidateUrls = [
@@ -419,7 +440,7 @@ export async function ensurePowiatDataExists(fileNameGeoJSON: string): Promise<s
   }
 
   sendDebug(`[Hydranty] Nie udało się pobrać ${fileNameGeoJSON} z żadnego źródła.`);
-  console.error(`[Hydranty] Nie udało się pobrać ${fileNameGeoJSON} z żadnego źródła.`);
+  devError(`[Hydranty] Nie udało się pobrać ${fileNameGeoJSON} z żadnego źródła.`);
   return null;
 }
 
@@ -427,9 +448,9 @@ export async function loadHydrantsFromPowiatGeoJSON(localFilePath: string): Prom
   try {
     let content: string;
     if (localFilePath.startsWith('http://') || localFilePath.startsWith('https://')) {
-      const response = await fetch(localFilePath);
+      const response = await fetchWithTimeout(localFilePath, {}, 15000);
       if (!response.ok) {
-        console.warn(`[Hydranty] Nie udało się pobrać remote GEOJSON: ${response.status}`);
+        devWarn(`[Hydranty] Nie udało się pobrać remote GEOJSON: ${response.status}`);
         return [];
       }
       content = await response.text();
@@ -439,19 +460,28 @@ export async function loadHydrantsFromPowiatGeoJSON(localFilePath: string): Prom
       content = await FileSystem.readAsStringAsync(localFilePath);
     }
     const geojsonData = JSON.parse(content);
-    const features = geojsonData.features || [];
-    
-    return features.map((f: any): Hydrant => {
-      const coords = f.geometry?.coordinates || [0, 0];
-      return {
-        id: String(f.id || f.properties?.id || Math.random()),
-        lat: coords[1],
-        lng: coords[0],
-        tags: f.properties || {}
-      };
-    });
+    const features = Array.isArray(geojsonData?.features) ? geojsonData.features : [];
+
+    const result: Hydrant[] = [];
+    for (let i = 0; i < features.length; i++) {
+      const f = features[i];
+      if (!f || f.geometry?.type !== 'Point') continue;
+      const coords = f.geometry?.coordinates;
+      if (!Array.isArray(coords) || coords.length < 2) continue;
+      const lng = Number(coords[0]);
+      const lat = Number(coords[1]);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+
+      result.push({
+        id: String(f.id ?? f.properties?.id ?? `geo-${i}-${lat.toFixed(5)}-${lng.toFixed(5)}`),
+        lat,
+        lng,
+        tags: f.properties && typeof f.properties === 'object' ? f.properties : {},
+      });
+    }
+    return result;
   } catch (error: any) {
-    console.error("Błąd parsowania:", error);
+    devError('Błąd parsowania GeoJSON:', error);
     return [];
   }
 }

@@ -110,11 +110,21 @@ export function HydrantManagementPanel({
       );
     }
 
+    const formatHydrantNoun = (count: number): string => {
+      if (count === 1) return 'hydrant';
+      const mod10 = count % 10;
+      const mod100 = count % 100;
+      if (mod10 >= 2 && mod10 <= 4 && !(mod100 >= 12 && mod100 <= 14)) {
+        return 'hydranty';
+      }
+      return 'hydrantów';
+    };
+
     return (
       <View style={[styles.statusRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <Ionicons name="water" size={18} color={colors.primary} />
         <Text style={[styles.statusText, { color: colors.text }]}>
-          Znaleziono {totalCount} {totalCount === 1 ? 'hydrant' : 'hydrantów'} w obszarze.
+          Znaleziono {totalCount} {formatHydrantNoun(totalCount)} w obszarze.
           {referencePoint.source === 'gps' ? ' Punkt odniesienia: GPS.' : ' Punkt odniesienia: wskazany na mapie.'}
         </Text>
       </View>
@@ -391,31 +401,6 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   retryBtnText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  debugRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 2,
-    marginBottom: 4,
-  },
-  debugText: {
-    flex: 1,
-    fontSize: 10,
-    fontFamily: 'monospace',
-  },
-  forceFetchBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-    gap: 4,
-  },
-  forceFetchBtnText: {
     fontSize: 11,
     fontWeight: '700',
   },

@@ -12,11 +12,12 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { WebView } from 'react-native-webview';
 import * as Location from 'expo-location';
 import { useTheme } from '../src/contexts/ThemeContext';
+import { useActionKeepAwake } from '../src/services/keepAwakeSettings';
 import {
   BBox,
   Hydrant,
@@ -37,6 +38,9 @@ import {
 } from '../src/utils/hydrants';
 import { HydrantManagementPanel, HydrantSelectionMode } from '../src/components/HydrantManagementPanel';
 import { CountySelectionModal } from '../src/components/CountySelectionModal';
+import { LEAFLET_CSS, LEAFLET_JS } from '../src/data/leafletBundle';
+import { devError } from '../src/utils/devLog';
+import { fetchWithTimeout } from '../src/utils/networkTimeout';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 const WIND_CACHE_DURATION_MS = 10 * 60 * 1000;
@@ -93,10 +97,22 @@ const getWindDirectionCardinal = (degrees: number): string => {
 };
 
 const buildWindCacheKey = (lat: number, lng: number): string => `${lat.toFixed(3)}:${lng.toFixed(3)}`;
+const parseRadius = (raw: string): number => parseFloat(raw.trim().replace(',', '.'));
 
 export default function StrefaZagrozenia() {
+  useActionKeepAwake('action-hazard-zone');
   const { colors } = useTheme();
   const router = useRouter();
+  const { mode: requestedModeParam, radius: requestedRadiusParam, t: requestedTriggerParam } =
+    useLocalSearchParams<{ mode?: string; radius?: string; t?: string }>();
+  const requestedMapMode = Array.isArray(requestedModeParam) ? requestedModeParam[0] : requestedModeParam;
+  const requestedRadius = Array.isArray(requestedRadiusParam) ? requestedRadiusParam[0] : requestedRadiusParam;
+  const requestedTrigger = Array.isArray(requestedTriggerParam) ? requestedTriggerParam[0] : requestedTriggerParam;
+  const initialMapMode: ActiveMapMode = requestedMapMode === 'hazardZone' ? 'hazardZone' : 'hydrants';
+  const initialRadius =
+    typeof requestedRadius === 'string' && /^\d+(?:[.,]\d+)?$/.test(requestedRadius.trim())
+      ? requestedRadius.trim()
+      : '';
   const webViewRef = useRef<WebView>(null);
   const insets = useSafeAreaInsets();
 
@@ -105,14 +121,15 @@ export default function StrefaZagrozenia() {
   const [selectedPoint, setSelectedPoint] = useState<SelectedPoint | null>(null);
   const [mapView, setMapView] = useState<MapView>('osm');
   const [ranges, setRanges] = useState<RangeItem[]>([
-    { id: 1, radius: '', color: '#ff0000', visible: true },
+    { id: 1, radius: initialRadius, color: '#ff0000', visible: true },
     { id: 2, radius: '', color: '#ffd600', visible: false },
     { id: 3, radius: '', color: '#0066ff', visible: false },
   ]);
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
   const [isLoading, setIsLoading] = useState(false);
   const [isPanelCollapsed, setIsPanelCollapsed] = useState(false);
-  const [mapReady, setMapReady] = useState(false);
+  const [mapError, setMapError] = useState('');
+  const [webViewKey, setWebViewKey] = useState(0);
   const mapReadyRef = useRef(false);
   const pendingWebViewScriptsRef = useRef<string[]>([]);
   
@@ -127,7 +144,7 @@ export default function StrefaZagrozenia() {
   const windDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // ========================== HYDRANT MODE STATE ==========================
-  const [activeMapMode, setActiveMapMode] = useState<ActiveMapMode>('hydrants');
+  const [activeMapMode, setActiveMapMode] = useState<ActiveMapMode>(initialMapMode);
   const [hydrantSelectionMode, setHydrantSelectionMode] = useState<HydrantSelectionMode>('geolocation');
   const [referencePoint, setReferencePoint] = useState<ReferencePoint | null>(null);
   const [hydrants, setHydrants] = useState<Hydrant[]>([]);
@@ -136,21 +153,22 @@ export default function StrefaZagrozenia() {
   const [hydrantsError, setHydrantsError] = useState('');
   const [statusMessage, setStatusMessage] = useState<string>('');
   const [countyModalVisible, setCountyModalVisible] = useState<boolean>(false);
-  const [currentPowiat, setCurrentPowiat] = useState<PowiatEntry | null>(null);
-  
+
   const currentBoundsRef = useRef<BBox | null>(null);
   const currentZoomRef = useRef<number>(6);
   const hydrantsDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hydrantsRequestIdRef = useRef(0);
   const hydrantAutoStartRef = useRef(false);
 
-  const activeMapModeRef = useRef<ActiveMapMode>('hydrants');
+  const activeMapModeRef = useRef<ActiveMapMode>(initialMapMode);
   const hydrantSelectionModeRef = useRef<HydrantSelectionMode>('geolocation');
   const referencePointRef = useRef<ReferencePoint | null>(null);
+  const hydrantsRef = useRef<Hydrant[]>([]);
 
   useEffect(() => { activeMapModeRef.current = activeMapMode; }, [activeMapMode]);
   useEffect(() => { hydrantSelectionModeRef.current = hydrantSelectionMode; }, [hydrantSelectionMode]);
   useEffect(() => { referencePointRef.current = referencePoint; }, [referencePoint]);
+  useEffect(() => { hydrantsRef.current = hydrants; }, [hydrants]);
 
   const flushPendingWebViewScripts = useCallback(() => {
     if (!webViewRef.current || pendingWebViewScriptsRef.current.length === 0) return;
@@ -168,8 +186,8 @@ export default function StrefaZagrozenia() {
 
   const markMapReady = useCallback((ready: boolean) => {
     mapReadyRef.current = ready;
-    setMapReady(ready);
     if (ready) {
+      setMapError('');
       flushPendingWebViewScripts();
     }
   }, [flushPendingWebViewScripts]);
@@ -188,104 +206,35 @@ export default function StrefaZagrozenia() {
     return getNearestHydrants(hydrants, referencePoint, 5);
   }, [hydrants, referencePoint]);
 
-  // ========================== POWIAT LOGIC ==========================
-  const loadHydrantsByCounty = async (powiat: PowiatEntry) => {
-    setHydrantsLoading(true);
-    setStatusMessage(`Pobieranie: ${powiat.displayName}...`);
-    try {
-      const localPath = await ensurePowiatDataExists(powiat.fileNameGeoJSON);
-      if (localPath) {
-        const loadedHydrants = await loadHydrantsFromPowiatGeoJSON(localPath);
-        setHydrants(loadedHydrants);
-        setCurrentPowiat(powiat);
-
-        const payload = loadedHydrants.map(h => ({ id: h.id, lat: h.lat, lng: h.lng }));
-        injectWebViewScript(`renderHydrants(${JSON.stringify(payload)});`);
-        setHydrantsError('');
-      } else {
-        await fetchHydrantsForCurrentBounds({ force: true });
-        setHydrantsError('Nie udało się pobrać paczki GeoJSON, więc pokazano dane z OSM dla bieżącego obszaru.');
-      }
-    } catch (err) {
-      console.error(err);
-      setHydrantsError('Nie udało się załadować danych powiatu.');
-    } finally {
-      setStatusMessage('');
-      setHydrantsLoading(false);
-    }
-  };
-
-  const startAutomatedCountySequence = async () => {
-    setHydrantsLoading(true);
-    setStatusMessage('Ustalanie lokalizacji...');
-    try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        await fetchHydrantsForCurrentBounds({ force: true });
-        return;
-      }
-      
-      const location = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      const { latitude, longitude } = location.coords;
-
-      setReferencePoint({ lat: latitude, lng: longitude, source: 'gps' });
-      injectWebViewScript(`setHydrantReference(${latitude}, ${longitude});`);
-
-      setStatusMessage('Rozpoznawanie powiatu...');
-      const countyName = await resolveCountyFromLocation(latitude, longitude);
-      
-      if (!countyName) {
-        await fetchHydrantsForCurrentBounds({ force: true });
-        return;
-      }
-
-      const entry = findPowiatEntry(countyName);
-      if (entry) {
-        await loadHydrantsByCounty(entry);
-      } else {
-        await fetchHydrantsForCurrentBounds({ force: true });
-      }
-    } catch (err: any) {
-      setHydrantsLoading(false);
-      setStatusMessage('');
-      if (err.message === 'MISSING_PERMISSIONS') {
-        Alert.alert('Błąd', 'Brak uprawnień do lokalizacji. Wybierz powiat ręcznie.');
-      }
-      await fetchHydrantsForCurrentBounds({ force: true });
-      setCountyModalVisible(true);
-    }
-  };
-
-  const handleManualCountySelect = async (powiat: PowiatEntry) => {
-    setCountyModalVisible(false);
-    await loadHydrantsByCounty(powiat);
-  };
-
   // ========================== HYDRANT DATA LOGIC ==========================
   const saveHydrantsToCache = useCallback(async (newHydrants: Hydrant[]) => {
     try {
       const existingRaw = await AsyncStorage.getItem(HYDRANTS_CACHE_KEY);
-      let existingMap: Map<string, CachedHydrant> = new Map();
-      
+      const existingMap: Map<string, CachedHydrant> = new Map();
+
       if (existingRaw) {
         const existing: HydrantsCache = JSON.parse(existingRaw);
-        existing.hydrants.forEach(h => existingMap.set(h.id, h));
+        if (Array.isArray(existing?.hydrants)) {
+          existing.hydrants.forEach(h => existingMap.set(h.id, h));
+        }
       }
-      
+
       const now = Date.now();
       newHydrants.forEach(h => {
         existingMap.set(h.id, { ...h, cachedAt: now });
       });
-      
-      const merged = Array.from(existingMap.values());
+
+      const merged = Array.from(existingMap.values())
+        .sort((a, b) => b.cachedAt - a.cachedAt)
+        .slice(0, 1500);
       const cacheData: HydrantsCache = {
         hydrants: merged,
         lastUpdated: now,
       };
-      
+
       await AsyncStorage.setItem(HYDRANTS_CACHE_KEY, JSON.stringify(cacheData));
     } catch (e) {
-      console.error('[Hydranty] Błąd zapisu cache:', e);
+      devError('[Hydranty] Błąd zapisu cache:', e);
     }
   }, []);
 
@@ -309,19 +258,16 @@ export default function StrefaZagrozenia() {
       if (requestId !== hydrantsRequestIdRef.current) return;
 
       const limited = fetched.slice(0, HYDRANTS_MAX_RESULTS);
-      setHydrants(prev => {
-        const existingMap = new Map(prev.map(h => [h.id, h]));
-        limited.forEach(h => existingMap.set(h.id, h));
-        const merged = Array.from(existingMap.values());
-        saveHydrantsToCache(limited);
-        return merged;
-      });
+      const existingMap = new Map(hydrantsRef.current.map(h => [h.id, h]));
+      limited.forEach(h => existingMap.set(h.id, h));
+      const merged = Array.from(existingMap.values());
 
-      setHydrants(current => {
-        const payload = current.map((h) => ({ id: h.id, lat: h.lat, lng: h.lng }));
-        injectWebViewScript(`renderHydrants(${JSON.stringify(payload)});`);
-        return current;
-      });
+      hydrantsRef.current = merged;
+      setHydrants(merged);
+      void saveHydrantsToCache(limited);
+
+      const payload = merged.map((h) => ({ id: h.id, lat: h.lat, lng: h.lng }));
+      injectWebViewScript(`renderHydrants(${JSON.stringify(payload)});`);
     } catch (error) {
       if (requestId === hydrantsRequestIdRef.current) {
         const overpassError = error instanceof OverpassError ? error : null;
@@ -338,7 +284,81 @@ export default function StrefaZagrozenia() {
         setHydrantsLoading(false);
       }
     }
-  }, [saveHydrantsToCache]);
+  }, [injectWebViewScript, saveHydrantsToCache]);
+
+  // ========================== POWIAT LOGIC ==========================
+  const loadHydrantsByCounty = useCallback(async (powiat: PowiatEntry) => {
+    setHydrantsLoading(true);
+    setStatusMessage(`Pobieranie: ${powiat.displayName}...`);
+    try {
+      const localPath = await ensurePowiatDataExists(powiat.fileNameGeoJSON);
+      if (localPath) {
+        const loadedHydrants = await loadHydrantsFromPowiatGeoJSON(localPath);
+        hydrantsRef.current = loadedHydrants;
+        setHydrants(loadedHydrants);
+
+        const payload = loadedHydrants.map(h => ({ id: h.id, lat: h.lat, lng: h.lng }));
+        injectWebViewScript(`renderHydrants(${JSON.stringify(payload)});`);
+        setHydrantsError('');
+      } else {
+        await fetchHydrantsForCurrentBounds({ force: true });
+        setHydrantsError('Nie udało się pobrać paczki GeoJSON, więc pokazano dane z OSM dla bieżącego obszaru.');
+      }
+    } catch (err) {
+      devError(err);
+      setHydrantsError('Nie udało się załadować danych powiatu.');
+    } finally {
+      setStatusMessage('');
+      setHydrantsLoading(false);
+    }
+  }, [fetchHydrantsForCurrentBounds, injectWebViewScript]);
+
+  const startAutomatedCountySequence = useCallback(async () => {
+    setHydrantsLoading(true);
+    setStatusMessage('Ustalanie lokalizacji...');
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        await fetchHydrantsForCurrentBounds({ force: true });
+        return;
+      }
+
+      const location = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const { latitude, longitude } = location.coords;
+
+      setReferencePoint({ lat: latitude, lng: longitude, source: 'gps' });
+      injectWebViewScript(`setHydrantReference(${latitude}, ${longitude});`);
+
+      setStatusMessage('Rozpoznawanie powiatu...');
+      const countyName = await resolveCountyFromLocation(latitude, longitude);
+
+      if (!countyName) {
+        await fetchHydrantsForCurrentBounds({ force: true });
+        return;
+      }
+
+      const entry = findPowiatEntry(countyName);
+      if (entry) {
+        await loadHydrantsByCounty(entry);
+      } else {
+        await fetchHydrantsForCurrentBounds({ force: true });
+      }
+    } catch (err: any) {
+      if (err?.message === 'MISSING_PERMISSIONS') {
+        Alert.alert('Błąd', 'Brak uprawnień do lokalizacji. Wybierz powiat ręcznie.');
+      }
+      await fetchHydrantsForCurrentBounds({ force: true });
+      setCountyModalVisible(true);
+    } finally {
+      setHydrantsLoading(false);
+      setStatusMessage('');
+    }
+  }, [fetchHydrantsForCurrentBounds, injectWebViewScript, loadHydrantsByCounty]);
+
+  const handleManualCountySelect = useCallback(async (powiat: PowiatEntry) => {
+    setCountyModalVisible(false);
+    await loadHydrantsByCounty(powiat);
+  }, [loadHydrantsByCounty]);
 
   const scheduleFetchHydrants = useCallback(() => {
     if (activeMapModeRef.current !== 'hydrants') return;
@@ -376,37 +396,43 @@ export default function StrefaZagrozenia() {
     } catch {
       setHydrantsError('Nie udało się pobrać lokalizacji. Spróbuj ponownie.');
     }
-  }, []);
+  }, [injectWebViewScript]);
 
   const selectHydrant = useCallback((hydrant: Hydrant, centerOnHydrant: boolean) => {
     setSelectedHydrantId(hydrant.id);
     const currentRefPoint = referencePointRef.current;
 
-    let popupHtml = `<b>${getHydrantLabel(hydrant, hydrants.findIndex((h) => h.id === hydrant.id))}</b>`;
+    const escapeHtml = (raw: string) =>
+      raw
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+        .replace(/\r?\n/g, '<br/>');
+
+    const safeLabel = escapeHtml(
+      getHydrantLabel(hydrant, hydrants.findIndex((h) => h.id === hydrant.id)),
+    );
+    let popupHtml = `<b>${safeLabel}</b>`;
     const description = getHydrantDescription(hydrant);
-    if (description) popupHtml += `<br/>${description}`;
+    if (description) popupHtml += `<br/>${escapeHtml(description)}`;
     popupHtml += `<br/>${hydrant.lat.toFixed(5)}, ${hydrant.lng.toFixed(5)}`;
 
     if (currentRefPoint) {
       const distance = formatDistance(getNearestHydrants([hydrant], currentRefPoint, 1)[0]?.distanceMeters ?? 0);
-      popupHtml += `<br/><b>Odległość: ${distance}</b>`;
+      popupHtml += `<br/><b>Odległość: ${escapeHtml(distance)}</b>`;
     } else {
       popupHtml += `<br/><i>Brak punktu odniesienia</i>`;
     }
 
     const refLat = currentRefPoint ? currentRefPoint.lat : 'null';
     const refLng = currentRefPoint ? currentRefPoint.lng : 'null';
-    const escapedPopup = popupHtml.replace(/`/g, '\\`').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-    
-    injectWebViewScript(
-      `focusHydrant('${hydrant.id}', ${refLat}, ${refLng}, '${escapedPopup}', ${centerOnHydrant ? 'true' : 'false'});`
-    );
-  }, [hydrants]);
 
-  const clearHydrantSelection = useCallback(() => {
-    setSelectedHydrantId(null);
-    injectWebViewScript('clearHydrantSelection();');
-  }, []);
+    injectWebViewScript(
+      `focusHydrant(${JSON.stringify(hydrant.id)}, ${refLat}, ${refLng}, ${JSON.stringify(popupHtml)}, ${centerOnHydrant ? 'true' : 'false'});`
+    );
+  }, [hydrants, injectWebViewScript]);
 
   const clearHydrantMode = useCallback(() => {
     if (hydrantsDebounceRef.current) clearTimeout(hydrantsDebounceRef.current);
@@ -415,12 +441,17 @@ export default function StrefaZagrozenia() {
     setHydrantsError('');
     setHydrantsLoading(false);
     injectWebViewScript('setHydrantModeActive(false);');
-  }, []);
+  }, [injectWebViewScript]);
 
   // ========================== WEBVIEW MESSAGE HANDLER ==========================
   const handleWebViewMessage = useCallback((event: any) => {
     try {
       const data = JSON.parse(event.nativeEvent.data);
+
+      if (data.type === 'mapError') {
+        setMapError(typeof data.message === 'string' ? data.message : 'Nie udało się uruchomić mapy.');
+        return;
+      }
 
       if (data.type === 'mapReady') {
         markMapReady(true);
@@ -472,9 +503,18 @@ export default function StrefaZagrozenia() {
         return;
       }
     } catch (e) {
-      console.error('Error parsing WebView message:', e);
+      devError('Error parsing WebView message:', e);
     }
-  }, [mode, hydrantsById, selectHydrant, scheduleFetchHydrants, setReferencePointFromGeolocation]);
+  }, [
+    mode,
+    hydrantsById,
+    injectWebViewScript,
+    markMapReady,
+    selectHydrant,
+    scheduleFetchHydrants,
+    setReferencePointFromGeolocation,
+    startAutomatedCountySequence,
+  ]);
 
   // ========================== WIND AND HAZARD LOGIC ==========================
   const fetchWindData = useCallback(async (lat: number, lng: number) => {
@@ -489,7 +529,11 @@ export default function StrefaZagrozenia() {
     setWindState((prev) => ({ ...prev, error: '', loading: true }));
 
     try {
-      const response = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current_weather=true`);
+      const response = await fetchWithTimeout(
+        `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current_weather=true`,
+        {},
+        10000
+      );
       if (!response.ok) throw new Error('WIND_REQUEST_FAILED');
 
       const payload = await response.json();
@@ -538,17 +582,15 @@ export default function StrefaZagrozenia() {
     setActiveMapMode('hydrants');
     setSelectedPoint(null);
     injectWebViewScript('setHydrantModeActive(true);');
-    
-    setHydrants((current) => {
-      if (current.length > 0) {
-        const payload = current.map((h) => ({ id: h.id, lat: h.lat, lng: h.lng }));
-        injectWebViewScript(`renderHydrants(${JSON.stringify(payload)});`);
-      }
-      return current;
-    });
-    
+
+    const current = hydrantsRef.current;
+    if (current.length > 0) {
+      const payload = current.map((h) => ({ id: h.id, lat: h.lat, lng: h.lng }));
+      injectWebViewScript(`renderHydrants(${JSON.stringify(payload)});`);
+    }
+
     startAutomatedCountySequence();
-  }, [injectWebViewScript]);
+  }, [injectWebViewScript, startAutomatedCountySequence]);
 
   const exitHydrantMode = useCallback(async () => {
     activeMapModeRef.current = 'hazardZone';
@@ -562,7 +604,7 @@ export default function StrefaZagrozenia() {
       }
       const location = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
       const point: SelectedPoint = { lat: location.coords.latitude, lng: location.coords.longitude };
-      
+
       setSelectedPoint(point);
       setMode('geolocation');
       setErrors({});
@@ -575,12 +617,28 @@ export default function StrefaZagrozenia() {
     } catch {
       setErrors({ center: 'Nie udało się pobrać lokalizacji. Spróbuj ponownie.' });
     }
-  }, [clearHydrantMode, scheduleWindFetch]);
+  }, [clearHydrantMode, injectWebViewScript, scheduleWindFetch]);
 
   const toggleMapMode = useCallback(() => {
     if (activeMapMode === 'hazardZone') enterHydrantMode();
     else exitHydrantMode();
   }, [activeMapMode, enterHydrantMode, exitHydrantMode]);
+
+  // Obsługa bezpośredniego przejścia do wyznaczania strefy (np. z karty Acetylen z promieniem 200 m)
+  useEffect(() => {
+    if (requestedMapMode !== 'hazardZone') return;
+    const cleanRadius =
+      typeof requestedRadius === 'string' && /^\d+(?:[.,]\d+)?$/.test(requestedRadius.trim())
+        ? requestedRadius.trim()
+        : '';
+    if (cleanRadius) {
+      setRanges((prev) =>
+        prev.map((r, idx) => (idx === 0 ? { ...r, radius: cleanRadius, visible: true } : r)),
+      );
+    }
+    setIsPanelCollapsed(false);
+    exitHydrantMode();
+  }, [requestedMapMode, requestedRadius, requestedTrigger, exitHydrantMode]);
 
   const handleHydrantListPress = useCallback((hydrant: HydrantWithDistance) => {
     selectHydrant(hydrant, false);
@@ -603,10 +661,13 @@ export default function StrefaZagrozenia() {
 
   const validateForm = (): boolean => {
     const newErrors: { [key: string]: string } = {};
-    if (!ranges[0].radius || parseFloat(ranges[0].radius) < 1) newErrors.range1 = 'Promień 1 jest wymagany (min. 1m)';
+    const firstRadius = parseRadius(ranges[0].radius);
+    if (!ranges[0].radius || isNaN(firstRadius) || firstRadius < 1) {
+      newErrors.range1 = 'Promień 1 jest wymagany (min. 1m)';
+    }
 
     ranges.filter(r => r.visible && r.radius).forEach(r => {
-      const value = parseFloat(r.radius);
+      const value = parseRadius(r.radius);
       if (isNaN(value) || value < 1) newErrors[`range${r.id}`] = 'Wartość musi być liczbą dodatnią (min. 1m)';
     });
 
@@ -652,8 +713,9 @@ export default function StrefaZagrozenia() {
       return;
     }
 
-    const activeRadii = ranges.filter(r => r.visible && r.radius && parseFloat(r.radius) >= 1)
-      .map(r => ({ radius: parseFloat(r.radius), color: r.color }));
+    const activeRadii = ranges
+      .filter(r => r.visible && r.radius && parseRadius(r.radius) >= 1)
+      .map(r => ({ radius: parseRadius(r.radius), color: r.color }));
 
     if (activeRadii.length === 0) {
       setErrors({ range1: 'Podaj przynajmniej jeden promień' });
@@ -687,13 +749,14 @@ export default function StrefaZagrozenia() {
         const cached = await AsyncStorage.getItem(HYDRANTS_CACHE_KEY);
         if (cached) {
           const data: HydrantsCache = JSON.parse(cached);
-          if (data.hydrants && data.hydrants.length > 0) {
-            const hydrantsList: Hydrant[] = data.hydrants.map(({ cachedAt, ...rest }) => rest);
+          if (Array.isArray(data?.hydrants) && data.hydrants.length > 0) {
+            const hydrantsList: Hydrant[] = data.hydrants.map(({ cachedAt: _cachedAt, ...rest }) => rest);
+            hydrantsRef.current = hydrantsList;
             setHydrants(hydrantsList);
           }
         }
       } catch (e) {
-        console.error('[Hydranty] Błąd ładowania cache:', e);
+        devError('[Hydranty] Błąd ładowania cache:', e);
       }
     };
     loadCachedHydrants();
@@ -719,7 +782,7 @@ export default function StrefaZagrozenia() {
     if (activeMapMode !== 'hydrants' || !selectedHydrantId) return;
     const entry = hydrantsById[selectedHydrantId];
     if (entry) selectHydrant(entry.hydrant, false);
-  }, [referencePoint]);
+  }, [activeMapMode, hydrantsById, referencePoint, selectHydrant, selectedHydrantId]);
 
   // ========================== LEAFLET HTML ==========================
   const leafletHTML = useMemo(() => `
@@ -729,8 +792,7 @@ export default function StrefaZagrozenia() {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="referrer" content="${MAP_REFERRER_POLICY}">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>${LEAFLET_CSS}</style>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body { width: 100%; height: 100%; overflow: hidden; }
@@ -739,10 +801,14 @@ export default function StrefaZagrozenia() {
     .hydrant-popup { font-size: 13px; line-height: 1.4; }
     .hydrant-popup b { color: #C8102E; }
   </style>
+  <script>${LEAFLET_JS}</script>
 </head>
 <body>
   <div id="map"></div>
   <script>
+    if (typeof L === 'undefined') {
+      window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'mapError', message: 'Nie udało się zainicjalizować silnika mapy.' }));
+    } else {
     var map = L.map('map', { zoomControl: false, attributionControl: true }).setView([52.0, 19.0], 6);
     L.control.zoom({ position: 'bottomleft' }).addTo(map);
 
@@ -889,10 +955,17 @@ export default function StrefaZagrozenia() {
     map.on('moveend', function() { if (hydrantsVisible) emitBounds(); });
 
     window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'mapReady' }));
+    }
   </script>
 </body>
 </html>
   `, []);
+
+  const retryMapLoad = useCallback(() => {
+    setMapError('');
+    markMapReady(false);
+    setWebViewKey((prev) => prev + 1);
+  }, [markMapReady]);
 
   const visibleRangesCount = ranges.filter(r => r.visible).length;
   const isHydrants = activeMapMode === 'hydrants';
@@ -909,21 +982,37 @@ export default function StrefaZagrozenia() {
 
       <View style={[styles.mapContainer, isPanelCollapsed ? styles.mapContainerCollapsed : styles.mapContainerExpanded]}>
         <WebView
+          key={webViewKey}
           ref={webViewRef}
           source={{ html: leafletHTML, baseUrl: MAP_BASE_URL }}
           style={styles.map}
           onMessage={handleWebViewMessage}
+          onError={() => setMapError('Nie udało się załadować widoku mapy.')}
           mixedContentMode="always"
           originWhitelist={['*']}
           javaScriptEnabled={true}
           domStorageEnabled={true}
           startInLoadingState={true}
           renderLoading={() => (
-            <View style={styles.mapLoading}>
+            <View style={[styles.mapLoading, { backgroundColor: colors.background }]}>
               <ActivityIndicator size="large" color={colors.primary} />
             </View>
           )}
         />
+
+        {mapError ? (
+          <View style={[styles.mapErrorOverlay, { backgroundColor: colors.background }]}>
+            <Ionicons name="map-outline" size={40} color={colors.textSecondary} />
+            <Text style={[styles.mapErrorText, { color: colors.text }]}>{mapError}</Text>
+            <TouchableOpacity
+              style={[styles.mapRetryButton, { backgroundColor: colors.primary }]}
+              onPress={retryMapLoad}
+            >
+              <Ionicons name="refresh" size={18} color="#FFFFFF" />
+              <Text style={styles.mapRetryButtonText}>Spróbuj ponownie</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
 
         <View style={[styles.mapViewToggle, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <TouchableOpacity style={[styles.mapViewToggleBtn, mapView === 'osm' && { backgroundColor: colors.primary }]} onPress={() => switchMapLayer('osm')}>
@@ -1075,18 +1164,24 @@ const styles = StyleSheet.create({
   mapContainerCollapsed: { flex: 1, minHeight: 260 },
   map: { flex: 1 },
   mapLoading: { ...StyleSheet.absoluteFillObject, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f0f0f0' },
-  debugOverlay: {
-    position: 'absolute',
-    top: 8,
-    left: 8,
-    right: 8,
-    maxHeight: 160,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    padding: 8,
-    borderRadius: 6,
-    zIndex: 9999,
+  mapErrorOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+    gap: 12,
+    zIndex: 20,
   },
-  debugText: { color: '#fff', fontSize: 12 },
+  mapErrorText: { fontSize: 15, fontWeight: '600', textAlign: 'center' },
+  mapRetryButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 12,
+  },
+  mapRetryButtonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
   controlPanel: { borderTopLeftRadius: 20, borderTopRightRadius: 20, marginTop: -16, overflow: 'hidden' },
   controlPanelExpanded: { height: SCREEN_HEIGHT * 0.4 },
   controlPanelCollapsed: { height: 40 },

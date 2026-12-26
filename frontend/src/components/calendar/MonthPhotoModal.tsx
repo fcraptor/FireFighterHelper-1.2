@@ -15,6 +15,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ZoomableImage } from './ZoomableImage';
 import { resolvePhotoDisplayUri } from '../../utils/localPhotoStorage';
+import { devError } from '../../utils/devLog';
 
 interface Props {
   visible: boolean;
@@ -59,7 +60,7 @@ export function MonthPhotoModal({
         if (value) onPickFromGallery(value);
       }
     } catch (err) {
-      console.error(err);
+      devError(err);
       Alert.alert('Błąd', 'Nie udało się wybrać zdjęcia.');
     }
   };
@@ -84,7 +85,7 @@ export function MonthPhotoModal({
         if (value) onTakePhoto(value);
       }
     } catch (err) {
-      console.error(err);
+      devError(err);
       Alert.alert('Błąd', 'Nie udało się zrobić zdjęcia.');
     }
   };

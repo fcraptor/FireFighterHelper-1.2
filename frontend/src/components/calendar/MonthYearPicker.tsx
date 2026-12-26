@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, View, Text, StyleSheet, TouchableOpacity, Pressable, ScrollView, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { MONTH_NAMES } from '../../utils/calendarPsp';
@@ -23,9 +23,12 @@ export function MonthYearPicker({ visible, year, month, isDark, onClose, onSelec
     if (visible) setSelectedYear(year);
   }, [visible, year]);
 
-  const currentYear = new Date().getFullYear();
-  const years: number[] = [];
-  for (let y = currentYear - 10; y <= currentYear + 10; y += 1) years.push(y);
+  const years = useMemo(() => {
+    const currentYear = new Date().getFullYear();
+    const list: number[] = [];
+    for (let y = currentYear - 10; y <= currentYear + 10; y += 1) list.push(y);
+    return list;
+  }, []);
 
   // Po otwarciu modala scroll do wybranego roku tak, żeby był centralnie
   useEffect(() => {
@@ -34,9 +37,10 @@ export function MonthYearPicker({ visible, year, month, isDark, onClose, onSelec
     if (idx < 0) return;
     const cardWidth = Math.min(width - 40, 420);
     const targetX = idx * YEAR_CHIP_WIDTH + YEAR_CHIP_WIDTH / 2 - cardWidth / 2;
-    setTimeout(() => {
+    const timer = setTimeout(() => {
       scrollRef.current?.scrollTo({ x: Math.max(0, targetX), animated: false });
     }, 50);
+    return () => clearTimeout(timer);
   }, [visible, selectedYear, width, years]);
 
   return (

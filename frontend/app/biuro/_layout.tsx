@@ -1,10 +1,7 @@
 import React from 'react';
 import { Stack } from 'expo-router';
-import { useTheme } from '../../src/contexts/ThemeContext';
 
 export default function BiuroLayout() {
-  const { colors } = useTheme();
-
   return (
     <Stack
       screenOptions={{
@@ -45,6 +42,12 @@ export default function BiuroLayout() {
         name="baza-wiedzy"
         options={{
           title: 'Baza wiedzy KG',
+        }}
+      />
+      <Stack.Screen
+        name="testy-kpp"
+        options={{
+          headerShown: false,
         }}
       />
     </Stack>

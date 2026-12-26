@@ -26,6 +26,7 @@ import {
   photoUriToRawBase64,
   savePhotoToDisk,
 } from '../utils/localPhotoStorage';
+import { devError, devWarn } from '../utils/devLog';
 
 const EVENTS_KEY = 'firefighter_calendar_events';
 const NOTES_KEY = 'firefighter_calendar_notes';
@@ -98,7 +99,7 @@ export const CalendarPspProvider = ({ children }: { children: ReactNode }) => {
         const raw = await AsyncStorage.getItem(key);
         return raw ? (JSON.parse(raw) as T) : null;
       } catch (err) {
-        console.error(`CalendarPsp: load error for ${key}`, err);
+        devError(`CalendarPsp: load error for ${key}`, err);
         return null;
       }
     };
@@ -138,7 +139,7 @@ export const CalendarPspProvider = ({ children }: { children: ReactNode }) => {
                     migrated = true;
                   }
                 } catch (migErr) {
-                  console.warn(`CalendarPsp: photo migration failed for ${mKey}`, migErr);
+                  devWarn(`CalendarPsp: photo migration failed for ${mKey}`, migErr);
                 }
               }
             }
@@ -146,7 +147,7 @@ export const CalendarPspProvider = ({ children }: { children: ReactNode }) => {
               try {
                 await AsyncStorage.setItem(PHOTOS_KEY, JSON.stringify(nextPhotos));
               } catch (saveErr) {
-                console.warn('CalendarPsp: failed to save migrated photo URIs', saveErr);
+                devWarn('CalendarPsp: failed to save migrated photo URIs', saveErr);
               }
             }
           }
@@ -171,7 +172,7 @@ export const CalendarPspProvider = ({ children }: { children: ReactNode }) => {
     try {
       await AsyncStorage.setItem(EVENTS_KEY, JSON.stringify(next));
     } catch (err) {
-      console.error('CalendarPsp: events save error', err);
+      devError('CalendarPsp: events save error', err);
     }
   }, []);
 
@@ -181,7 +182,7 @@ export const CalendarPspProvider = ({ children }: { children: ReactNode }) => {
     try {
       await AsyncStorage.setItem(NOTES_KEY, JSON.stringify(next));
     } catch (err) {
-      console.error('CalendarPsp: notes save error', err);
+      devError('CalendarPsp: notes save error', err);
     }
   }, []);
 
@@ -191,7 +192,7 @@ export const CalendarPspProvider = ({ children }: { children: ReactNode }) => {
     try {
       await AsyncStorage.setItem(PHOTOS_KEY, JSON.stringify(next));
     } catch (err) {
-      console.error('CalendarPsp: photos save error', err);
+      devError('CalendarPsp: photos save error', err);
     }
   }, []);
 
@@ -295,7 +296,7 @@ export const CalendarPspProvider = ({ children }: { children: ReactNode }) => {
     try {
       await AsyncStorage.setItem(COLORS_KEY, JSON.stringify(next));
     } catch (err) {
-      console.error('CalendarPsp: colors save error', err);
+      devError('CalendarPsp: colors save error', err);
     }
   }, []);
 
@@ -304,7 +305,7 @@ export const CalendarPspProvider = ({ children }: { children: ReactNode }) => {
     try {
       await AsyncStorage.setItem(COLORS_KEY, JSON.stringify(DEFAULT_SHIFT_COLORS));
     } catch (err) {
-      console.error('CalendarPsp: colors reset error', err);
+      devError('CalendarPsp: colors reset error', err);
     }
   }, []);
 
@@ -317,7 +318,7 @@ export const CalendarPspProvider = ({ children }: { children: ReactNode }) => {
         await AsyncStorage.removeItem(AUTOFILL_KEY);
       }
     } catch (err) {
-      console.error('CalendarPsp: autofill save error', err);
+      devError('CalendarPsp: autofill save error', err);
     }
   }, []);
 

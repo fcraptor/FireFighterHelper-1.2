@@ -128,7 +128,15 @@ export interface BiuroData {
 
 export interface FavoriteItem {
   id: string;
-  type: 'category' | 'card' | 'procedure' | 'biuro' | 'biuro-kalendarz' | 'biuro-baza-wiedzy';
+  type:
+    | 'category'
+    | 'card'
+    | 'procedure'
+    | 'biuro'
+    | 'biuro-kalendarz'
+    | 'biuro-baza-wiedzy'
+    | 'akcja-karty-ratownicze'
+    | 'akcja-notatka-kdr';
   title: string;
   category?: string;
   cardKey?: string;

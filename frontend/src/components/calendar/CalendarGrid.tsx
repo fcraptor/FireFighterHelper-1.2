@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { GestureDetector, Gesture } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
 import { CalendarDayCell } from './CalendarDayCell';
@@ -40,7 +40,6 @@ export function CalendarGrid({
   onSwipeLeft,
   onSwipeRight,
 }: Props) {
-  const { width } = useWindowDimensions();
   const cells = useMemo(() => buildCalendarGrid(year, month), [year, month]);
   const today = useMemo(() => new Date(), []);
 

@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, ReactNode, useMe
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useColorScheme } from 'react-native';
 import { ThemeMode } from '../types';
+import { devError } from '../utils/devLog';
 
 const THEME_KEY = 'firefighter_theme';
 
@@ -32,12 +33,16 @@ export const colors = {
   },
 };
 
+export type ThemePreference = 'system' | 'light' | 'dark';
+
 interface ThemeContextType {
   theme: ThemeMode;
+  themePreference: ThemePreference;
   colors: typeof colors.light;
   isSystemThemeEnabled: boolean;
   toggleTheme: () => void;
   setTheme: (mode: ThemeMode) => void;
+  setThemePreference: (pref: ThemePreference) => void;
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
@@ -62,7 +67,7 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
         setThemeOverride(null);
       }
     } catch (error) {
-      console.error('Error loading theme:', error);
+      devError('Error loading theme:', error);
     }
   };
 
@@ -74,7 +79,7 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
         await AsyncStorage.removeItem(THEME_KEY);
       }
     } catch (error) {
-      console.error('Error saving theme:', error);
+      devError('Error saving theme:', error);
     }
   };
 
@@ -91,10 +96,27 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
     saveThemePreference(nextOverride);
   };
 
+  const setThemePreference = (pref: ThemePreference) => {
+    const nextOverride: ThemeMode | null = pref === 'system' ? null : pref;
+    setThemeOverride(nextOverride);
+    saveThemePreference(nextOverride);
+  };
+
+  const themePreference: ThemePreference = themeOverride ?? 'system';
   const currentColors = useMemo(() => colors[theme], [theme]);
 
   return (
-    <ThemeContext.Provider value={{ theme, colors: currentColors, isSystemThemeEnabled: themeOverride === null, toggleTheme, setTheme }}>
+    <ThemeContext.Provider
+      value={{
+        theme,
+        themePreference,
+        colors: currentColors,
+        isSystemThemeEnabled: themeOverride === null,
+        toggleTheme,
+        setTheme,
+        setThemePreference,
+      }}
+    >
       {children}
     </ThemeContext.Provider>
   );

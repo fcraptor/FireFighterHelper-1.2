@@ -1,24 +1,27 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Alert, ActivityIndicator, Platform, Modal, Pressable, Image } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { useTheme } from '../../src/contexts/ThemeContext';
+import { useActionKeepAwake } from '../../src/services/keepAwakeSettings';
 import { ActionTimeKey, createEmptyKdrNote, KdrNote, KdrObjectDimensions } from '../../src/types/kdr';
 import { kdrParserConfig } from '../../src/config/kdrParserConfig';
 import { parseKdrDictation } from '../../src/utils/kdrParser';
 import { exportKdrNote } from '../../src/utils/kdrExport';
 import { deleteLocalPhoto, resolvePhotoDisplayUri, savePhotoToDisk } from '../../src/utils/localPhotoStorage';
+import { fetchWithTimeout } from '../../src/utils/networkTimeout';
 import {
   createIncidentId,
   IncidentSyncStatus,
   isSkConfigComplete,
   loadSkConnectionConfig,
   loadStoredIncidents,
+  normalizeKdrNote,
   saveSkConnectionConfig,
   saveStoredIncident,
   SkConnectionConfig,
@@ -335,10 +338,21 @@ const SelectChips = ({ label, values, selected, onChange }: { label: string; val
   );
 };
 
+const hasMeaningfulNoteContent = (n: KdrNote): boolean => {
+  if (n.manuallyEdited && Object.keys(n.manuallyEdited).length > 0) return true;
+  if (n.opis?.trim() || n.adres?.trim() || n.pogoda?.trim() || n.obiekt?.trim() || n.wlasciciel?.trim()) return true;
+  if (n.dataZdarzenia?.trim() || n.photos?.length > 0) return true;
+  if (n.czasyZdarzenia && Object.values(n.czasyZdarzenia).some(Boolean)) return true;
+  return false;
+};
+
 const KdrScreen = () => {
+  useActionKeepAwake('action-kdr-note');
   const { colors } = useTheme();
   const router = useRouter();
   const params = useLocalSearchParams<{ incidentId?: string }>();
+  const requestedIncidentId = Array.isArray(params.incidentId) ? params.incidentId[0] : params.incidentId;
+  const isExistingIncidentRef = useRef<boolean>(false);
   const [skConfig, setSkConfig] = useState<SkConnectionConfig>({ skCode: '', kdrName: '' });
   const [skConfigLoaded, setSkConfigLoaded] = useState(false);
   const [skModalVisible, setSkModalVisible] = useState(false);
@@ -356,6 +370,9 @@ const KdrScreen = () => {
   const [syncStatus, setSyncStatus] = useState<IncidentSyncStatus>('pending');
   const [isConnected, setIsConnected] = useState(true);
   const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const localSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingLocalIncidentRef = useRef<StoredIncident | null>(null);
+  const isMountedRef = useRef(true);
   const skConfigured = isSkConfigComplete(skConfig);
   const [note, setNote] = useState<KdrNote>(createEmptyKdrNote());
   const [recognizing, setRecognizing] = useState(false);
@@ -364,18 +381,50 @@ const KdrScreen = () => {
   const [gettingLocation, setGettingLocation] = useState(false);
   const [exporting, setExporting] = useState(false);
 
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      loadSkConnectionConfig().then((cfg) => {
+        if (!active) return;
+        setSkConfig((prev) =>
+          prev.skCode === cfg.skCode && prev.kdrName === cfg.kdrName ? prev : cfg,
+        );
+      });
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
+
   useSpeechRecognitionEvent('start', () => setRecognizing(true));
   useSpeechRecognitionEvent('end', () => {
     if (manualDictationStop.current) {
       setRecognizing(false);
       return;
     }
-    ExpoSpeechRecognitionModule.start({ lang: 'pl-PL', interimResults: true, continuous: true });
+    try {
+      ExpoSpeechRecognitionModule.start({ lang: 'pl-PL', interimResults: true, continuous: true });
+    } catch {
+      manualDictationStop.current = true;
+      setRecognizing(false);
+    }
   });
   useSpeechRecognitionEvent('error', (event) => {
+    manualDictationStop.current = true;
     setRecognizing(false);
     Alert.alert('Rozpoznawanie mowy', event.message || 'Nie udało się rozpoznać dyktowania.');
   });
+
+  useEffect(() => {
+    return () => {
+      manualDictationStop.current = true;
+      try {
+        ExpoSpeechRecognitionModule.stop();
+      } catch {
+        // Ignore if not running
+      }
+    };
+  }, []);
   useSpeechRecognitionEvent('result', (event) => {
     if (!event.isFinal) return;
     const transcript = event.results?.[0]?.transcript?.trim();
@@ -428,14 +477,30 @@ const KdrScreen = () => {
     setNote((current) => ensureActionDate(current));
     if (recognizing) {
       manualDictationStop.current = true;
-      ExpoSpeechRecognitionModule.stop();
+      try {
+        ExpoSpeechRecognitionModule.stop();
+      } catch {
+        setRecognizing(false);
+      }
       return;
     }
-    const permissions = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
-    if (!permissions.granted) return Alert.alert('Brak uprawnienia', 'Zezwól na dostęp do mikrofonu i rozpoznawanie mowy.');
-    manualDictationStop.current = false;
-    lastDictationTranscript.current = '';
-    ExpoSpeechRecognitionModule.start({ lang: 'pl-PL', interimResults: true, continuous: true });
+    try {
+      const permissions = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+      if (!permissions.granted) {
+        Alert.alert('Brak uprawnienia', 'Zezwól na dostęp do mikrofonu i rozpoznawanie mowy.');
+        return;
+      }
+      manualDictationStop.current = false;
+      lastDictationTranscript.current = '';
+      ExpoSpeechRecognitionModule.start({ lang: 'pl-PL', interimResults: true, continuous: true });
+    } catch (error: any) {
+      manualDictationStop.current = true;
+      setRecognizing(false);
+      Alert.alert(
+        'Rozpoznawanie mowy',
+        error?.message || 'Nie udało się uruchomić rozpoznawania mowy na tym urządzeniu.',
+      );
+    }
   };
 
   const updateObjectDimension = (key: keyof KdrObjectDimensions, value: string) => {
@@ -522,6 +587,7 @@ const KdrScreen = () => {
   };
 
   useEffect(() => {
+    isMountedRef.current = true;
     let mounted = true;
     const initialize = async () => {
       const config = await loadSkConnectionConfig();
@@ -529,20 +595,21 @@ const KdrScreen = () => {
       setSkConfig(config);
       setSkConfigLoaded(true);
 
-      const requested = Array.isArray(params.incidentId) ? params.incidentId[0] : params.incidentId;
-      if (requested) {
+      if (requestedIncidentId) {
         const incidents = await loadStoredIncidents();
         if (!mounted) return;
-        const existing = incidents.find((item) => item.incidentId === requested);
+        const existing = incidents.find((item) => item.incidentId === requestedIncidentId);
         if (existing) {
           const preservedCreatedAt = existing.createdAt || existing.note.createdAt || Date.now();
           incidentCreatedAtRef.current = preservedCreatedAt;
+          isExistingIncidentRef.current = true;
           setIncidentId(existing.incidentId);
-          setNote({ ...existing.note, createdAt: preservedCreatedAt });
+          setNote({ ...normalizeKdrNote(existing.note), createdAt: preservedCreatedAt });
           setSyncStatus(isSkConfigComplete(config) ? existing.syncStatus : 'unconfigured');
         } else {
           const initialCreatedAt = Date.now();
           incidentCreatedAtRef.current = initialCreatedAt;
+          isExistingIncidentRef.current = false;
           setIncidentId(createIncidentId());
           setNote({ ...createEmptyKdrNote(), createdAt: initialCreatedAt });
           setSyncStatus(isSkConfigComplete(config) ? 'pending' : 'unconfigured');
@@ -550,6 +617,7 @@ const KdrScreen = () => {
       } else {
         const initialCreatedAt = Date.now();
         incidentCreatedAtRef.current = initialCreatedAt;
+        isExistingIncidentRef.current = false;
         setIncidentId(createIncidentId());
         setNote({ ...createEmptyKdrNote(), createdAt: initialCreatedAt });
         setSyncStatus(isSkConfigComplete(config) ? 'pending' : 'unconfigured');
@@ -562,14 +630,33 @@ const KdrScreen = () => {
         void syncPendingIncidents();
       }
     });
-    return () => { mounted = false; unsubscribe(); if (syncTimer.current) clearTimeout(syncTimer.current); };
-  }, []);
+    return () => {
+      mounted = false;
+      isMountedRef.current = false;
+      unsubscribe();
+      if (syncTimer.current) clearTimeout(syncTimer.current);
+      if (localSaveTimer.current) {
+        clearTimeout(localSaveTimer.current);
+        localSaveTimer.current = null;
+      }
+      if (pendingLocalIncidentRef.current) {
+        const toFlush = pendingLocalIncidentRef.current;
+        pendingLocalIncidentRef.current = null;
+        void saveStoredIncident(toFlush);
+      }
+    };
+  }, [requestedIncidentId]);
 
   useEffect(() => {
     if (!skConfigLoaded || !incidentId) return;
+    if (!isExistingIncidentRef.current && !hasMeaningfulNoteContent(note)) {
+      return;
+    }
+    isExistingIncidentRef.current = true;
+
     const now = Date.now();
     const createdAt = incidentCreatedAtRef.current;
-    const nextStatus: IncidentSyncStatus = skConfigured ? (syncStatus === 'unconfigured' ? 'pending' : syncStatus) : 'unconfigured';
+    const nextStatus: IncidentSyncStatus = skConfigured ? 'pending' : 'unconfigured';
     const noteStatus: 'synced' | 'pending' | 'offline' = nextStatus === 'unconfigured' ? 'pending' : nextStatus;
     const incident: StoredIncident = {
       incidentId,
@@ -580,18 +667,40 @@ const KdrScreen = () => {
       updatedAt: now,
       syncStatus: nextStatus,
     };
-    void saveStoredIncident(incident);
+
+    pendingLocalIncidentRef.current = incident;
+    if (localSaveTimer.current) clearTimeout(localSaveTimer.current);
+    localSaveTimer.current = setTimeout(() => {
+      localSaveTimer.current = null;
+      const toSave = pendingLocalIncidentRef.current;
+      pendingLocalIncidentRef.current = null;
+      if (toSave) {
+        void saveStoredIncident(toSave);
+      }
+    }, 300);
+
     if (syncTimer.current) clearTimeout(syncTimer.current);
 
     if (!skConfigured) {
-      if (syncStatus !== 'unconfigured') setSyncStatus('unconfigured');
+      setSyncStatus('unconfigured');
       return;
     }
 
     syncTimer.current = setTimeout(async () => {
-      setSyncStatus(await syncIncidentToSk(incident, skConfig));
+      try {
+        const status = await syncIncidentToSk(incident, skConfig);
+        if (isMountedRef.current) {
+          setSyncStatus(status);
+        }
+      } catch {
+        if (isMountedRef.current) {
+          setSyncStatus('pending');
+        }
+      }
     }, 1500);
-    return () => { if (syncTimer.current) clearTimeout(syncTimer.current); };
+    return () => {
+      if (syncTimer.current) clearTimeout(syncTimer.current);
+    };
   }, [note, skConfig, skConfigLoaded, skConfigured, incidentId]);
 
   const getLocationAndWeather = async () => {
@@ -600,19 +709,52 @@ const KdrScreen = () => {
       const permission = await Location.requestForegroundPermissionsAsync();
       if (!permission.granted) throw new Error('Brak uprawnienia do lokalizacji');
       const location = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      const [geocode] = await Location.reverseGeocodeAsync(location.coords);
-      const address = geocode
-        ? [geocode.street, geocode.streetNumber, geocode.postalCode, geocode.city].filter(Boolean).join(' ')
-        : '';
-      const response = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${location.coords.latitude}&longitude=${location.coords.longitude}&current=temperature_2m,wind_speed_10m,wind_direction_10m,precipitation&timezone=auto`);
-      const weather = await response.json();
-      const windDir = formatWindDirection(weather.current?.wind_direction_10m);
-      const weatherText = weather.current
-        ? `${weather.current.temperature_2m}°C, wiatr ${weather.current.wind_speed_10m} km/h${windDir ? ` ${windDir}` : ''}`
-        : '';
-      markManual('adres', (current) => ({ ...current, adres: address || current.adres, pogoda: weatherText || current.pogoda }));
+
+      let address = '';
+      try {
+        const [geocode] = await Location.reverseGeocodeAsync(location.coords);
+        address = geocode
+          ? [geocode.street, geocode.streetNumber, geocode.postalCode, geocode.city].filter(Boolean).join(' ')
+          : '';
+      } catch {
+        address = '';
+      }
+
+      let weatherText = '';
+      try {
+        const response = await fetchWithTimeout(
+          `https://api.open-meteo.com/v1/forecast?latitude=${location.coords.latitude}&longitude=${location.coords.longitude}&current=temperature_2m,wind_speed_10m,wind_direction_10m,precipitation&timezone=auto`,
+          {},
+          10000,
+        );
+        if (response.ok) {
+          const weather = await response.json();
+          const windDir = formatWindDirection(weather.current?.wind_direction_10m);
+          weatherText = weather.current
+            ? `${weather.current.temperature_2m}°C, wiatr ${weather.current.wind_speed_10m} km/h${windDir ? ` ${windDir}` : ''}`
+            : '';
+        }
+      } catch {
+        weatherText = '';
+      }
+
+      if (!address && !weatherText) {
+        const coordsFallback = `${location.coords.latitude.toFixed(5)}, ${location.coords.longitude.toFixed(5)}`;
+        markManual('adres', (current) => ({ ...current, adres: current.adres || coordsFallback }));
+        Alert.alert(
+          'Lokalizacja i pogoda',
+          'Brak połączenia z siecią — zapisano współrzędne GPS. Dane pogodowe wymagają dostępu do internetu.',
+        );
+        return;
+      }
+
+      markManual('adres', (current) => ({
+        ...current,
+        adres: address || current.adres,
+        pogoda: weatherText || current.pogoda,
+      }));
     } catch (error: any) {
-      Alert.alert('Lokalizacja i pogoda', error.message || 'Nie udało się pobrać danych.');
+      Alert.alert('Lokalizacja i pogoda', error?.message || 'Nie udało się pobrać danych.');
     } finally {
       setGettingLocation(false);
     }

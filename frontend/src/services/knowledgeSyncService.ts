@@ -23,6 +23,7 @@ import {
   buildSearchIndex,
   countTreeItems,
 } from './knowledgeTreeBuilder';
+import { devError, devLog, devWarn } from '../utils/devLog';
 
 // ============================================================
 // CONFIGURATION
@@ -123,7 +124,7 @@ const fetchKnowledgeData = async (): Promise<KnowledgeApiResponse | null> => {
     const netState = await NetInfo.fetch();
     const isOnline = Boolean(netState.isConnected) && netState.isInternetReachable !== false;
     if (!isOnline) {
-      console.log('[KnowledgeSync] Offline detected — skipping network sync');
+      devLog('[KnowledgeSync] Offline detected — skipping network sync');
       return null;
     }
   } catch {
@@ -134,7 +135,7 @@ const fetchKnowledgeData = async (): Promise<KnowledgeApiResponse | null> => {
 
   for (const candidate of candidates) {
     try {
-      console.log(`[KnowledgeSync] Fetching (${candidate.kind}) from:`, candidate.url);
+      devLog(`[KnowledgeSync] Fetching (${candidate.kind}) from:`, candidate.url);
 
       const response = await axios.get<KnowledgeApiResponse>(candidate.url, {
         timeout: candidate.timeout,
@@ -145,29 +146,29 @@ const fetchKnowledgeData = async (): Promise<KnowledgeApiResponse | null> => {
       });
 
       if (isUsableKnowledgePayload(response.data, false)) {
-        console.log('[KnowledgeSync] Received', response.data.nodes.length, 'nodes from', candidate.kind);
+        devLog('[KnowledgeSync] Received', response.data.nodes.length, 'nodes from', candidate.kind);
         return response.data;
       }
 
-      console.warn('[KnowledgeSync] Empty or placeholder response from:', candidate.url);
+      devWarn('[KnowledgeSync] Empty or placeholder response from:', candidate.url);
     } catch (error) {
       if (isAxiosError(error)) {
         if (error.code === 'ECONNABORTED') {
-          console.warn('[KnowledgeSync] Request timeout for:', candidate.url);
+          devWarn('[KnowledgeSync] Request timeout for:', candidate.url);
         } else if (error.response) {
-          console.warn(`[KnowledgeSync] Server error ${error.response.status} for: ${candidate.url}`);
+          devWarn(`[KnowledgeSync] Server error ${error.response.status} for: ${candidate.url}`);
         } else if (error.request) {
-          console.warn('[KnowledgeSync] Network error - no response received from:', candidate.url);
+          devWarn('[KnowledgeSync] Network error - no response received from:', candidate.url);
         } else {
-          console.error('[KnowledgeSync] Axios setup error:', error.message);
+          devError('[KnowledgeSync] Axios setup error:', error.message);
         }
       } else {
-        console.error('[KnowledgeSync] Generic fetch error for:', candidate.url, error);
+        devError('[KnowledgeSync] Generic fetch error for:', candidate.url, error);
       }
     }
   }
 
-  console.warn('[KnowledgeSync] Failed to reach any endpoint.');
+  devWarn('[KnowledgeSync] Failed to reach any endpoint.');
   return null;
 };
 
@@ -227,7 +228,7 @@ export const syncKnowledgeData = async (): Promise<SyncResult> => {
   try {
     const snapshot = require('../../assets/knowledge_snapshot.json') as KnowledgeApiResponse;
     if (isUsableKnowledgePayload(snapshot, true)) {
-      console.warn('[KnowledgeSync] Using bundled snapshot fallback with', snapshot.nodes.length, 'nodes');
+      devWarn('[KnowledgeSync] Using bundled snapshot fallback with', snapshot.nodes.length, 'nodes');
 
       const tree = buildTreeFromFlatList(snapshot.nodes);
       const index = buildSearchIndex(tree);
@@ -252,7 +253,7 @@ export const syncKnowledgeData = async (): Promise<SyncResult> => {
       };
     }
   } catch (err) {
-    console.warn('[KnowledgeSync] No bundled snapshot available or failed to load it:', err);
+    devWarn('[KnowledgeSync] No bundled snapshot available or failed to load it:', err);
   }
 
   return {

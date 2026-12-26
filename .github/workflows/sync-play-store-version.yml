@@ -1,0 +1,38 @@
+name: Sync Play Store App Version
+
+on:
+  schedule:
+    # Co 6 godzin sprawdza, czy nowa wersja z app.json jest juz widoczna w Google Play
+    - cron: '15 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync-play-store-version:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Check Google Play live version and update app-version.json
+        run: python backend/scripts/sync_play_store_version.py
+
+      - name: Commit and push if changed
+        run: |
+          if git diff --quiet frontend/assets/app-version.json; then
+            echo "Brak zmian w app-version.json."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add frontend/assets/app-version.json
+          git commit -m "chore: publikacja wersji z Google Play w app-version.json"
+          git push
