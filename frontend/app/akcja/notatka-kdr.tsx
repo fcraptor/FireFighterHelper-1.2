@@ -8,6 +8,7 @@ import {
   TextInput,
   Alert,
   ActivityIndicator,
+  AppState,
   Keyboard,
   Platform,
   Modal,
@@ -61,6 +62,7 @@ import {
   StoredIncident,
   syncIncidentToSk,
   syncPendingIncidents,
+  updateKdrPresence,
 } from '../../src/services/kdrSyncService';
 import {
   AccidentsTable,
@@ -619,6 +621,41 @@ const KdrScreen = () => {
   useEffect(() => {
     incidentIdRef.current = incidentId;
   }, [incidentId]);
+
+  // Sygnał obecności (presence) dla panelu SK:
+  // - active: true po wejściu w Notatkę KDR i co 5 min podczas aktywnej pracy
+  // - active: false + aktualny timestamp przy wyjściu z ekranu lub przejściu aplikacji w tło
+  //   (panel SK uznaje KDR za Online przez 1h od ostatniego lastSeen)
+  useEffect(() => {
+    if (!skConfigLoaded || !skConfigured) return;
+
+    void updateKdrPresence(skConfig, { active: true, force: true });
+
+    const heartbeatId = setInterval(() => {
+      if (AppState.currentState === 'active') {
+        void updateKdrPresence(skConfigRef.current, { active: true });
+      }
+    }, 5 * 60 * 1000);
+
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      const cfg = skConfigRef.current;
+      if (!isSkConfigComplete(cfg)) return;
+      if (nextState === 'active') {
+        void updateKdrPresence(cfg, { active: true, force: true });
+      } else {
+        void updateKdrPresence(cfg, { active: false, force: true });
+      }
+    });
+
+    return () => {
+      clearInterval(heartbeatId);
+      appStateSub.remove();
+      const cfg = skConfigRef.current;
+      if (isSkConfigComplete(cfg)) {
+        void updateKdrPresence(cfg, { active: false, force: true });
+      }
+    };
+  }, [skConfigLoaded, skConfigured, skConfig]);
 
   useFocusEffect(
     useCallback(() => {

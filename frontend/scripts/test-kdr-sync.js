@@ -196,4 +196,13 @@ test('sanitizeFirebasePayload removes forbidden key chars from nested SWD maps w
   assert.strictEqual('undefField' in payload, false);
 });
 
+test('buildPresenceFirebasePath builds sanitized presence path or returns null when incomplete', () => {
+  assert.strictEqual(
+    helpers.buildPresenceFirebasePath(' skkp-433-10 ', '433-21 - asp. Kowalski'),
+    'presence/SKKP-433-10/433-21 - asp_ Kowalski',
+  );
+  assert.strictEqual(helpers.buildPresenceFirebasePath('', '433-21'), null);
+  assert.strictEqual(helpers.buildPresenceFirebasePath('SKKP-433-10', '   '), null);
+});
+
 console.log(`All ${passed} KDR sync helper tests passed!`);

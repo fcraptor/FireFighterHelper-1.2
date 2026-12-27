@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
 import { getApp, getApps, initializeApp } from 'firebase/app';
+import * as FirebaseAuth from 'firebase/auth';
+import type { Auth, Persistence } from 'firebase/auth';
 import { getDatabase, ref, remove, set } from 'firebase/database';
 import { Platform } from 'react-native';
 import { firebaseConfig, firebaseConfigIsComplete } from '../config/firebaseConfig';
@@ -26,6 +28,7 @@ import { devError, devWarn } from '../utils/devLog';
 import {
   analyzeSkConfigChange,
   buildIncidentFirebasePath,
+  buildPresenceFirebasePath,
   collectIncidentFirebasePaths,
   doesIncidentBelongToConfig,
   isIncidentExpiredForServer,
@@ -45,6 +48,7 @@ import { withTimeout } from '../utils/networkTimeout';
 export {
   analyzeSkConfigChange,
   buildIncidentFirebasePath,
+  buildPresenceFirebasePath,
   isIncidentExpiredForServer,
   isSkConfigComplete,
   KDR_SERVER_RETENTION_DAYS,
@@ -81,6 +85,139 @@ const firebaseApp = firebaseConfigIsComplete
   : null;
 const database = firebaseApp ? getDatabase(firebaseApp, firebaseConfig.databaseURL) : null;
 const FIREBASE_TIMEOUT_MS = 10000;
+
+const initFirebaseAuth = (): Auth | null => {
+  if (!firebaseApp) return null;
+  if (Platform.OS === 'web') {
+    return FirebaseAuth.getAuth(firebaseApp);
+  }
+  try {
+    const rnAuthModule = FirebaseAuth as unknown as {
+      getReactNativePersistence?: (storage: typeof AsyncStorage) => Persistence;
+    };
+    if (typeof rnAuthModule.getReactNativePersistence === 'function') {
+      return FirebaseAuth.initializeAuth(firebaseApp, {
+        persistence: rnAuthModule.getReactNativePersistence(AsyncStorage),
+      });
+    }
+    return FirebaseAuth.getAuth(firebaseApp);
+  } catch {
+    return FirebaseAuth.getAuth(firebaseApp);
+  }
+};
+
+const firebaseAuth = initFirebaseAuth();
+let authReadyPromise: Promise<string | null> | null = null;
+
+/**
+ * Zapewnia cichą, trwałą sesję Firebase Anonymous Auth dla tego urządzenia.
+ * Najpierw czeka na przywrócenie zapisanego UID z AsyncStorage (authStateReady),
+ * a dopiero przy jego braku tworzy nową anonimową sesję — dzięki temu telefon
+ * zachowuje ten sam ownerUid między restartami aplikacji.
+ */
+export const ensureAnonymousAuth = async (): Promise<string | null> => {
+  if (!firebaseAuth) return null;
+  if (firebaseAuth.currentUser?.uid) {
+    return firebaseAuth.currentUser.uid;
+  }
+  if (authReadyPromise) {
+    return authReadyPromise;
+  }
+
+  authReadyPromise = (async () => {
+    try {
+      if (typeof firebaseAuth.authStateReady === 'function') {
+        await withTimeout(
+          firebaseAuth.authStateReady(),
+          FIREBASE_TIMEOUT_MS,
+          'Przekroczono limit czasu inicjalizacji sesji Firebase',
+        );
+      }
+      if (firebaseAuth.currentUser?.uid) {
+        return firebaseAuth.currentUser.uid;
+      }
+
+      const credential = await withTimeout(
+        FirebaseAuth.signInAnonymously(firebaseAuth),
+        FIREBASE_TIMEOUT_MS,
+        'Przekroczono limit czasu anonimowego logowania Firebase',
+      );
+      return credential.user?.uid ?? null;
+    } catch (err) {
+      devWarn('[KDR] Anonymous Firebase auth failed:', err);
+      return null;
+    } finally {
+      authReadyPromise = null;
+    }
+  })();
+
+  return authReadyPromise;
+};
+
+const PRESENCE_THROTTLE_MS = 60 * 1000;
+let lastPresenceSentAt = 0;
+let lastPresenceKey = '';
+
+/**
+ * Aktualizuje status obecności KDR w bazie Firebase (`presence/{skCode}/{kdrName}`).
+ * - `active: true` podczas aktywnej pracy z ekranem Notatki KDR (ograniczony do max 1 zapis/min),
+ * - `active: false` przy zamknięciu ekranu lub przejściu aplikacji w tło (wysyłany natychmiast,
+ *   zapisuje dokładny czas `lastSeen`, od którego panel SK odlicza 1 godzinę online).
+ */
+export const updateKdrPresence = async (
+  configOverride?: SkConnectionConfig,
+  options?: { active?: boolean; force?: boolean },
+): Promise<boolean> => {
+  if (!firebaseConfigIsComplete || !database) return false;
+
+  const activeConfig = configOverride
+    ? {
+        skCode: normalizeSkCode(configOverride.skCode),
+        kdrName: configOverride.kdrName.trim(),
+      }
+    : await loadSkConnectionConfig();
+
+  const presencePath = buildPresenceFirebasePath(activeConfig.skCode, activeConfig.kdrName);
+  if (!presencePath) return false;
+
+  const isActive = options?.active !== false;
+  const nowMs = Date.now();
+  const cacheKey = `${presencePath}|${isActive ? '1' : '0'}`;
+
+  if (
+    isActive &&
+    !options?.force &&
+    cacheKey === lastPresenceKey &&
+    nowMs - lastPresenceSentAt < PRESENCE_THROTTLE_MS
+  ) {
+    return false;
+  }
+
+  if (!(await isNetworkAvailable())) return false;
+
+  try {
+    const ownerUid = await ensureAnonymousAuth();
+    const payload = sanitizeFirebasePayload({
+      skCode: activeConfig.skCode,
+      kdrDisplayName: activeConfig.kdrName,
+      lastSeen: nowMs,
+      active: isActive,
+      ...(ownerUid ? { ownerUid } : {}),
+    });
+
+    await withTimeout(
+      set(ref(database, presencePath), payload),
+      FIREBASE_TIMEOUT_MS,
+      'Przekroczono limit czasu aktualizacji obecności KDR',
+    );
+    lastPresenceSentAt = nowMs;
+    lastPresenceKey = cacheKey;
+    return true;
+  } catch (err) {
+    devWarn('[KDR] Failed to update KDR presence in Firebase:', err);
+    return false;
+  }
+};
 
 let incidentsStorageQueue: Promise<unknown> = Promise.resolve();
 let pendingDeletesQueue: Promise<unknown> = Promise.resolve();
@@ -385,6 +522,7 @@ export const buildIncidentFirebasePayload = (
   incident: StoredIncident,
   config: SkConnectionConfig,
   updatedAtIso: string = new Date().toISOString(),
+  ownerUid?: string | null,
 ): Record<string, unknown> => {
   const {
     photos: _photos,
@@ -397,6 +535,7 @@ export const buildIncidentFirebasePayload = (
     incidentId: incident.incidentId,
     skCode: normalizeSkCode(config.skCode),
     kdrDisplayName: config.kdrName.trim(),
+    ...(ownerUid ? { ownerUid } : {}),
     createdAt: incident.createdAt,
     updatedAt: updatedAtIso,
   }) as Record<string, unknown>;
@@ -485,6 +624,7 @@ export const syncIncidentToSk = async (
   }
 
   try {
+    const ownerUid = await ensureAnonymousAuth();
     const syncTimestampMs = options?.preserveTimestamp
       ? incident.updatedAt || incident.createdAt || Date.now()
       : Date.now();
@@ -492,6 +632,7 @@ export const syncIncidentToSk = async (
       enrichedIncident,
       activeConfig,
       new Date(syncTimestampMs).toISOString(),
+      ownerUid,
     );
     await withTimeout(
       set(ref(database, firebasePath), payload),
@@ -537,6 +678,8 @@ export const flushPendingFirebaseDeletes = async (): Promise<number> => {
 
   const currentQueue = await enqueuePendingDeletesStorage(() => loadPendingDeletesUnsafe());
   if (!currentQueue.length) return 0;
+
+  await ensureAnonymousAuth();
 
   const incidents = await loadStoredIncidents();
   const incidentsById = new Map<string, StoredIncident>(
@@ -659,6 +802,8 @@ const removeIncidentFromFirebase = async (incident: StoredIncident): Promise<voi
     return;
   }
 
+  await ensureAnonymousAuth();
+
   const failedEntries: PendingFirebaseDelete[] = [];
   for (const path of paths) {
     try {
@@ -724,11 +869,17 @@ export const applySkConfigChange = async (
   const nowMs = Date.now();
 
   if (kind === 'sk_changed') {
-    // Zmiana kodu SK: usuwamy wszystkie notatki ze starego SK (z Firebase i z pamięci telefonu).
+    // Zmiana kodu SK: usuwamy wszystkie notatki ze starego SK (z Firebase i z pamięci telefonu)
+    // oraz stary wpis obecności `presence/{oldSk}/{oldKdr}`.
     // Szablony opisu (@kdr/opis-templates) nie są ruszane.
     const existingIncidents = await loadStoredIncidents();
     const pathsToDelete = new Set<string>();
     const photosToDelete: string[] = [];
+
+    const oldPresencePath = buildPresenceFirebasePath(oldConfig.skCode, oldConfig.kdrName);
+    if (oldPresencePath) {
+      pathsToDelete.add(oldPresencePath);
+    }
 
     for (const incident of existingIncidents) {
       for (const path of collectIncidentFirebasePaths(incident, oldConfig)) {
@@ -779,6 +930,12 @@ export const applySkConfigChange = async (
   let queuedMigrationCount = 0;
   let expiredSkippedUploadCount = 0;
   const deletesToQueue: PendingFirebaseDelete[] = [];
+
+  const oldPresencePath = buildPresenceFirebasePath(oldConfig.skCode, oldConfig.kdrName);
+  const newPresencePath = buildPresenceFirebasePath(savedConfig.skCode, savedConfig.kdrName);
+  if (oldPresencePath && oldPresencePath !== newPresencePath) {
+    deletesToQueue.push({ path: oldPresencePath, queuedAt: nowMs });
+  }
 
   for (const incident of targetIncidents) {
     const oldPaths = collectIncidentFirebasePaths(incident, oldConfig);

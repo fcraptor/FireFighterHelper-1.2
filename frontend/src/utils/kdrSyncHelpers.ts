@@ -104,6 +104,16 @@ export const buildIncidentFirebasePath = (
   return `incidents/${safeSkCode}/${safeKdrKey}/${safeIncidentId}`;
 };
 
+export const buildPresenceFirebasePath = (
+  skCode: string,
+  kdrName: string,
+): string | null => {
+  const safeSkCode = sanitizeFirebaseKey(skCode).toUpperCase();
+  const safeKdrKey = sanitizeFirebaseKey(kdrName);
+  if (!safeSkCode || !safeKdrKey) return null;
+  return `presence/${safeSkCode}/${safeKdrKey}`;
+};
+
 export const isIncidentExpiredForServer = (
   incident: Pick<StoredIncidentMeta, 'createdAt' | 'updatedAt'>,
   nowMs: number = Date.now(),
