@@ -1767,7 +1767,18 @@ const KdrScreen = () => {
               {(['POŻAR', 'MZ', 'AF'] as const).map((value) => (
                 <TouchableOpacity
                   key={value}
-                  onPress={() => setField('incidentType', value)}
+                  onPress={() => {
+                    setField('incidentType', value);
+                    if (
+                      value === 'AF' &&
+                      dictationTargetRef.current.kind === 'note' &&
+                      (dictationTargetRef.current.field === 'przyczynaOpis' ||
+                        dictationTargetRef.current.field === 'kierowalDzialaniami' ||
+                        dictationTargetRef.current.field === 'koordynatorMedyczny')
+                    ) {
+                      resetDictationTargetToOpis();
+                    }
+                  }}
                   style={[styles.segment, note.incidentType === value && { backgroundColor: colors.primary }]}
                 >
                   <Text style={{ color: note.incidentType === value ? '#fff' : colors.text, fontWeight: '800', fontSize: 14 }}>
@@ -1865,6 +1876,8 @@ const KdrScreen = () => {
             </CollapsibleSection>
           </Card>
 
+          {note.incidentType !== 'AF' ? (
+            <>
           {/* 16. Rodzaj prowadzonych działań (1–44, rozwijane) */}
           <CollapsibleSection
             title="16. Rodzaj prowadzonych działań"
@@ -2120,6 +2133,8 @@ const KdrScreen = () => {
               noBottomMargin
             />
           </Card>
+            </>
+          ) : null}
 
           {/* 33.2. Przybyli na miejsce zdarzenia */}
           <Card title="33.2. Przybyli na miejsce zdarzenia">
