@@ -68,7 +68,7 @@ test('analyzeSkConfigChange detects kdr_changed with confirmation when matching 
   assert.strictEqual(res.requiresConfirmation, true);
 });
 
-test('analyzeSkConfigChange detects kdr_changed without confirmation when 0 notes and no active note', () => {
+test('analyzeSkConfigChange always requires confirmation when changing existing KDR callsign', () => {
   const res = helpers.analyzeSkConfigChange(
     { skCode: 'SKKP-433-10', kdrName: '433-21' },
     { skCode: 'SKKP-433-10', kdrName: '433-25' },
@@ -76,17 +76,17 @@ test('analyzeSkConfigChange detects kdr_changed without confirmation when 0 note
     false,
   );
   assert.strictEqual(res.kind, 'kdr_changed');
-  assert.strictEqual(res.requiresConfirmation, false);
+  assert.strictEqual(res.requiresConfirmation, true);
 });
 
-test('analyzeSkConfigChange detects kdr_changed with confirmation when active unsaved note exists', () => {
+test('analyzeSkConfigChange always requires confirmation when changing existing SK code even with 0 local notes', () => {
   const res = helpers.analyzeSkConfigChange(
     { skCode: 'SKKP-433-10', kdrName: '433-21' },
-    { skCode: 'SKKP-433-10', kdrName: '433-25' },
+    { skCode: 'SKKP-431-10', kdrName: '433-21' },
     [],
-    true,
+    false,
   );
-  assert.strictEqual(res.kind, 'kdr_changed');
+  assert.strictEqual(res.kind, 'sk_changed');
   assert.strictEqual(res.requiresConfirmation, true);
 });
 
@@ -161,6 +161,39 @@ test('collectIncidentFirebasePaths collects primary and legacy paths with fallba
     'incidents/SKKP-433-10/433-21/INC-1',
     'incidents/legacy-kdr/INC-1',
   ]);
+});
+
+test('sanitizeFirebasePayload removes forbidden key chars from nested SWD maps while keeping array values', () => {
+  const payload = helpers.sanitizeFirebasePayload({
+    pozostalePodmioty: {
+      'Pog. ratunkowe': '1',
+      'Pog. energ.': '1',
+      'Pog. gazowe': '2',
+      '': 'ignored',
+    },
+    zrodlaWody: ['Hydr. zew.', 'Zb. sztucznych'],
+    zrodlaWodyIlosc: {
+      'Hydr. zew.': '1,000',
+      'Zb. naturalnych': '2,000',
+      'A/B[1]$#': '3',
+    },
+    prowadzonoDzialania: ['1. Podawanie środków gaśniczych w natarciu'],
+    undefField: undefined,
+  });
+
+  assert.deepStrictEqual(payload.pozostalePodmioty, {
+    'Pog ratunkowe': '1',
+    'Pog energ': '1',
+    'Pog gazowe': '2',
+  });
+  assert.deepStrictEqual(payload.zrodlaWody, ['Hydr. zew.', 'Zb. sztucznych']);
+  assert.deepStrictEqual(payload.zrodlaWodyIlosc, {
+    'Hydr zew': '1,000',
+    'Zb naturalnych': '2,000',
+    'A_B_1___': '3',
+  });
+  assert.deepStrictEqual(payload.prowadzonoDzialania, ['1. Podawanie środków gaśniczych w natarciu']);
+  assert.strictEqual('undefField' in payload, false);
 });
 
 console.log(`All ${passed} KDR sync helper tests passed!`);

@@ -35,6 +35,7 @@ import {
   normalizeSkCode,
   PendingFirebaseDelete,
   sanitizeFirebaseKey,
+  sanitizeFirebasePayload,
   SkConfigChangeAnalysis,
   SkConfigChangeKind,
 } from '../utils/kdrSyncHelpers';
@@ -83,6 +84,24 @@ const FIREBASE_TIMEOUT_MS = 10000;
 
 let incidentsStorageQueue: Promise<unknown> = Promise.resolve();
 let pendingDeletesQueue: Promise<unknown> = Promise.resolve();
+const incidentsChangeListeners = new Set<() => void>();
+
+const notifyIncidentsChanged = () => {
+  incidentsChangeListeners.forEach((listener) => {
+    try {
+      listener();
+    } catch {
+      // ignore listener errors
+    }
+  });
+};
+
+export const subscribeKdrIncidentsChanged = (listener: () => void): (() => void) => {
+  incidentsChangeListeners.add(listener);
+  return () => {
+    incidentsChangeListeners.delete(listener);
+  };
+};
 
 const enqueueIncidentsStorage = <T>(task: () => Promise<T>): Promise<T> => {
   const next = incidentsStorageQueue.then(task, task);
@@ -359,24 +378,7 @@ export const saveStoredIncident = async (incident: StoredIncident): Promise<void
     else incidents.unshift(normalizedIncident);
     await AsyncStorage.setItem(KDR_INCIDENTS_KEY, JSON.stringify(incidents));
   });
-};
-
-const stripUndefinedDeep = (value: unknown): unknown => {
-  if (Array.isArray(value)) {
-    return value
-      .filter((item) => item !== undefined)
-      .map((item) => stripUndefinedDeep(item));
-  }
-  if (value && typeof value === 'object') {
-    const cleaned: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      if (v !== undefined) {
-        cleaned[k] = stripUndefinedDeep(v);
-      }
-    }
-    return cleaned;
-  }
-  return value;
+  notifyIncidentsChanged();
 };
 
 export const buildIncidentFirebasePayload = (
@@ -384,8 +386,13 @@ export const buildIncidentFirebasePayload = (
   config: SkConnectionConfig,
   updatedAtIso: string = new Date().toISOString(),
 ): Record<string, unknown> => {
-  const { photos: _photos, syncStatus: _noteSyncStatus, ...textNote } = incident.note;
-  return stripUndefinedDeep({
+  const {
+    photos: _photos,
+    syncStatus: _noteSyncStatus,
+    manuallyEdited: _manuallyEdited,
+    ...textNote
+  } = incident.note;
+  return sanitizeFirebasePayload({
     ...textNote,
     incidentId: incident.incidentId,
     skCode: normalizeSkCode(config.skCode),
@@ -434,6 +441,7 @@ const updateIncidentSyncStatusSafely = async (
     });
     await AsyncStorage.setItem(KDR_INCIDENTS_KEY, JSON.stringify(incidents));
   });
+  notifyIncidentsChanged();
 };
 
 export const syncIncidentToSk = async (
@@ -571,29 +579,72 @@ export const flushPendingFirebaseDeletes = async (): Promise<number> => {
   return succeededPaths.size;
 };
 
-export const syncPendingIncidents = async (
-  configOverride?: SkConnectionConfig,
-): Promise<number> => {
-  const activeConfig = configOverride ?? (await loadSkConnectionConfig());
-  if (!(await isNetworkAvailable())) return 0;
+export interface ManualSyncResult {
+  configured: boolean;
+  online: boolean;
+  syncedCount: number;
+  failedCount: number;
+  deletedQueuedCount: number;
+  expiredSkippedCount: number;
+}
 
-  let synced = 0;
-  if (isSkConfigComplete(activeConfig)) {
+export const syncPendingIncidentsDetailed = async (
+  configOverride?: SkConnectionConfig,
+): Promise<ManualSyncResult> => {
+  const activeConfig = configOverride ?? (await loadSkConnectionConfig());
+  const configured = isSkConfigComplete(activeConfig);
+  const online = await isNetworkAvailable();
+
+  if (!online) {
+    return {
+      configured,
+      online: false,
+      syncedCount: 0,
+      failedCount: 0,
+      deletedQueuedCount: 0,
+      expiredSkippedCount: 0,
+    };
+  }
+
+  let syncedCount = 0;
+  let failedCount = 0;
+  let expiredSkippedCount = 0;
+
+  if (configured) {
     const incidents = await loadStoredIncidents();
     const nowMs = Date.now();
     for (const incident of incidents) {
       if (incident.syncStatus !== 'synced') {
         // Archiwalnych notatek starszych niż 180 dni nie wgrywamy ponownie na serwer
         if (isIncidentExpiredForServer(incident, nowMs)) {
+          expiredSkippedCount += 1;
           continue;
         }
-        if ((await syncIncidentToSk(incident, activeConfig)) === 'synced') synced += 1;
+        const status = await syncIncidentToSk(incident, activeConfig, {
+          preserveTimestamp: true,
+        });
+        if (status === 'synced') syncedCount += 1;
+        else failedCount += 1;
       }
     }
   }
 
-  await flushPendingFirebaseDeletes();
-  return synced;
+  const deletedQueuedCount = await flushPendingFirebaseDeletes();
+  return {
+    configured,
+    online: true,
+    syncedCount,
+    failedCount,
+    deletedQueuedCount,
+    expiredSkippedCount,
+  };
+};
+
+export const syncPendingIncidents = async (
+  configOverride?: SkConnectionConfig,
+): Promise<number> => {
+  const result = await syncPendingIncidentsDetailed(configOverride);
+  return result.syncedCount;
 };
 
 const removeIncidentFromFirebase = async (incident: StoredIncident): Promise<void> => {
@@ -691,6 +742,7 @@ export const applySkConfigChange = async (
     await enqueueIncidentsStorage(async () => {
       await AsyncStorage.setItem(KDR_INCIDENTS_KEY, JSON.stringify([]));
     });
+    notifyIncidentsChanged();
 
     if (photosToDelete.length > 0) {
       await Promise.all(photosToDelete.map((photo) => deleteLocalPhoto(photo)));
@@ -823,6 +875,7 @@ export const deleteIncident = async (incident: StoredIncident): Promise<void> =>
     const filtered = incidents.filter((item) => item.incidentId !== incident.incidentId);
     await AsyncStorage.setItem(KDR_INCIDENTS_KEY, JSON.stringify(filtered));
   });
+  notifyIncidentsChanged();
   await Promise.all((incident.note?.photos || []).map((photo) => deleteLocalPhoto(photo)));
   void removeIncidentFromFirebase(incident);
 };
@@ -835,6 +888,7 @@ export const deleteStoredIncident = async (incident: StoredIncident): Promise<vo
       JSON.stringify(incidents.filter((item) => item.incidentId !== incident.incidentId)),
     );
   });
+  notifyIncidentsChanged();
   await Promise.all((incident.note?.photos || []).map((photo) => deleteLocalPhoto(photo)));
   void removeIncidentFromFirebase(incident);
 };

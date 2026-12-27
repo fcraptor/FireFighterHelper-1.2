@@ -148,8 +148,38 @@ export function FoamUsageCalculator() {
     warnBg: isDark ? 'rgba(230, 81, 0, 0.22)' : '#FFF3E0',
     warnBorder: isDark ? 'rgba(255, 167, 38, 0.5)' : '#FFCC80',
     warnText: isDark ? '#FFCC80' : '#BF360C',
-    chipIdleBg: isDark ? 'rgba(255,255,255,0.06)' : colors.card,
+    bodyBg: isDark ? colors.background : '#F3F6FA',
+    iconBadgeBg: isDark ? 'rgba(0, 137, 123, 0.2)' : '#E0F2F1',
   };
+
+  const renderParamCard = (
+    icon: keyof typeof Ionicons.glyphMap,
+    title: string,
+    meta: string | undefined,
+    children: React.ReactNode,
+  ) => (
+    <View
+      style={[
+        styles.paramCard,
+        { backgroundColor: colors.card, borderColor: colors.border },
+      ]}
+    >
+      <View style={styles.paramHeaderRow}>
+        <View style={styles.paramTitleWrap}>
+          <View style={[styles.paramIconBadge, { backgroundColor: palette.iconBadgeBg }]}>
+            <Ionicons name={icon} size={15} color={FOAM_TEAL} />
+          </View>
+          <Text style={[styles.fieldLabel, { color: colors.text }]} numberOfLines={1}>
+            {title}
+          </Text>
+        </View>
+        {meta ? (
+          <Text style={[styles.fieldRangeHint, { color: colors.textSecondary }]}>{meta}</Text>
+        ) : null}
+      </View>
+      {children}
+    </View>
+  );
 
   return (
     <View style={styles.container}>
@@ -157,7 +187,7 @@ export function FoamUsageCalculator() {
       <View
         style={[
           styles.sectionCard,
-          { backgroundColor: colors.surface, borderColor: colors.border },
+          { backgroundColor: colors.card, borderColor: colors.border },
         ]}
       >
         <View style={[styles.sectionHeader, { borderBottomColor: colors.border }]}>
@@ -166,222 +196,228 @@ export function FoamUsageCalculator() {
           <TouchableOpacity
             onPress={handleResetDefaults}
             activeOpacity={0.75}
-            style={[styles.resetDefaultsBtn, { borderColor: colors.border }]}
+            style={[
+              styles.resetDefaultsBtn,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
           >
             <Ionicons name="refresh" size={14} color={colors.textSecondary} />
-            <Text style={[styles.resetDefaultsText, { color: colors.textSecondary }]}>Domyślne</Text>
+            <Text style={[styles.resetDefaultsText, { color: colors.textSecondary }]}>
+              Resetuj domyślne
+            </Text>
           </TouchableOpacity>
         </View>
 
-        <View style={styles.sectionBody}>
+        <View style={[styles.paramsBody, { backgroundColor: palette.bodyBg }]}>
           {/* 1. Stężenie środka [%] */}
-          <View style={styles.fieldGroup}>
-            <View style={styles.fieldLabelRow}>
-              <Text style={[styles.fieldLabel, { color: colors.text }]}>
-                Stężenie środka pianotwórczego [%]
-              </Text>
-              <Text style={[styles.fieldRangeHint, { color: colors.textSecondary }]}>
-                0,5 – 6%
-              </Text>
-            </View>
-            <View style={styles.stepperRow}>
-              <TouchableOpacity
-                activeOpacity={0.75}
-                onPress={() => stepConcentration(-0.5)}
-                style={[styles.stepBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
-              >
-                <Text style={[styles.stepBtnText, { color: colors.text }]}>−0,5</Text>
-              </TouchableOpacity>
-              <View
-                style={[
-                  styles.inputBox,
-                  { backgroundColor: colors.card, borderColor: colors.border },
-                ]}
-              >
-                <TextInput
-                  value={concentrationText}
-                  onChangeText={(txt) => setConcentrationText(sanitizeDecimalInput(txt))}
-                  keyboardType="decimal-pad"
-                  placeholder="3"
-                  placeholderTextColor={colors.textSecondary}
-                  style={[styles.inputField, { color: colors.text }]}
-                  maxLength={4}
-                />
-                <Text style={[styles.inputUnit, { color: colors.textSecondary }]}>%</Text>
+          {renderParamCard(
+            'flask-outline',
+            'Stężenie środka [%]',
+            '0,5 – 6%',
+            <>
+              <View style={styles.stepperRow}>
+                <TouchableOpacity
+                  activeOpacity={0.75}
+                  onPress={() => stepConcentration(-0.5)}
+                  style={[styles.stepBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                >
+                  <Text style={[styles.stepBtnText, { color: colors.text }]}>−0,5</Text>
+                </TouchableOpacity>
+                <View
+                  style={[
+                    styles.inputBox,
+                    { backgroundColor: colors.background, borderColor: colors.border },
+                  ]}
+                >
+                  <TextInput
+                    value={concentrationText}
+                    onChangeText={(txt) => setConcentrationText(sanitizeDecimalInput(txt))}
+                    keyboardType="decimal-pad"
+                    placeholder="3"
+                    placeholderTextColor={colors.textSecondary}
+                    style={[styles.inputField, { color: colors.text }]}
+                    maxLength={4}
+                  />
+                  <Text style={[styles.inputUnit, { color: colors.textSecondary }]}>%</Text>
+                </View>
+                <TouchableOpacity
+                  activeOpacity={0.75}
+                  onPress={() => stepConcentration(0.5)}
+                  style={[styles.stepBtn, { backgroundColor: FOAM_TEAL, borderColor: FOAM_TEAL }]}
+                >
+                  <Text style={[styles.stepBtnText, { color: '#FFFFFF' }]}>+0,5</Text>
+                </TouchableOpacity>
               </View>
-              <TouchableOpacity
-                activeOpacity={0.75}
-                onPress={() => stepConcentration(0.5)}
-                style={[styles.stepBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
-              >
-                <Text style={[styles.stepBtnText, { color: colors.text }]}>+0,5</Text>
-              </TouchableOpacity>
-            </View>
-            <View style={styles.presetsRow}>
-              {FOAM_CONCENTRATION_PRESETS.map((preset) => {
-                const active = concentrationVal !== null && Math.abs(concentrationVal - preset) < 0.01;
-                return (
-                  <TouchableOpacity
-                    key={`conc-${preset}`}
-                    activeOpacity={0.8}
-                    onPress={() => setConcentrationText(String(preset))}
-                    style={[
-                      styles.presetChip,
-                      {
-                        backgroundColor: active ? FOAM_TEAL : palette.chipIdleBg,
-                        borderColor: active ? FOAM_TEAL : colors.border,
-                      },
-                    ]}
-                  >
-                    <Text
+              <View style={styles.presetsRow}>
+                {FOAM_CONCENTRATION_PRESETS.map((preset) => {
+                  const active = concentrationVal !== null && Math.abs(concentrationVal - preset) < 0.01;
+                  return (
+                    <TouchableOpacity
+                      key={`conc-${preset}`}
+                      activeOpacity={0.8}
+                      onPress={() => setConcentrationText(String(preset))}
                       style={[
-                        styles.presetChipText,
-                        { color: active ? '#FFFFFF' : colors.text },
+                        styles.presetChip,
+                        {
+                          backgroundColor: active ? FOAM_TEAL : colors.background,
+                          borderColor: active ? FOAM_TEAL : colors.border,
+                        },
                       ]}
                     >
-                      {formatPlNumber(preset, 1)}%
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
+                      <Text
+                        style={[
+                          styles.presetChipText,
+                          { color: active ? '#FFFFFF' : colors.textSecondary },
+                        ]}
+                      >
+                        {formatPlNumber(preset, 1)}%
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </>,
+          )}
 
           {/* 2. Wydajność [l/min] */}
-          <View style={styles.fieldGroup}>
-            <Text style={[styles.fieldLabel, { color: colors.text }]}>
-              Wydajność podawania (roztwór) [l/min]
-            </Text>
-            <View style={styles.stepperRow}>
-              <TouchableOpacity
-                activeOpacity={0.75}
-                onPress={() => stepFlow(-50)}
-                style={[styles.stepBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
-              >
-                <Text style={[styles.stepBtnText, { color: colors.text }]}>−50</Text>
-              </TouchableOpacity>
-              <View
-                style={[
-                  styles.inputBox,
-                  { backgroundColor: colors.card, borderColor: colors.border },
-                ]}
-              >
-                <TextInput
-                  value={flowText}
-                  onChangeText={(txt) => setFlowText(sanitizeDecimalInput(txt))}
-                  keyboardType="numeric"
-                  placeholder="200"
-                  placeholderTextColor={colors.textSecondary}
-                  style={[styles.inputField, { color: colors.text }]}
-                  maxLength={5}
-                />
-                <Text style={[styles.inputUnit, { color: colors.textSecondary }]}>l/min</Text>
+          {renderParamCard(
+            'water-outline',
+            'Wydajność roztworu [l/min]',
+            'krok 50 l/min',
+            <>
+              <View style={styles.stepperRow}>
+                <TouchableOpacity
+                  activeOpacity={0.75}
+                  onPress={() => stepFlow(-50)}
+                  style={[styles.stepBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                >
+                  <Text style={[styles.stepBtnText, { color: colors.text }]}>−50</Text>
+                </TouchableOpacity>
+                <View
+                  style={[
+                    styles.inputBox,
+                    { backgroundColor: colors.background, borderColor: colors.border },
+                  ]}
+                >
+                  <TextInput
+                    value={flowText}
+                    onChangeText={(txt) => setFlowText(sanitizeDecimalInput(txt))}
+                    keyboardType="numeric"
+                    placeholder="200"
+                    placeholderTextColor={colors.textSecondary}
+                    style={[styles.inputField, { color: colors.text }]}
+                    maxLength={5}
+                  />
+                  <Text style={[styles.inputUnit, { color: colors.textSecondary }]}>l/min</Text>
+                </View>
+                <TouchableOpacity
+                  activeOpacity={0.75}
+                  onPress={() => stepFlow(50)}
+                  style={[styles.stepBtn, { backgroundColor: FOAM_TEAL, borderColor: FOAM_TEAL }]}
+                >
+                  <Text style={[styles.stepBtnText, { color: '#FFFFFF' }]}>+50</Text>
+                </TouchableOpacity>
               </View>
-              <TouchableOpacity
-                activeOpacity={0.75}
-                onPress={() => stepFlow(50)}
-                style={[styles.stepBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
-              >
-                <Text style={[styles.stepBtnText, { color: colors.text }]}>+50</Text>
-              </TouchableOpacity>
-            </View>
-            <View style={styles.presetsRow}>
-              {FOAM_FLOW_PRESETS.map((preset) => {
-                const active = flowVal === preset;
-                return (
-                  <TouchableOpacity
-                    key={`flow-${preset}`}
-                    activeOpacity={0.8}
-                    onPress={() => setFlowText(String(preset))}
-                    style={[
-                      styles.presetChip,
-                      {
-                        backgroundColor: active ? FOAM_TEAL : palette.chipIdleBg,
-                        borderColor: active ? FOAM_TEAL : colors.border,
-                      },
-                    ]}
-                  >
-                    <Text
+              <View style={styles.presetsRow}>
+                {FOAM_FLOW_PRESETS.map((preset) => {
+                  const active = flowVal === preset;
+                  return (
+                    <TouchableOpacity
+                      key={`flow-${preset}`}
+                      activeOpacity={0.8}
+                      onPress={() => setFlowText(String(preset))}
                       style={[
-                        styles.presetChipText,
-                        { color: active ? '#FFFFFF' : colors.text },
+                        styles.presetChip,
+                        {
+                          backgroundColor: active ? FOAM_TEAL : colors.background,
+                          borderColor: active ? FOAM_TEAL : colors.border,
+                        },
                       ]}
                     >
-                      {preset}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
+                      <Text
+                        style={[
+                          styles.presetChipText,
+                          { color: active ? '#FFFFFF' : colors.textSecondary },
+                        ]}
+                      >
+                        {preset}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </>,
+          )}
 
           {/* 3. Ilość dostępnego środka pianotwórczego [l] */}
-          <View style={styles.fieldGroup}>
-            <Text style={[styles.fieldLabel, { color: colors.text }]}>
-              Dostępna ilość środka pianotwórczego [l]
-            </Text>
-            <View style={styles.stepperRow}>
-              <TouchableOpacity
-                activeOpacity={0.75}
-                onPress={() => stepVolume(-20)}
-                style={[styles.stepBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
-              >
-                <Text style={[styles.stepBtnText, { color: colors.text }]}>−20</Text>
-              </TouchableOpacity>
-              <View
-                style={[
-                  styles.inputBox,
-                  { backgroundColor: colors.card, borderColor: colors.border },
-                ]}
-              >
-                <TextInput
-                  value={volumeText}
-                  onChangeText={(txt) => setVolumeText(sanitizeDecimalInput(txt))}
-                  keyboardType="numeric"
-                  placeholder="250"
-                  placeholderTextColor={colors.textSecondary}
-                  style={[styles.inputField, { color: colors.text }]}
-                  maxLength={6}
-                />
-                <Text style={[styles.inputUnit, { color: colors.textSecondary }]}>l</Text>
+          {renderParamCard(
+            'cube-outline',
+            'Dostępny środek pianotwórczy [l]',
+            'krok 20 l',
+            <>
+              <View style={styles.stepperRow}>
+                <TouchableOpacity
+                  activeOpacity={0.75}
+                  onPress={() => stepVolume(-20)}
+                  style={[styles.stepBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                >
+                  <Text style={[styles.stepBtnText, { color: colors.text }]}>−20</Text>
+                </TouchableOpacity>
+                <View
+                  style={[
+                    styles.inputBox,
+                    { backgroundColor: colors.background, borderColor: colors.border },
+                  ]}
+                >
+                  <TextInput
+                    value={volumeText}
+                    onChangeText={(txt) => setVolumeText(sanitizeDecimalInput(txt))}
+                    keyboardType="numeric"
+                    placeholder="250"
+                    placeholderTextColor={colors.textSecondary}
+                    style={[styles.inputField, { color: colors.text }]}
+                    maxLength={6}
+                  />
+                  <Text style={[styles.inputUnit, { color: colors.textSecondary }]}>l</Text>
+                </View>
+                <TouchableOpacity
+                  activeOpacity={0.75}
+                  onPress={() => stepVolume(20)}
+                  style={[styles.stepBtn, { backgroundColor: FOAM_TEAL, borderColor: FOAM_TEAL }]}
+                >
+                  <Text style={[styles.stepBtnText, { color: '#FFFFFF' }]}>+20</Text>
+                </TouchableOpacity>
               </View>
-              <TouchableOpacity
-                activeOpacity={0.75}
-                onPress={() => stepVolume(20)}
-                style={[styles.stepBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
-              >
-                <Text style={[styles.stepBtnText, { color: colors.text }]}>+20</Text>
-              </TouchableOpacity>
-            </View>
-            <View style={styles.presetsRow}>
-              {FOAM_VOLUME_PRESETS.map((preset) => {
-                const active = volumeVal === preset;
-                return (
-                  <TouchableOpacity
-                    key={`vol-${preset}`}
-                    activeOpacity={0.8}
-                    onPress={() => setVolumeText(String(preset))}
-                    style={[
-                      styles.presetChip,
-                      {
-                        backgroundColor: active ? FOAM_TEAL : palette.chipIdleBg,
-                        borderColor: active ? FOAM_TEAL : colors.border,
-                      },
-                    ]}
-                  >
-                    <Text
+              <View style={styles.presetsRow}>
+                {FOAM_VOLUME_PRESETS.map((preset) => {
+                  const active = volumeVal === preset;
+                  return (
+                    <TouchableOpacity
+                      key={`vol-${preset}`}
+                      activeOpacity={0.8}
+                      onPress={() => setVolumeText(String(preset))}
                       style={[
-                        styles.presetChipText,
-                        { color: active ? '#FFFFFF' : colors.text },
+                        styles.presetChip,
+                        {
+                          backgroundColor: active ? FOAM_TEAL : colors.background,
+                          borderColor: active ? FOAM_TEAL : colors.border,
+                        },
                       ]}
                     >
-                      {preset} l
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
+                      <Text
+                        style={[
+                          styles.presetChipText,
+                          { color: active ? '#FFFFFF' : colors.textSecondary },
+                        ]}
+                      >
+                        {preset} l
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </>,
+          )}
         </View>
       </View>
 
@@ -669,7 +705,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   sectionCard: {
-    borderRadius: 12,
+    borderRadius: 15,
     borderWidth: 1,
     overflow: 'hidden',
   },
@@ -677,8 +713,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
     borderBottomWidth: 1,
   },
   sectionTitle: {
@@ -690,36 +726,60 @@ const styles = StyleSheet.create({
   resetDefaultsBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 5,
     borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
   },
   resetDefaultsText: {
-    fontSize: 11.5,
-    fontWeight: '700',
+    fontSize: 12,
+    fontWeight: '600',
   },
   sectionBody: {
     padding: 12,
     gap: 14,
   },
-  fieldGroup: {
-    gap: 7,
+  paramsBody: {
+    padding: 12,
+    gap: 10,
   },
-  fieldLabelRow: {
+  paramCard: {
+    borderRadius: 13,
+    borderWidth: 1,
+    padding: 12,
+    gap: 10,
+  },
+  paramHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
   },
+  paramTitleWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+    minWidth: 0,
+  },
+  paramIconBadge: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
   fieldLabel: {
     fontSize: 13.5,
-    fontWeight: '800',
+    fontWeight: '700',
+    flexShrink: 1,
   },
   fieldRangeHint: {
-    fontSize: 11.5,
-    fontWeight: '700',
+    fontSize: 11,
+    fontWeight: '600',
+    flexShrink: 0,
   },
   stepperRow: {
     flexDirection: 'row',
@@ -766,14 +826,14 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   presetChip: {
-    borderRadius: 8,
+    borderRadius: 999,
     borderWidth: 1,
     paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingVertical: 5,
   },
   presetChipText: {
-    fontSize: 12.5,
-    fontWeight: '800',
+    fontSize: 12,
+    fontWeight: '600',
   },
   errorBox: {
     flexDirection: 'row',

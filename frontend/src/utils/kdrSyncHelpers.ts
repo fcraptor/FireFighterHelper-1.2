@@ -46,6 +46,43 @@ export const sanitizeFirebaseKey = (value: string): string =>
     .replace(/[.#$\[\]\/]/g, '_')
     .replace(/[\u0000-\u001F\u007F]/g, '');
 
+/**
+ * Sanityzuje klucz obiektu wewnątrz payloadu Firebase RTDB.
+ * Usuwa kropki ze skrótów (np. "Pog. ratunkowe" -> "Pog ratunkowe", "Hydr. zew." -> "Hydr zew")
+ * oraz zamienia pozostałe znaki zakazane przez Firebase (#, $, [, ], /) na "_".
+ */
+export const sanitizeFirebaseObjectKey = (value: string): string =>
+  value
+    .replace(/\./g, '')
+    .replace(/[#$\[\]\/]/g, '_')
+    .replace(/[\u0000-\u001F\u007F]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/**
+ * Rekurencyjnie usuwa pola `undefined` oraz sanityzuje wszystkie klucze obiektów
+ * pod kątem ograniczeń Firebase Realtime Database (brak ".", "#", "$", "[", "]", "/", "").
+ * Wartości stringowe (w tym elementy tablic) pozostają nietknięte.
+ */
+export const sanitizeFirebasePayload = (value: unknown): unknown => {
+  if (Array.isArray(value)) {
+    return value
+      .filter((item) => item !== undefined)
+      .map((item) => sanitizeFirebasePayload(item));
+  }
+  if (value && typeof value === 'object') {
+    const cleaned: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (v === undefined) continue;
+      const safeKey = sanitizeFirebaseObjectKey(k);
+      if (!safeKey) continue;
+      cleaned[safeKey] = sanitizeFirebasePayload(v);
+    }
+    return cleaned;
+  }
+  return value;
+};
+
 export const normalizeSkCode = (value: string): string => value.trim().toUpperCase();
 
 export const isSkConfigComplete = (config?: Partial<SkConnectionConfigLike> | null): boolean => {
@@ -117,7 +154,7 @@ export const analyzeSkConfigChange = (
   rawOldConfig: SkConnectionConfigLike,
   rawNewConfig: SkConnectionConfigLike,
   localIncidents: StoredIncidentMeta[],
-  hasUnsavedActiveNote: boolean = false,
+  _hasUnsavedActiveNote: boolean = false,
 ): SkConfigChangeAnalysis => {
   const oldConfig: SkConnectionConfigLike = {
     skCode: normalizeSkCode(rawOldConfig.skCode || ''),
@@ -160,14 +197,13 @@ export const analyzeSkConfigChange = (
 
   // Zmiana kodu SK (lub wyczyszczenie dotychczasowego kodu SK)
   if (oldSkKey !== newSkKey) {
-    const requiresConfirmation = totalLocalIncidentsCount > 0 || hasUnsavedActiveNote;
     return {
       kind: 'sk_changed',
       oldConfig,
       newConfig,
       affectedIncidentsCount: totalLocalIncidentsCount,
       totalLocalIncidentsCount,
-      requiresConfirmation,
+      requiresConfirmation: true,
     };
   }
 
@@ -176,14 +212,13 @@ export const analyzeSkConfigChange = (
     const affectedIncidentsCount = localIncidents.filter((inc) =>
       doesIncidentBelongToConfig(inc, oldConfig),
     ).length;
-    const requiresConfirmation = affectedIncidentsCount > 0 || hasUnsavedActiveNote;
     return {
       kind: 'kdr_changed',
       oldConfig,
       newConfig,
       affectedIncidentsCount,
       totalLocalIncidentsCount,
-      requiresConfirmation,
+      requiresConfirmation: true,
     };
   }
 

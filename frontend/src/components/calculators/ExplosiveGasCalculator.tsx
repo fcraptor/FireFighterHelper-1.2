@@ -135,6 +135,37 @@ export function ExplosiveGasCalculator() {
   };
 
   const alertTheme = getAlertTheme(result.alertLevel, isDark);
+  const bodyBg = isDark ? colors.background : '#F3F6FA';
+  const iconBadgeBg = isDark ? 'rgba(230, 81, 0, 0.18)' : '#FFF3E0';
+
+  const renderParamCard = (
+    icon: keyof typeof Ionicons.glyphMap,
+    title: string,
+    meta: string | undefined,
+    children: React.ReactNode,
+  ) => (
+    <View
+      style={[
+        styles.paramCard,
+        { backgroundColor: colors.card, borderColor: colors.border },
+      ]}
+    >
+      <View style={styles.paramHeaderRow}>
+        <View style={styles.paramTitleWrap}>
+          <View style={[styles.paramIconBadge, { backgroundColor: iconBadgeBg }]}>
+            <Ionicons name={icon} size={15} color={CHEM_ACCENT} />
+          </View>
+          <Text style={[styles.fieldLabel, { color: colors.text }]} numberOfLines={1}>
+            {title}
+          </Text>
+        </View>
+        {meta ? (
+          <Text style={[styles.fieldMeta, { color: colors.textSecondary }]}>{meta}</Text>
+        ) : null}
+      </View>
+      {children}
+    </View>
+  );
 
   const renderGasOption = ({ item }: { item: ExplosiveGasSpec }) => {
     const selected = item.key === measuredGas;
@@ -202,8 +233,11 @@ export function ExplosiveGasCalculator() {
           },
         ]}
       >
-        <View style={styles.cardTopRow}>
-          <Text style={[styles.cardSectionTitle, { color: colors.text }]}>Parametry pomiaru</Text>
+        <View style={[styles.cardTopRow, { borderBottomColor: colors.border }]}>
+          <View style={styles.cardHeaderLeft}>
+            <Ionicons name="options-outline" size={18} color={CHEM_ACCENT} />
+            <Text style={[styles.cardSectionTitle, { color: colors.text }]}>PARAMETRY POMIARU</Text>
+          </View>
           <TouchableOpacity
             onPress={handleReset}
             activeOpacity={0.75}
@@ -220,224 +254,224 @@ export function ExplosiveGasCalculator() {
           </TouchableOpacity>
         </View>
 
-        {/* 1. Stężenie gazu [%LEL] z przyciskami - i + */}
-        <View style={styles.fieldGroup}>
-          <View style={styles.fieldLabelRow}>
-            <Text style={[styles.fieldLabel, { color: colors.text }]}>Stężenie gazu [%LEL]</Text>
-            <Text style={[styles.fieldMeta, { color: colors.textSecondary }]}>zakres 0–100</Text>
-          </View>
-
-          <View style={styles.stepperInputRow}>
-            <Pressable
-              onPress={() => adjustLel(-1)}
-              style={({ pressed }) => [
-                styles.stepperBtn,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                  opacity: pressed ? 0.7 : 1,
-                },
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel="Zmniejsz stężenie gazu o 1 procent LEL"
-              testID="gas-lel-minus-btn"
-            >
-              <Ionicons name="remove" size={22} color={colors.text} />
-            </Pressable>
-
-            <View
-              style={[
-                styles.inputBox,
-                styles.stepperCenterInput,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: !result.valid ? '#D32F2F' : colors.border,
-                },
-              ]}
-            >
-              <TextInput
-                value={inputLel}
-                onChangeText={(txt) => setInputLel(sanitizeGasLelInput(txt))}
-                keyboardType="decimal-pad"
-                placeholder="Np. 10"
-                placeholderTextColor={colors.textSecondary}
-                style={[styles.textInput, { color: colors.text }]}
-                testID="gas-lel-input"
-              />
-              <Text style={[styles.inputUnit, { color: colors.textSecondary }]}>%LEL</Text>
-            </View>
-
-            <Pressable
-              onPress={() => adjustLel(1)}
-              style={({ pressed }) => [
-                styles.stepperBtn,
-                {
-                  backgroundColor: CHEM_ACCENT,
-                  borderColor: CHEM_ACCENT,
-                  opacity: pressed ? 0.75 : 1,
-                },
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel="Zwiększ stężenie gazu o 1 procent LEL"
-              testID="gas-lel-plus-btn"
-            >
-              <Ionicons name="add" size={22} color="#FFFFFF" />
-            </Pressable>
-          </View>
-
-          <View style={styles.presetRow}>
-            {LEL_PRESETS.map((preset) => {
-              const active = parseSafeGasLel(inputLel) === preset;
-              return (
+        <View style={[styles.paramsBody, { backgroundColor: bodyBg }]}>
+          {/* 1. Stężenie gazu [%LEL] z przyciskami - i + */}
+          {renderParamCard(
+            'speedometer-outline',
+            'Stężenie gazu [%LEL]',
+            'zakres 0–100',
+            <>
+              <View style={styles.stepperInputRow}>
                 <Pressable
-                  key={preset}
-                  onPress={() => setInputLel(String(preset))}
-                  style={[
-                    styles.presetChip,
+                  onPress={() => adjustLel(-1)}
+                  style={({ pressed }) => [
+                    styles.stepperBtn,
                     {
-                      backgroundColor: active ? CHEM_ACCENT : colors.surface,
-                      borderColor: active ? CHEM_ACCENT : colors.border,
+                      backgroundColor: colors.surface,
+                      borderColor: colors.border,
+                      opacity: pressed ? 0.7 : 1,
+                    },
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Zmniejsz stężenie gazu o 1 procent LEL"
+                  testID="gas-lel-minus-btn"
+                >
+                  <Ionicons name="remove" size={22} color={colors.text} />
+                </Pressable>
+
+                <View
+                  style={[
+                    styles.inputBox,
+                    styles.stepperCenterInput,
+                    {
+                      backgroundColor: colors.background,
+                      borderColor: !result.valid ? '#D32F2F' : colors.border,
                     },
                   ]}
                 >
-                  <Text
-                    style={[
-                      styles.presetChipText,
-                      { color: active ? '#FFFFFF' : colors.text },
-                    ]}
-                  >
-                    {preset}%
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
+                  <TextInput
+                    value={inputLel}
+                    onChangeText={(txt) => setInputLel(sanitizeGasLelInput(txt))}
+                    keyboardType="decimal-pad"
+                    placeholder="Np. 10"
+                    placeholderTextColor={colors.textSecondary}
+                    style={[styles.textInput, { color: colors.text }]}
+                    testID="gas-lel-input"
+                  />
+                  <Text style={[styles.inputUnit, { color: colors.textSecondary }]}>%LEL</Text>
+                </View>
 
-        {/* 2. Gaz kalibracyjny (Metan / Pentan) */}
-        <View style={styles.fieldGroup}>
-          <Text style={[styles.fieldLabel, { color: colors.text }]}>
-            Gaz kalibracyjny miernika
-          </Text>
-          <View style={styles.segmentRow}>
-            {CALIBRATION_GASES.map((option) => {
-              const active = option.key === calibrationGas;
-              return (
                 <Pressable
-                  key={option.key}
-                  onPress={() => setCalibrationGas(option.key)}
-                  style={[
-                    styles.segmentBtn,
+                  onPress={() => adjustLel(1)}
+                  style={({ pressed }) => [
+                    styles.stepperBtn,
                     {
-                      backgroundColor: active ? CHEM_ACCENT : colors.surface,
-                      borderColor: active ? CHEM_ACCENT : colors.border,
+                      backgroundColor: CHEM_ACCENT,
+                      borderColor: CHEM_ACCENT,
+                      opacity: pressed ? 0.75 : 1,
                     },
                   ]}
-                  testID={`gas-cal-${option.key}`}
+                  accessibilityRole="button"
+                  accessibilityLabel="Zwiększ stężenie gazu o 1 procent LEL"
+                  testID="gas-lel-plus-btn"
                 >
-                  <Text
-                    style={[
-                      styles.segmentTitle,
-                      { color: active ? '#FFFFFF' : colors.text },
-                    ]}
-                  >
-                    {option.label}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.segmentSub,
-                      { color: active ? 'rgba(255,255,255,0.85)' : colors.textSecondary },
-                    ]}
-                  >
-                    {option.formula}
-                  </Text>
+                  <Ionicons name="add" size={22} color="#FFFFFF" />
                 </Pressable>
-              );
-            })}
-          </View>
-        </View>
+              </View>
 
-        {/* 3. Gaz mierzony (dropdown + szybkie chipy najczęstszych gazów) */}
-        <View style={styles.fieldGroup}>
-          <View style={styles.fieldLabelRow}>
-            <Text style={[styles.fieldLabel, { color: colors.text }]}>Gaz mierzony</Text>
-            <Text style={[styles.fieldMeta, { color: colors.textSecondary }]}>
-              {EXPLOSIVE_GASES.length} gazów
-            </Text>
-          </View>
+              <View style={styles.presetRow}>
+                {LEL_PRESETS.map((preset) => {
+                  const active = parseSafeGasLel(inputLel) === preset;
+                  return (
+                    <Pressable
+                      key={preset}
+                      onPress={() => setInputLel(String(preset))}
+                      style={[
+                        styles.presetChip,
+                        {
+                          backgroundColor: active ? CHEM_ACCENT : colors.background,
+                          borderColor: active ? CHEM_ACCENT : colors.border,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.presetChipText,
+                          { color: active ? '#FFFFFF' : colors.textSecondary },
+                        ]}
+                      >
+                        {preset}%
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </>,
+          )}
 
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => setGasPickerVisible(true)}
-            style={[
-              styles.selectorBox,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-              },
-            ]}
-            testID="gas-measured-picker-btn"
-          >
-            <View style={styles.selectorLeft}>
-              <Text style={[styles.selectorValue, { color: colors.text }]}>
-                {result.measuredGasSpec.label}
-              </Text>
-              <Text style={[styles.selectorFormula, { color: colors.textSecondary }]}>
-                ({result.measuredGasSpec.formula})
-              </Text>
-            </View>
-            <View style={styles.selectorRight}>
-              <View
+          {/* 2. Gaz kalibracyjny (Metan / Pentan) */}
+          {renderParamCard(
+            'hardware-chip-outline',
+            'Gaz kalibracyjny miernika',
+            undefined,
+            <View style={styles.segmentRow}>
+              {CALIBRATION_GASES.map((option) => {
+                const active = option.key === calibrationGas;
+                return (
+                  <Pressable
+                    key={option.key}
+                    onPress={() => setCalibrationGas(option.key)}
+                    style={[
+                      styles.segmentBtn,
+                      {
+                        backgroundColor: active ? CHEM_ACCENT : colors.background,
+                        borderColor: active ? CHEM_ACCENT : colors.border,
+                      },
+                    ]}
+                    testID={`gas-cal-${option.key}`}
+                  >
+                    <Text
+                      style={[
+                        styles.segmentTitle,
+                        { color: active ? '#FFFFFF' : colors.text },
+                      ]}
+                    >
+                      {option.label}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.segmentSub,
+                        { color: active ? 'rgba(255,255,255,0.85)' : colors.textSecondary },
+                      ]}
+                    >
+                      {option.formula}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>,
+          )}
+
+          {/* 3. Gaz mierzony (dropdown + szybkie chipy najczęstszych gazów) */}
+          {renderParamCard(
+            'flame-outline',
+            'Gaz mierzony',
+            `${EXPLOSIVE_GASES.length} gazów`,
+            <>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => setGasPickerVisible(true)}
                 style={[
-                  styles.factorBadge,
+                  styles.selectorBox,
                   {
-                    backgroundColor: isDark ? 'rgba(230, 81, 0, 0.25)' : '#FFF3E0',
-                    borderColor: CHEM_ACCENT,
+                    backgroundColor: colors.background,
+                    borderColor: colors.border,
                   },
                 ]}
+                testID="gas-measured-picker-btn"
               >
-                <Text
-                  style={[
-                    styles.factorBadgeText,
-                    { color: isDark ? '#FFCC80' : CHEM_ACCENT },
-                  ]}
-                >
-                  ×{formatDecimalPl(result.factor, 1)}
-                </Text>
-              </View>
-              <Ionicons name="chevron-down" size={20} color={colors.textSecondary} />
-            </View>
-          </TouchableOpacity>
-
-          <View style={styles.quickGasesRow}>
-            {QUICK_MEASURED_GASES.map((gasKey) => {
-              const spec = EXPLOSIVE_GASES.find((g) => g.key === gasKey);
-              if (!spec) return null;
-              const active = measuredGas === gasKey;
-              return (
-                <Pressable
-                  key={gasKey}
-                  onPress={() => setMeasuredGas(gasKey)}
-                  style={[
-                    styles.presetChip,
-                    {
-                      backgroundColor: active ? CHEM_ACCENT : colors.surface,
-                      borderColor: active ? CHEM_ACCENT : colors.border,
-                    },
-                  ]}
-                >
-                  <Text
+                <View style={styles.selectorLeft}>
+                  <Text style={[styles.selectorValue, { color: colors.text }]}>
+                    {result.measuredGasSpec.label}
+                  </Text>
+                  <Text style={[styles.selectorFormula, { color: colors.textSecondary }]}>
+                    ({result.measuredGasSpec.formula})
+                  </Text>
+                </View>
+                <View style={styles.selectorRight}>
+                  <View
                     style={[
-                      styles.presetChipText,
-                      { color: active ? '#FFFFFF' : colors.text },
+                      styles.factorBadge,
+                      {
+                        backgroundColor: isDark ? 'rgba(230, 81, 0, 0.25)' : '#FFF3E0',
+                        borderColor: CHEM_ACCENT,
+                      },
                     ]}
                   >
-                    {spec.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+                    <Text
+                      style={[
+                        styles.factorBadgeText,
+                        { color: isDark ? '#FFCC80' : CHEM_ACCENT },
+                      ]}
+                    >
+                      ×{formatDecimalPl(result.factor, 1)}
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-down" size={20} color={colors.textSecondary} />
+                </View>
+              </TouchableOpacity>
+
+              <View style={styles.quickGasesRow}>
+                {QUICK_MEASURED_GASES.map((gasKey) => {
+                  const spec = EXPLOSIVE_GASES.find((g) => g.key === gasKey);
+                  if (!spec) return null;
+                  const active = measuredGas === gasKey;
+                  return (
+                    <Pressable
+                      key={gasKey}
+                      onPress={() => setMeasuredGas(gasKey)}
+                      style={[
+                        styles.presetChip,
+                        {
+                          backgroundColor: active ? CHEM_ACCENT : colors.background,
+                          borderColor: active ? CHEM_ACCENT : colors.border,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.presetChipText,
+                          { color: active ? '#FFFFFF' : colors.textSecondary },
+                        ]}
+                      >
+                        {spec.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </>,
+          )}
         </View>
       </View>
 
@@ -644,49 +678,82 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   card: {
-    borderRadius: 14,
+    borderRadius: 15,
     borderWidth: 1,
-    padding: 14,
-    gap: 16,
+    overflow: 'hidden',
   },
   cardTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderBottomWidth: 1,
+  },
+  cardHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   cardSectionTitle: {
-    fontSize: 15,
+    fontSize: 13,
     fontWeight: '800',
+    letterSpacing: 0.3,
+  },
+  paramsBody: {
+    padding: 12,
+    gap: 10,
   },
   resetBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
     borderWidth: 1,
   },
   resetBtnText: {
     fontSize: 12,
     fontWeight: '600',
   },
-  fieldGroup: {
-    gap: 8,
+  paramCard: {
+    borderRadius: 13,
+    borderWidth: 1,
+    padding: 12,
+    gap: 10,
   },
-  fieldLabelRow: {
+  paramHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
+  },
+  paramTitleWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+    minWidth: 0,
+  },
+  paramIconBadge: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   fieldLabel: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '700',
+    flexShrink: 1,
   },
   fieldMeta: {
-    fontSize: 12,
-    fontWeight: '500',
+    fontSize: 11,
+    fontWeight: '600',
+    flexShrink: 0,
   },
   stepperInputRow: {
     flexDirection: 'row',
@@ -735,14 +802,14 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   presetChip: {
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 16,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
     borderWidth: 1,
   },
   presetChipText: {
-    fontSize: 12.5,
-    fontWeight: '700',
+    fontSize: 12,
+    fontWeight: '600',
   },
   segmentRow: {
     flexDirection: 'row',

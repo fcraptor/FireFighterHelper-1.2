@@ -112,8 +112,11 @@ export function WaterRelayCalculator() {
       resultBg: isDark ? '#12263A' : '#EEF6FF',
       resultBorder: isDark ? '#2B5E8F' : '#90CAF9',
       accentText: isDark ? '#64B5F6' : WATER_ACCENT,
+      bodyBg: isDark ? colors.background : '#F3F6FA',
+      iconBadgeBg: isDark ? 'rgba(100, 181, 246, 0.14)' : '#E8F1FC',
+      mode2IconBadgeBg: isDark ? 'rgba(229, 57, 53, 0.16)' : '#FDECEF',
     }),
-    [isDark],
+    [isDark, colors.background],
   );
 
   const sanitizeUnsignedDecimal = (text: string) => text.replace(/[^0-9.,]/g, '');
@@ -218,135 +221,168 @@ export function WaterRelayCalculator() {
     );
   };
 
+  const renderParamCard = (
+    icon: keyof typeof Ionicons.glyphMap,
+    title: string,
+    meta: string | undefined,
+    accentColor: string,
+    iconBg: string,
+    children: React.ReactNode,
+  ) => (
+    <View
+      style={[
+        styles.paramCard,
+        { backgroundColor: colors.card, borderColor: colors.border },
+      ]}
+    >
+      <View style={styles.paramHeaderRow}>
+        <View style={styles.paramTitleWrap}>
+          <View style={[styles.paramIconBadge, { backgroundColor: iconBg }]}>
+            <Ionicons name={icon} size={15} color={accentColor} />
+          </View>
+          <Text style={[styles.fieldLabel, { color: colors.text }]} numberOfLines={1}>
+            {title}
+          </Text>
+        </View>
+        {meta ? (
+          <Text style={[styles.fieldMeta, { color: colors.textSecondary }]}>{meta}</Text>
+        ) : null}
+      </View>
+      {children}
+    </View>
+  );
+
   const renderDistanceField = (
     label: string,
     value: string,
     presets: number[],
     fallback: number,
     accentColor: string,
+    iconBg: string,
     onChange: (next: string) => void,
     testID: string,
-  ) => (
-    <View style={styles.fieldGroup}>
-      <View style={styles.fieldLabelRow}>
-        <Text style={[styles.fieldLabel, { color: colors.text }]}>{label}</Text>
-        <Text style={[styles.fieldMeta, { color: colors.textSecondary }]}>krok 20 m</Text>
-      </View>
-      <View style={styles.stepperInputRow}>
-        <Pressable
-          onPress={() => adjustDistance(value, -20, fallback, onChange)}
-          style={[
-            styles.stepperBtn,
-            { backgroundColor: colors.surface, borderColor: colors.border },
-          ]}
-        >
-          <Text style={[styles.stepperBtnText, { color: colors.text }]}>−20</Text>
-        </Pressable>
+  ) =>
+    renderParamCard(
+      'resize-outline',
+      label,
+      'krok 20 m',
+      accentColor,
+      iconBg,
+      <>
+        <View style={styles.stepperInputRow}>
+          <Pressable
+            onPress={() => adjustDistance(value, -20, fallback, onChange)}
+            style={[
+              styles.stepperBtn,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <Text style={[styles.stepperBtnText, { color: colors.text }]}>−20</Text>
+          </Pressable>
 
-        <View
-          style={[
-            styles.inputBox,
-            styles.stepperCenterInput,
-            { backgroundColor: colors.surface, borderColor: colors.border },
-          ]}
-        >
-          <TextInput
-            value={value}
-            onChangeText={(txt) => onChange(sanitizeUnsignedDecimal(txt))}
-            keyboardType="numeric"
-            placeholder={String(fallback)}
-            placeholderTextColor={colors.textSecondary}
-            style={[styles.textInput, styles.centerAlignInput, { color: colors.text }]}
-            testID={testID}
-          />
-          <Text style={[styles.inputUnit, { color: colors.textSecondary }]}>m</Text>
+          <View
+            style={[
+              styles.inputBox,
+              styles.stepperCenterInput,
+              { backgroundColor: colors.background, borderColor: colors.border },
+            ]}
+          >
+            <TextInput
+              value={value}
+              onChangeText={(txt) => onChange(sanitizeUnsignedDecimal(txt))}
+              keyboardType="numeric"
+              placeholder={String(fallback)}
+              placeholderTextColor={colors.textSecondary}
+              style={[styles.textInput, styles.centerAlignInput, { color: colors.text }]}
+              testID={testID}
+            />
+            <Text style={[styles.inputUnit, { color: colors.textSecondary }]}>m</Text>
+          </View>
+
+          <Pressable
+            onPress={() => adjustDistance(value, 20, fallback, onChange)}
+            style={[
+              styles.stepperBtn,
+              { backgroundColor: accentColor, borderColor: accentColor },
+            ]}
+          >
+            <Text style={[styles.stepperBtnText, { color: '#FFFFFF' }]}>+20</Text>
+          </Pressable>
         </View>
 
-        <Pressable
-          onPress={() => adjustDistance(value, 20, fallback, onChange)}
-          style={[
-            styles.stepperBtn,
-            { backgroundColor: accentColor, borderColor: accentColor },
-          ]}
-        >
-          <Text style={[styles.stepperBtnText, { color: '#FFFFFF' }]}>+20</Text>
-        </Pressable>
-      </View>
-
-      <View style={styles.presetRow}>
-        {presets.map((preset) => {
-          const active = parseSafeNumber(value) === preset;
-          return (
-            <Pressable
-              key={preset}
-              onPress={() => onChange(String(preset))}
-              style={[
-                styles.presetChip,
-                {
-                  backgroundColor: active ? accentColor : colors.surface,
-                  borderColor: active ? accentColor : colors.border,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.presetChipText,
-                  { color: active ? '#FFFFFF' : colors.text },
-                ]}
-              >
-                {preset} m
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-    </View>
-  );
-
-  const renderHoseLayoutField = (
-    hoseLayout: HoseLayoutKey,
-    onChange: (key: HoseLayoutKey) => void,
-    modeKey: 'mode1' | 'mode2',
-  ) => {
-    const currentSpec = HOSE_SPECS[hoseLayout];
-    return (
-      <View style={styles.fieldGroup}>
-        <View style={styles.fieldLabelRow}>
-          <Text style={[styles.fieldLabel, { color: colors.text }]}>Układ linii wężowej</Text>
-          <Text style={[styles.fieldMeta, { color: colors.textSecondary }]}>
-            max {currentSpec.maxPressure} bar
-          </Text>
-        </View>
-        <View style={styles.chipRow}>
-          {HOSE_LAYOUT_ORDER.map((key) => {
-            const spec = HOSE_SPECS[key];
-            const active = hoseLayout === key;
+        <View style={styles.presetRow}>
+          {presets.map((preset) => {
+            const active = parseSafeNumber(value) === preset;
             return (
               <Pressable
-                key={key}
-                onPress={() => onChange(key)}
+                key={preset}
+                onPress={() => onChange(String(preset))}
                 style={[
-                  styles.hoseChip,
+                  styles.presetChip,
                   {
-                    backgroundColor: active ? WATER_ACCENT : colors.surface,
-                    borderColor: active ? WATER_ACCENT : colors.border,
+                    backgroundColor: active ? accentColor : colors.background,
+                    borderColor: active ? accentColor : colors.border,
                   },
                 ]}
-                testID={`water-${modeKey}-hose-${key}`}
               >
                 <Text
                   style={[
-                    styles.hoseChipText,
-                    { color: active ? '#FFFFFF' : colors.text },
+                    styles.presetChipText,
+                    { color: active ? '#FFFFFF' : colors.textSecondary },
                   ]}
                 >
-                  {spec.label}
+                  {preset} m
                 </Text>
               </Pressable>
             );
           })}
         </View>
-      </View>
+      </>,
+    );
+
+  const renderHoseLayoutField = (
+    hoseLayout: HoseLayoutKey,
+    onChange: (key: HoseLayoutKey) => void,
+    modeKey: 'mode1' | 'mode2',
+    accentColor: string,
+    iconBg: string,
+  ) => {
+    const currentSpec = HOSE_SPECS[hoseLayout];
+    return renderParamCard(
+      'layers-outline',
+      'Układ linii wężowej',
+      `max ${currentSpec.maxPressure} bar`,
+      accentColor,
+      iconBg,
+      <View style={styles.chipRow}>
+        {HOSE_LAYOUT_ORDER.map((key) => {
+          const spec = HOSE_SPECS[key];
+          const active = hoseLayout === key;
+          return (
+            <Pressable
+              key={key}
+              onPress={() => onChange(key)}
+              style={[
+                styles.hoseChip,
+                {
+                  backgroundColor: active ? accentColor : colors.background,
+                  borderColor: active ? accentColor : colors.border,
+                },
+              ]}
+              testID={`water-${modeKey}-hose-${key}`}
+            >
+              <Text
+                style={[
+                  styles.hoseChipText,
+                  { color: active ? '#FFFFFF' : colors.text },
+                ]}
+              >
+                {spec.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>,
     );
   };
 
@@ -354,18 +390,17 @@ export function WaterRelayCalculator() {
     form: BaseFormState,
     setForm: (updater: (prev: any) => any) => void,
     modeKey: 'mode1' | 'mode2',
+    accentColor: string,
+    iconBg: string,
   ) => (
     <>
       {/* Ciśnienie tłoczenia pompy P_wyj [bar] */}
-      <View style={styles.fieldGroup}>
-        <View style={styles.fieldLabelRow}>
-          <Text style={[styles.fieldLabel, { color: colors.text }]}>
-            Ciśnienie tłoczenia pompy
-          </Text>
-          <Text style={[styles.fieldMeta, { color: colors.textSecondary }]}>
-            5–12 bar (co 0,5)
-          </Text>
-        </View>
+      {renderParamCard(
+        'speedometer-outline',
+        'Ciśnienie tłoczenia pompy',
+        '5–12 bar (co 0,5)',
+        accentColor,
+        iconBg,
         <View style={styles.stepperInputRow}>
           <Pressable
             onPress={() =>
@@ -386,7 +421,7 @@ export function WaterRelayCalculator() {
             style={[
               styles.inputBox,
               styles.stepperCenterInput,
-              { backgroundColor: colors.surface, borderColor: colors.border },
+              { backgroundColor: colors.background, borderColor: colors.border },
             ]}
           >
             <TextInput
@@ -414,25 +449,22 @@ export function WaterRelayCalculator() {
             }
             style={[
               styles.stepperBtn,
-              { backgroundColor: WATER_ACCENT, borderColor: WATER_ACCENT },
+              { backgroundColor: accentColor, borderColor: accentColor },
             ]}
             accessibilityLabel="Zwiększ ciśnienie o 0,5 bar"
           >
             <Text style={[styles.stepperBtnText, { color: '#FFFFFF' }]}>+0,5</Text>
           </Pressable>
-        </View>
-      </View>
+        </View>,
+      )}
 
       {/* Różnica wysokości terenu ΔH [m] */}
-      <View style={styles.fieldGroup}>
-        <View style={styles.fieldLabelRow}>
-          <Text style={[styles.fieldLabel, { color: colors.text }]}>
-            Różnica wysokości ΔH [m]
-          </Text>
-          <Text style={[styles.fieldMeta, { color: colors.textSecondary }]}>
-            + pod górę / − w dół
-          </Text>
-        </View>
+      {renderParamCard(
+        'trending-up-outline',
+        'Różnica wysokości ΔH [m]',
+        '+ pod górę / − w dół',
+        accentColor,
+        iconBg,
         <View style={styles.stepperInputRow}>
           <Pressable
             onPress={() =>
@@ -465,7 +497,7 @@ export function WaterRelayCalculator() {
             style={[
               styles.inputBox,
               styles.stepperCenterInput,
-              { backgroundColor: colors.surface, borderColor: colors.border },
+              { backgroundColor: colors.background, borderColor: colors.border },
             ]}
           >
             <TextInput
@@ -493,7 +525,7 @@ export function WaterRelayCalculator() {
             }
             style={[
               styles.smallStepBtn,
-              { backgroundColor: WATER_ACCENT, borderColor: WATER_ACCENT },
+              { backgroundColor: accentColor, borderColor: accentColor },
             ]}
           >
             <Text style={[styles.stepperBtnText, { color: '#FFFFFF' }]}>+1</Text>
@@ -506,19 +538,21 @@ export function WaterRelayCalculator() {
             }
             style={[
               styles.smallStepBtn,
-              { backgroundColor: WATER_ACCENT, borderColor: WATER_ACCENT },
+              { backgroundColor: accentColor, borderColor: accentColor },
             ]}
           >
             <Text style={[styles.stepperBtnText, { color: '#FFFFFF' }]}>+5</Text>
           </Pressable>
-        </View>
-      </View>
+        </View>,
+      )}
 
       {/* Tryb zasilania / ciśnienie końcowe P_wej */}
-      <View style={styles.fieldGroup}>
-        <Text style={[styles.fieldLabel, { color: colors.text }]}>
-          Tryb zasilania / ciśnienie końcowe
-        </Text>
+      {renderParamCard(
+        'git-compare-outline',
+        'Tryb zasilania / ciśnienie końcowe',
+        undefined,
+        accentColor,
+        iconBg,
         <View style={styles.supplyRow}>
           {(['relay', 'buffer'] as SupplyModeKey[]).map((key) => {
             const modeDef = SUPPLY_MODES[key];
@@ -530,8 +564,8 @@ export function WaterRelayCalculator() {
                 style={[
                   styles.supplyBtn,
                   {
-                    backgroundColor: active ? WATER_ACCENT : colors.surface,
-                    borderColor: active ? WATER_ACCENT : colors.border,
+                    backgroundColor: active ? accentColor : colors.background,
+                    borderColor: active ? accentColor : colors.border,
                   },
                 ]}
                 testID={`water-${modeKey}-supply-${key}`}
@@ -556,16 +590,19 @@ export function WaterRelayCalculator() {
               </Pressable>
             );
           })}
-        </View>
-      </View>
+        </View>,
+      )}
 
       {/* Korekta na ułożenie w terenie i armaturę (+15%) */}
       <View
         style={[
           styles.toggleRow,
-          { backgroundColor: colors.surface, borderColor: colors.border },
+          { backgroundColor: colors.card, borderColor: colors.border },
         ]}
       >
+        <View style={[styles.paramIconBadge, { backgroundColor: iconBg }]}>
+          <Ionicons name="options-outline" size={15} color={accentColor} />
+        </View>
         <View style={styles.toggleTextWrap}>
           <Text style={[styles.toggleTitle, { color: colors.text }]}>
             Korekta terenu i armatury (+15%)
@@ -579,7 +616,7 @@ export function WaterRelayCalculator() {
           onValueChange={(val) =>
             setForm((prev: any) => ({ ...prev, terrainCorrection: val }))
           }
-          trackColor={{ false: colors.border, true: WATER_ACCENT }}
+          trackColor={{ false: colors.border, true: accentColor }}
           thumbColor="#FFFFFF"
           testID={`water-${modeKey}-terrain-switch`}
         />
@@ -625,13 +662,18 @@ export function WaterRelayCalculator() {
         </Pressable>
 
         {expandedMode === 'mode1' ? (
-          <View style={[styles.accordionBody, { borderTopColor: colors.border }]}>
+          <View
+            style={[
+              styles.accordionBody,
+              { borderTopColor: colors.border, backgroundColor: alertPalette.bodyBg },
+            ]}
+          >
             <View style={styles.resetBar}>
               <Pressable
                 onPress={() => setMode1Form({ ...MODE1_DEFAULTS })}
                 style={[
                   styles.resetBtn,
-                  { backgroundColor: colors.surface, borderColor: colors.border },
+                  { backgroundColor: colors.card, borderColor: colors.border },
                 ]}
                 testID="water-mode1-reset-btn"
               >
@@ -649,6 +691,7 @@ export function WaterRelayCalculator() {
                 MODE1_DISTANCE_PRESETS,
                 300,
                 WATER_ACCENT,
+                alertPalette.iconBadgeBg,
                 (next) => setMode1Form((prev) => ({ ...prev, distanceM: next })),
                 'water-mode1-distance-input',
               )}
@@ -657,106 +700,113 @@ export function WaterRelayCalculator() {
                 mode1Form.hoseLayout,
                 (key) => setMode1Form((prev) => ({ ...prev, hoseLayout: key })),
                 'mode1',
+                WATER_ACCENT,
+                alertPalette.iconBadgeBg,
               )}
 
               {/* Wydajność pompy [l/min] */}
-              <View style={styles.fieldGroup}>
-                <View style={styles.fieldLabelRow}>
-                  <Text style={[styles.fieldLabel, { color: colors.text }]}>
-                    Wydajność pompy [l/min]
-                  </Text>
-                  <Text style={[styles.fieldMeta, { color: colors.textSecondary }]}>
-                    krok 100 l/min
-                  </Text>
-                </View>
-                <View style={styles.stepperInputRow}>
-                  <Pressable
-                    onPress={() =>
-                      adjustPumpFlow(mode1Form.pumpMaxFlowLpm, -100, (next) =>
-                        setMode1Form((prev) => ({ ...prev, pumpMaxFlowLpm: next })),
-                      )
-                    }
-                    style={[
-                      styles.stepperBtn,
-                      { backgroundColor: colors.surface, borderColor: colors.border },
-                    ]}
-                    accessibilityLabel="Zmniejsz wydajność pompy o 100 l/min"
-                  >
-                    <Text style={[styles.stepperBtnText, { color: colors.text }]}>−100</Text>
-                  </Pressable>
-
-                  <View
-                    style={[
-                      styles.inputBox,
-                      styles.stepperCenterInput,
-                      { backgroundColor: colors.surface, borderColor: colors.border },
-                    ]}
-                  >
-                    <TextInput
-                      value={mode1Form.pumpMaxFlowLpm}
-                      onChangeText={(txt) =>
-                        setMode1Form((prev) => ({
-                          ...prev,
-                          pumpMaxFlowLpm: sanitizeUnsignedDecimal(txt),
-                        }))
+              {renderParamCard(
+                'water-outline',
+                'Wydajność pompy [l/min]',
+                'krok 100 l/min',
+                WATER_ACCENT,
+                alertPalette.iconBadgeBg,
+                <>
+                  <View style={styles.stepperInputRow}>
+                    <Pressable
+                      onPress={() =>
+                        adjustPumpFlow(mode1Form.pumpMaxFlowLpm, -100, (next) =>
+                          setMode1Form((prev) => ({ ...prev, pumpMaxFlowLpm: next })),
+                        )
                       }
-                      keyboardType="numeric"
-                      placeholder="2400"
-                      placeholderTextColor={colors.textSecondary}
-                      style={[styles.textInput, styles.centerAlignInput, { color: colors.text }]}
-                      testID="water-mode1-pump-flow-input"
-                    />
-                    <Text style={[styles.inputUnit, { color: colors.textSecondary }]}>l/min</Text>
+                      style={[
+                        styles.stepperBtn,
+                        { backgroundColor: colors.surface, borderColor: colors.border },
+                      ]}
+                      accessibilityLabel="Zmniejsz wydajność pompy o 100 l/min"
+                    >
+                      <Text style={[styles.stepperBtnText, { color: colors.text }]}>−100</Text>
+                    </Pressable>
+
+                    <View
+                      style={[
+                        styles.inputBox,
+                        styles.stepperCenterInput,
+                        { backgroundColor: colors.background, borderColor: colors.border },
+                      ]}
+                    >
+                      <TextInput
+                        value={mode1Form.pumpMaxFlowLpm}
+                        onChangeText={(txt) =>
+                          setMode1Form((prev) => ({
+                            ...prev,
+                            pumpMaxFlowLpm: sanitizeUnsignedDecimal(txt),
+                          }))
+                        }
+                        keyboardType="numeric"
+                        placeholder="2400"
+                        placeholderTextColor={colors.textSecondary}
+                        style={[styles.textInput, styles.centerAlignInput, { color: colors.text }]}
+                        testID="water-mode1-pump-flow-input"
+                      />
+                      <Text style={[styles.inputUnit, { color: colors.textSecondary }]}>l/min</Text>
+                    </View>
+
+                    <Pressable
+                      onPress={() =>
+                        adjustPumpFlow(mode1Form.pumpMaxFlowLpm, 100, (next) =>
+                          setMode1Form((prev) => ({ ...prev, pumpMaxFlowLpm: next })),
+                        )
+                      }
+                      style={[
+                        styles.stepperBtn,
+                        { backgroundColor: WATER_ACCENT, borderColor: WATER_ACCENT },
+                      ]}
+                      accessibilityLabel="Zwiększ wydajność pompy o 100 l/min"
+                    >
+                      <Text style={[styles.stepperBtnText, { color: '#FFFFFF' }]}>+100</Text>
+                    </Pressable>
                   </View>
 
-                  <Pressable
-                    onPress={() =>
-                      adjustPumpFlow(mode1Form.pumpMaxFlowLpm, 100, (next) =>
-                        setMode1Form((prev) => ({ ...prev, pumpMaxFlowLpm: next })),
-                      )
-                    }
-                    style={[
-                      styles.stepperBtn,
-                      { backgroundColor: WATER_ACCENT, borderColor: WATER_ACCENT },
-                    ]}
-                    accessibilityLabel="Zwiększ wydajność pompy o 100 l/min"
-                  >
-                    <Text style={[styles.stepperBtnText, { color: '#FFFFFF' }]}>+100</Text>
-                  </Pressable>
-                </View>
-
-                <View style={styles.presetRow}>
-                  {PUMP_FLOW_PRESETS.map((preset) => {
-                    const active = parseSafeNumber(mode1Form.pumpMaxFlowLpm) === preset;
-                    return (
-                      <Pressable
-                        key={preset}
-                        onPress={() =>
-                          setMode1Form((prev) => ({ ...prev, pumpMaxFlowLpm: String(preset) }))
-                        }
-                        style={[
-                          styles.presetChip,
-                          {
-                            backgroundColor: active ? WATER_ACCENT : colors.surface,
-                            borderColor: active ? WATER_ACCENT : colors.border,
-                          },
-                        ]}
-                      >
-                        <Text
+                  <View style={styles.presetRow}>
+                    {PUMP_FLOW_PRESETS.map((preset) => {
+                      const active = parseSafeNumber(mode1Form.pumpMaxFlowLpm) === preset;
+                      return (
+                        <Pressable
+                          key={preset}
+                          onPress={() =>
+                            setMode1Form((prev) => ({ ...prev, pumpMaxFlowLpm: String(preset) }))
+                          }
                           style={[
-                            styles.presetChipText,
-                            { color: active ? '#FFFFFF' : colors.text },
+                            styles.presetChip,
+                            {
+                              backgroundColor: active ? WATER_ACCENT : colors.background,
+                              borderColor: active ? WATER_ACCENT : colors.border,
+                            },
                           ]}
                         >
-                          {preset}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
+                          <Text
+                            style={[
+                              styles.presetChipText,
+                              { color: active ? '#FFFFFF' : colors.textSecondary },
+                            ]}
+                          >
+                            {preset}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </>,
+              )}
 
-              {renderCommonTailFields(mode1Form, setMode1Form, 'mode1')}
+              {renderCommonTailFields(
+                mode1Form,
+                setMode1Form,
+                'mode1',
+                WATER_ACCENT,
+                alertPalette.iconBadgeBg,
+              )}
             </View>
 
             {/* Ostrzeżenia operacyjne */}
@@ -891,13 +941,18 @@ export function WaterRelayCalculator() {
         </Pressable>
 
         {expandedMode === 'mode2' ? (
-          <View style={[styles.accordionBody, { borderTopColor: colors.border }]}>
+          <View
+            style={[
+              styles.accordionBody,
+              { borderTopColor: colors.border, backgroundColor: alertPalette.bodyBg },
+            ]}
+          >
             <View style={styles.resetBar}>
               <Pressable
                 onPress={() => setMode2Form({ ...MODE2_DEFAULTS })}
                 style={[
                   styles.resetBtn,
-                  { backgroundColor: colors.surface, borderColor: colors.border },
+                  { backgroundColor: colors.card, borderColor: colors.border },
                 ]}
                 testID="water-mode2-reset-btn"
               >
@@ -915,6 +970,7 @@ export function WaterRelayCalculator() {
                 MODE2_DISTANCE_PRESETS,
                 1000,
                 colors.primary,
+                alertPalette.mode2IconBadgeBg,
                 (next) => setMode2Form((prev) => ({ ...prev, totalDistanceM: next })),
                 'water-mode2-distance-input',
               )}
@@ -923,67 +979,79 @@ export function WaterRelayCalculator() {
                 mode2Form.hoseLayout,
                 (key) => setMode2Form((prev) => ({ ...prev, hoseLayout: key })),
                 'mode2',
+                colors.primary,
+                alertPalette.mode2IconBadgeBg,
               )}
 
               {/* Wydajność OCZEKIWANA Q [l/min] */}
-              <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: colors.text }]}>
-                  Wydajność OCZEKIWANA Q [l/min]
-                </Text>
-                <View
-                  style={[
-                    styles.inputBox,
-                    { backgroundColor: colors.surface, borderColor: colors.border },
-                  ]}
-                >
-                  <TextInput
-                    value={mode2Form.flowLpm}
-                    onChangeText={(txt) =>
-                      setMode2Form((prev) => ({
-                        ...prev,
-                        flowLpm: sanitizeUnsignedDecimal(txt),
-                      }))
-                    }
-                    keyboardType="numeric"
-                    placeholder="np. 1000"
-                    placeholderTextColor={colors.textSecondary}
-                    style={[styles.textInput, { color: colors.text }]}
-                    testID="water-mode2-flow-input"
-                  />
-                  <Text style={[styles.inputUnit, { color: colors.textSecondary }]}>l/min</Text>
-                </View>
-                <View style={styles.presetRow}>
-                  {FLOW_PRESETS.map((preset) => {
-                    const active = parseSafeNumber(mode2Form.flowLpm) === preset;
-                    return (
-                      <Pressable
-                        key={preset}
-                        onPress={() =>
-                          setMode2Form((prev) => ({ ...prev, flowLpm: String(preset) }))
-                        }
-                        style={[
-                          styles.presetChip,
-                          {
-                            backgroundColor: active ? colors.primary : colors.surface,
-                            borderColor: active ? colors.primary : colors.border,
-                          },
-                        ]}
-                      >
-                        <Text
+              {renderParamCard(
+                'water-outline',
+                'Wydajność OCZEKIWANA Q [l/min]',
+                undefined,
+                colors.primary,
+                alertPalette.mode2IconBadgeBg,
+                <>
+                  <View
+                    style={[
+                      styles.inputBox,
+                      { backgroundColor: colors.background, borderColor: colors.border },
+                    ]}
+                  >
+                    <TextInput
+                      value={mode2Form.flowLpm}
+                      onChangeText={(txt) =>
+                        setMode2Form((prev) => ({
+                          ...prev,
+                          flowLpm: sanitizeUnsignedDecimal(txt),
+                        }))
+                      }
+                      keyboardType="numeric"
+                      placeholder="np. 1000"
+                      placeholderTextColor={colors.textSecondary}
+                      style={[styles.textInput, { color: colors.text }]}
+                      testID="water-mode2-flow-input"
+                    />
+                    <Text style={[styles.inputUnit, { color: colors.textSecondary }]}>l/min</Text>
+                  </View>
+                  <View style={styles.presetRow}>
+                    {FLOW_PRESETS.map((preset) => {
+                      const active = parseSafeNumber(mode2Form.flowLpm) === preset;
+                      return (
+                        <Pressable
+                          key={preset}
+                          onPress={() =>
+                            setMode2Form((prev) => ({ ...prev, flowLpm: String(preset) }))
+                          }
                           style={[
-                            styles.presetChipText,
-                            { color: active ? '#FFFFFF' : colors.text },
+                            styles.presetChip,
+                            {
+                              backgroundColor: active ? colors.primary : colors.background,
+                              borderColor: active ? colors.primary : colors.border,
+                            },
                           ]}
                         >
-                          {preset}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
+                          <Text
+                            style={[
+                              styles.presetChipText,
+                              { color: active ? '#FFFFFF' : colors.textSecondary },
+                            ]}
+                          >
+                            {preset}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </>,
+              )}
 
-              {renderCommonTailFields(mode2Form, setMode2Form, 'mode2')}
+              {renderCommonTailFields(
+                mode2Form,
+                setMode2Form,
+                'mode2',
+                colors.primary,
+                alertPalette.mode2IconBadgeBg,
+              )}
             </View>
 
             {/* Ostrzeżenia operacyjne */}
@@ -1137,8 +1205,8 @@ const styles = StyleSheet.create({
   },
   accordionBody: {
     borderTopWidth: 1,
-    padding: 14,
-    gap: 14,
+    padding: 12,
+    gap: 12,
   },
   resetBar: {
     flexDirection: 'row',
@@ -1158,24 +1226,44 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   fieldsWrap: {
-    gap: 14,
+    gap: 10,
   },
-  fieldGroup: {
-    gap: 6,
+  paramCard: {
+    borderRadius: 13,
+    borderWidth: 1,
+    padding: 12,
+    gap: 10,
   },
-  fieldLabelRow: {
+  paramHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
   },
+  paramTitleWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+    minWidth: 0,
+  },
+  paramIconBadge: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
   fieldLabel: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '700',
+    flexShrink: 1,
   },
   fieldMeta: {
-    fontSize: 11.5,
-    fontWeight: '500',
+    fontSize: 11,
+    fontWeight: '600',
+    flexShrink: 0,
   },
   chipRow: {
     flexDirection: 'row',
@@ -1220,17 +1308,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 6,
-    marginTop: 2,
   },
   presetChip: {
-    paddingHorizontal: 11,
-    paddingVertical: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: 999,
     borderWidth: 1,
   },
   presetChipText: {
-    fontSize: 12.5,
-    fontWeight: '700',
+    fontSize: 12,
+    fontWeight: '600',
   },
   stepperInputRow: {
     flexDirection: 'row',
@@ -1286,8 +1373,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 12,
+    paddingVertical: 11,
+    borderRadius: 13,
     borderWidth: 1,
     gap: 10,
   },

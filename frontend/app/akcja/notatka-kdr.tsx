@@ -48,10 +48,9 @@ import { exportKdrNote } from '../../src/utils/kdrExport';
 import { deleteLocalPhoto, resolvePhotoDisplayUri, savePhotoToDisk } from '../../src/utils/localPhotoStorage';
 import { fetchWithTimeout } from '../../src/utils/networkTimeout';
 import {
-  applySkConfigChange,
+  ApplySkConfigChangeResult,
   createIncidentId,
   IncidentSyncStatus,
-  inspectSkConfigChange,
   isSkConfigComplete,
   loadSkConnectionConfig,
   loadStoredIncidents,
@@ -72,7 +71,7 @@ import {
   WaterSourcesEditor,
 } from '../../src/components/kdr/KdrSwdFormControls';
 import { KdrTemplatesModal } from '../../src/components/kdr/KdrTemplatesModal';
-import { SkConfigChangeConfirmModal } from '../../src/components/kdr/SkConfigChangeConfirmModal';
+import { SkConnectionModal } from '../../src/components/kdr/SkConnectionModal';
 
 const ACTION_TIME_BUTTONS: { key: ActionTimeKey; label: string; color: string }[] = [
   { key: 'wyjazd', label: 'Wyjazd', color: '#616161' },
@@ -552,10 +551,6 @@ const KdrScreen = () => {
   const [timeModalStep, setTimeModalStep] = useState<'choice' | 'picker'>('choice');
   const [pickerHour, setPickerHour] = useState<number>(new Date().getHours());
   const [pickerMinute, setPickerMinute] = useState<number>(new Date().getMinutes());
-  const [draftSkCode, setDraftSkCode] = useState('');
-  const [draftKdrName, setDraftKdrName] = useState('');
-  const [savingSkConfig, setSavingSkConfig] = useState(false);
-  const [pendingSkChange, setPendingSkChange] = useState<SkConfigChangeAnalysis | null>(null);
   const skConfigRef = useRef<SkConnectionConfig>({ skCode: '', kdrName: '' });
   const incidentIdRef = useRef<string>('');
   const [incidentId, setIncidentId] = useState('');
@@ -565,6 +560,8 @@ const KdrScreen = () => {
   const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const localSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingLocalIncidentRef = useRef<StoredIncident | null>(null);
+  const pendingSyncIncidentRef = useRef<StoredIncident | null>(null);
+  const skipNextAutoSaveRef = useRef<boolean>(false);
   const isMountedRef = useRef(true);
   const skConfigured = isSkConfigComplete(skConfig);
   const [note, setNote] = useState<KdrNote>(createEmptyKdrNote());
@@ -641,6 +638,7 @@ const KdrScreen = () => {
             localSaveTimer.current = null;
           }
           pendingLocalIncidentRef.current = null;
+          pendingSyncIncidentRef.current = null;
 
           const incidents = await loadStoredIncidents();
           if (!active) return;
@@ -1015,200 +1013,125 @@ const KdrScreen = () => {
   };
 
   const openSkModal = () => {
-    setDraftSkCode(skConfig.skCode);
-    setDraftKdrName(skConfig.kdrName);
     setSkModalVisible(true);
   };
 
-  const executeSkConfigChange = async (analysis: SkConfigChangeAnalysis) => {
-    setSavingSkConfig(true);
-    try {
-      // Zatrzymaj ewentualne oczekujące timery auto-zapisu / synchronizacji
-      if (syncTimer.current) {
-        clearTimeout(syncTimer.current);
-        syncTimer.current = null;
-      }
-      if (localSaveTimer.current) {
-        clearTimeout(localSaveTimer.current);
-        localSaveTimer.current = null;
-      }
+  const handleBeforeSkApply = async (analysis: SkConfigChangeAnalysis) => {
+    if (syncTimer.current) {
+      clearTimeout(syncTimer.current);
+      syncTimer.current = null;
+    }
+    if (localSaveTimer.current) {
+      clearTimeout(localSaveTimer.current);
+      localSaveTimer.current = null;
+    }
 
-      if (analysis.kind === 'sk_changed') {
-        // Anuluj niezapisany draft starego SK zanim wyczyścimy pamięć
+    if (analysis.kind === 'sk_changed') {
+      pendingLocalIncidentRef.current = null;
+      pendingSyncIncidentRef.current = null;
+      return;
+    }
+
+    if (analysis.kind === 'kdr_changed') {
+      pendingSyncIncidentRef.current = null;
+      if (pendingLocalIncidentRef.current) {
+        const toFlush = pendingLocalIncidentRef.current;
         pendingLocalIncidentRef.current = null;
-        const result = await applySkConfigChange(
-          analysis.oldConfig,
-          analysis.newConfig,
-          'sk_changed',
-        );
-        if (!isMountedRef.current) return;
-
-        const saved = result.savedConfig;
-        const freshCreatedAt = Date.now();
-        incidentCreatedAtRef.current = freshCreatedAt;
-        isExistingIncidentRef.current = false;
-        setIncidentId(createIncidentId());
-        setNote({ ...createEmptyKdrNote(), createdAt: freshCreatedAt });
-        setSkConfig(saved);
-        setPendingSkChange(null);
-        setSkModalVisible(false);
-        setSyncStatus(isSkConfigComplete(saved) ? 'pending' : 'unconfigured');
-
-        Alert.alert(
-          'Zmieniono kod SK',
-          'Nowy kod SK został zapisany. Notatki z poprzedniego SK zostały usunięte z telefonu i zaplanowane do usunięcia z serwera Firebase. Szablony opisu pozostały bezpieczne.',
-        );
-        return;
-      }
-
-      if (analysis.kind === 'kdr_changed') {
-        // Zapisz bieżącą edytowaną notatkę pod starym configiem, aby objęło ją przeniesienie
-        if (pendingLocalIncidentRef.current) {
-          const toFlush = pendingLocalIncidentRef.current;
-          pendingLocalIncidentRef.current = null;
-          await saveStoredIncident(toFlush);
-        } else if (incidentId && (isExistingIncidentRef.current || hasMeaningfulNoteContent(note))) {
-          const now = Date.now();
-          const createdAt = incidentCreatedAtRef.current;
-          await saveStoredIncident({
-            incidentId,
-            skCode: analysis.oldConfig.skCode || undefined,
-            kdrDisplayName: analysis.oldConfig.kdrName || undefined,
-            note: { ...note, updatedAt: now, createdAt, syncStatus: 'pending' },
-            createdAt,
-            updatedAt: now,
-            syncStatus: 'pending',
-          });
-          isExistingIncidentRef.current = true;
-        }
-
-        const result = await applySkConfigChange(
-          analysis.oldConfig,
-          analysis.newConfig,
-          'kdr_changed',
-        );
-        if (!isMountedRef.current) return;
-
-        const saved = result.savedConfig;
-        setSkConfig(saved);
-        setPendingSkChange(null);
-        setSkModalVisible(false);
-
-        if (!isSkConfigComplete(saved)) {
-          setSyncStatus('unconfigured');
-          Alert.alert(
-            'Zmieniono kryptonim KDR',
-            'Stare kopie notatek zostały usunięte z serwera Firebase. Uzupełnij Kryptonim / KDR, aby ponownie włączyć synchronizację.',
-          );
-          return;
-        }
-
-        if (incidentId) {
-          const updatedIncidents = await loadStoredIncidents();
-          if (!isMountedRef.current) return;
-          const current = updatedIncidents.find((item) => item.incidentId === incidentId);
-          setSyncStatus(current ? current.syncStatus : 'pending');
-        }
-
-        const offlineNote =
-          result.queuedMigrationCount > 0
-            ? ' Notatki oczekujące na sieć przeniosą się automatycznie po odzyskaniu zasięgu.'
-            : '';
-        Alert.alert(
-          'Zmieniono kryptonim KDR',
-          `Nowy kryptonim został zapisany.${offlineNote}`,
-        );
-        return;
-      }
-
-      // Pierwsza konfiguracja lub brak zmian wymagających migracji
-      const result = await applySkConfigChange(
-        analysis.oldConfig,
-        analysis.newConfig,
-        analysis.kind,
-      );
-      if (!isMountedRef.current) return;
-      const saved = result.savedConfig;
-      setSkConfig(saved);
-      setPendingSkChange(null);
-      setSkModalVisible(false);
-
-      if (!isSkConfigComplete(saved)) {
-        setSyncStatus('unconfigured');
-        Alert.alert(
-          'Połączenie z SK',
-          'Uzupełnij oba pola (Kod SK oraz Kryptonim / KDR), aby włączyć wysyłanie notatek do Stanowiska Kierowania.',
-        );
-        return;
-      }
-
-      if (incidentId && (isExistingIncidentRef.current || hasMeaningfulNoteContent(note))) {
+        await saveStoredIncident(toFlush);
+      } else if (incidentId && (isExistingIncidentRef.current || hasMeaningfulNoteContent(note))) {
         const now = Date.now();
         const createdAt = incidentCreatedAtRef.current;
-        const currentIncident: StoredIncident = {
+        await saveStoredIncident({
           incidentId,
-          skCode: saved.skCode,
-          kdrDisplayName: saved.kdrName,
+          skCode: analysis.oldConfig.skCode || undefined,
+          kdrDisplayName: analysis.oldConfig.kdrName || undefined,
           note: { ...note, updatedAt: now, createdAt, syncStatus: 'pending' },
           createdAt,
           updatedAt: now,
           syncStatus: 'pending',
-        };
-        const status = await syncIncidentToSk(currentIncident, saved);
-        if (isMountedRef.current) {
-          setSyncStatus(status);
-        }
-        void syncPendingIncidents(saved);
-      }
-    } catch (error: any) {
-      Alert.alert(
-        'Połączenie z SK',
-        error?.message || 'Nie udało się zapisać ustawień połączenia z SK.',
-      );
-    } finally {
-      if (isMountedRef.current) {
-        setSavingSkConfig(false);
+        });
+        isExistingIncidentRef.current = true;
       }
     }
   };
 
-  const handleSaveSkConfig = async () => {
-    Keyboard.dismiss();
-    setSavingSkConfig(true);
-    try {
-      const hasActiveContent = isExistingIncidentRef.current || hasMeaningfulNoteContent(note);
-      const analysis = await inspectSkConfigChange(
-        {
-          skCode: draftSkCode,
-          kdrName: draftKdrName,
-        },
-        hasActiveContent,
-      );
-      if (!isMountedRef.current) return;
+  const handleSkConfigCompleted = async (result: ApplySkConfigChangeResult) => {
+    if (!isMountedRef.current) return;
+    const saved = result.savedConfig;
 
-      if (analysis.requiresConfirmation) {
-        setSavingSkConfig(false);
-        setSkModalVisible(false);
-        setPendingSkChange(analysis);
+    if (result.kind === 'sk_changed') {
+      const freshCreatedAt = Date.now();
+      incidentCreatedAtRef.current = freshCreatedAt;
+      isExistingIncidentRef.current = false;
+      setIncidentId(createIncidentId());
+      setNote({ ...createEmptyKdrNote(), createdAt: freshCreatedAt });
+      setSkConfig(saved);
+      setSyncStatus(isSkConfigComplete(saved) ? 'pending' : 'unconfigured');
+
+      Alert.alert(
+        'Zmieniono kod SK',
+        'Nowy kod SK został zapisany. Notatki z poprzedniego SK zostały usunięte z telefonu i zaplanowane do usunięcia z serwera Firebase. Szablony opisu pozostały bezpieczne.',
+      );
+      return;
+    }
+
+    setSkConfig(saved);
+
+    if (result.kind === 'kdr_changed') {
+      if (!isSkConfigComplete(saved)) {
+        setSyncStatus('unconfigured');
+        Alert.alert(
+          'Zmieniono kryptonim KDR',
+          'Stare kopie notatek zostały usunięte z serwera Firebase. Uzupełnij Kryptonim / KDR, aby ponownie włączyć synchronizację.',
+        );
         return;
       }
 
-      await executeSkConfigChange(analysis);
-    } catch (error: any) {
-      if (isMountedRef.current) {
-        setSavingSkConfig(false);
-        Alert.alert(
-          'Połączenie z SK',
-          error?.message || 'Nie udało się zapisać ustawień połączenia z SK.',
-        );
+      if (incidentId) {
+        const updatedIncidents = await loadStoredIncidents();
+        if (!isMountedRef.current) return;
+        const current = updatedIncidents.find((item) => item.incidentId === incidentId);
+        setSyncStatus(current ? current.syncStatus : 'pending');
       }
-    }
-  };
 
-  const handleCancelPendingSkChange = () => {
-    if (savingSkConfig) return;
-    setPendingSkChange(null);
-    setSkModalVisible(true);
+      const offlineNote =
+        result.queuedMigrationCount > 0
+          ? ' Notatki oczekujące na sieć przeniosą się automatycznie po odzyskaniu zasięgu.'
+          : '';
+      Alert.alert(
+        'Zmieniono kryptonim KDR',
+        `Nowy kryptonim został zapisany.${offlineNote}`,
+      );
+      return;
+    }
+
+    if (!isSkConfigComplete(saved)) {
+      setSyncStatus('unconfigured');
+      Alert.alert(
+        'Połączenie z SK',
+        'Uzupełnij oba pola (Kod SK oraz Kryptonim / KDR), aby włączyć wysyłanie notatek do Stanowiska Kierowania.',
+      );
+      return;
+    }
+
+    if (incidentId && (isExistingIncidentRef.current || hasMeaningfulNoteContent(note))) {
+      const now = Date.now();
+      const createdAt = incidentCreatedAtRef.current;
+      const currentIncident: StoredIncident = {
+        incidentId,
+        skCode: saved.skCode,
+        kdrDisplayName: saved.kdrName,
+        note: { ...note, updatedAt: now, createdAt, syncStatus: 'pending' },
+        createdAt,
+        updatedAt: now,
+        syncStatus: 'pending',
+      };
+      const status = await syncIncidentToSk(currentIncident, saved);
+      if (isMountedRef.current) {
+        setSyncStatus(status);
+      }
+      void syncPendingIncidents(saved);
+    }
   };
 
   useEffect(() => {
@@ -1228,6 +1151,7 @@ const KdrScreen = () => {
           const preservedCreatedAt = existing.createdAt || existing.note.createdAt || Date.now();
           incidentCreatedAtRef.current = preservedCreatedAt;
           isExistingIncidentRef.current = true;
+          skipNextAutoSaveRef.current = true;
           setIncidentId(existing.incidentId);
           setNote({ ...normalizeKdrNote(existing.note), createdAt: preservedCreatedAt });
           setSyncStatus(isSkConfigComplete(config) ? existing.syncStatus : 'unconfigured');
@@ -1237,7 +1161,7 @@ const KdrScreen = () => {
           isExistingIncidentRef.current = false;
           setIncidentId(createIncidentId());
           setNote({ ...createEmptyKdrNote(), createdAt: initialCreatedAt });
-          setSyncStatus(isSkConfigComplete(config) ? 'pending' : 'unconfigured');
+          setSyncStatus(isSkConfigComplete(config) ? 'synced' : 'unconfigured');
         }
       } else {
         const initialCreatedAt = Date.now();
@@ -1245,13 +1169,14 @@ const KdrScreen = () => {
         isExistingIncidentRef.current = false;
         setIncidentId(createIncidentId());
         setNote({ ...createEmptyKdrNote(), createdAt: initialCreatedAt });
-        setSyncStatus(isSkConfigComplete(config) ? 'pending' : 'unconfigured');
+        setSyncStatus(isSkConfigComplete(config) ? 'synced' : 'unconfigured');
       }
     };
     initialize();
     const unsubscribe = NetInfo.addEventListener((state) => {
-      setIsConnected(Boolean(state.isConnected));
-      if (state.isConnected) {
+      const online = Boolean(state.isConnected) && state.isInternetReachable !== false;
+      setIsConnected(online);
+      if (online) {
         void syncPendingIncidents();
       }
     });
@@ -1259,21 +1184,39 @@ const KdrScreen = () => {
       mounted = false;
       isMountedRef.current = false;
       unsubscribe();
-      if (syncTimer.current) clearTimeout(syncTimer.current);
+      if (syncTimer.current) {
+        clearTimeout(syncTimer.current);
+        syncTimer.current = null;
+      }
       if (localSaveTimer.current) {
         clearTimeout(localSaveTimer.current);
         localSaveTimer.current = null;
       }
-      if (pendingLocalIncidentRef.current) {
-        const toFlush = pendingLocalIncidentRef.current;
-        pendingLocalIncidentRef.current = null;
-        void saveStoredIncident(toFlush);
+      const toFlushLocal = pendingLocalIncidentRef.current;
+      const toFlushSync = pendingSyncIncidentRef.current;
+      pendingLocalIncidentRef.current = null;
+      pendingSyncIncidentRef.current = null;
+
+      if (toFlushLocal || toFlushSync) {
+        const latestSkConfig = skConfigRef.current;
+        void (async () => {
+          if (toFlushLocal) {
+            await saveStoredIncident(toFlushLocal);
+          }
+          if (toFlushSync && isSkConfigComplete(latestSkConfig)) {
+            await syncIncidentToSk(toFlushSync, latestSkConfig);
+          }
+        })();
       }
     };
   }, [requestedIncidentId]);
 
   useEffect(() => {
     if (!skConfigLoaded || !incidentId) return;
+    if (skipNextAutoSaveRef.current) {
+      skipNextAutoSaveRef.current = false;
+      return;
+    }
     if (!isExistingIncidentRef.current && !hasMeaningfulNoteContent(note)) {
       return;
     }
@@ -1307,11 +1250,19 @@ const KdrScreen = () => {
     if (syncTimer.current) clearTimeout(syncTimer.current);
 
     if (!skConfigured) {
+      pendingSyncIncidentRef.current = null;
       setSyncStatus('unconfigured');
       return;
     }
 
+    setSyncStatus('pending');
+    pendingSyncIncidentRef.current = incident;
+
     syncTimer.current = setTimeout(async () => {
+      syncTimer.current = null;
+      if (pendingSyncIncidentRef.current?.updatedAt === incident.updatedAt) {
+        pendingSyncIncidentRef.current = null;
+      }
       try {
         const status = await syncIncidentToSk(incident, skConfig);
         if (isMountedRef.current) {
@@ -1604,16 +1555,35 @@ const KdrScreen = () => {
                 <Ionicons name="create-outline" size={14} color="rgba(255,255,255,0.92)" />
               </View>
               <View style={styles.skHeaderBottomRow}>
-                <View style={styles.syncStatusBadge}>
-                  <Text
-                    style={[
-                      styles.syncStatusText,
-                      { color: skConfigured && isConnected && syncStatus === 'synced' ? '#6FE16F' : '#FFB74D' },
-                    ]}
-                  >
-                    {skConfigured && isConnected && syncStatus === 'synced' ? 'Synchronizacja' : 'Offline'}
-                  </Text>
-                </View>
+                {(() => {
+                  const isOfflineState = !isConnected || syncStatus === 'offline';
+                  const badgeLabel = isOfflineState
+                    ? 'Offline'
+                    : !skConfigured || syncStatus === 'unconfigured'
+                      ? 'Brak SK'
+                      : syncStatus === 'synced'
+                        ? 'Synchronizacja'
+                        : 'Synchronizuje';
+                  const badgeColor = isOfflineState
+                    ? '#FF5252'
+                    : !skConfigured || syncStatus === 'unconfigured'
+                      ? '#FFB74D'
+                      : syncStatus === 'synced'
+                        ? '#6FE16F'
+                        : '#FFB74D';
+                  return (
+                    <View
+                      style={[
+                        styles.syncStatusBadge,
+                        isOfflineState && { backgroundColor: 'rgba(0,0,0,0.45)' },
+                      ]}
+                    >
+                      <Text style={[styles.syncStatusText, { color: badgeColor }]}>
+                        {badgeLabel}
+                      </Text>
+                    </View>
+                  );
+                })()}
                 {!skConfigured ? (
                   <Text style={styles.skConfigureHint} numberOfLines={1}>Dotknij, aby ustawić</Text>
                 ) : null}
@@ -2262,97 +2232,14 @@ const KdrScreen = () => {
           onInsertTemplate={handleInsertTemplateToOpis}
         />
 
-        {/* Modal: Połączenie z SK */}
-        <Modal
+        {/* Modal: Połączenie z SK / KDR + potwierdzenie zmian */}
+        <SkConnectionModal
           visible={skModalVisible}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setSkModalVisible(false)}
-        >
-          <Pressable style={styles.skModalBackdrop} onPress={() => setSkModalVisible(false)}>
-            <Pressable
-              style={[styles.skModalCard, { backgroundColor: colors.card, borderColor: colors.border }]}
-              onPress={(e) => e.stopPropagation()}
-            >
-              <View style={styles.skModalHeader}>
-                <View style={styles.skModalTitleRow}>
-                  <Ionicons name="radio" size={20} color={colors.primary} />
-                  <Text style={[styles.skModalTitle, { color: colors.text }]}>Połączenie z SK</Text>
-                </View>
-                <TouchableOpacity onPress={() => setSkModalVisible(false)} style={styles.skModalClose}>
-                  <Ionicons name="close" size={22} color={colors.textSecondary} />
-                </TouchableOpacity>
-              </View>
-
-              <View style={[styles.skStatusBox, { backgroundColor: colors.background, borderColor: colors.border }]}>
-                <Text style={[styles.skStatusLabel, { color: colors.textSecondary }]}>Aktualny status</Text>
-                <Text style={[styles.skStatusValue, { color: skConfigured ? colors.text : '#F57C00' }]}>
-                  {skConfigured
-                    ? `SK: ${skConfig.skCode} | ${skConfig.kdrName}`
-                    : 'Nie skonfigurowano — dane zapisywane tylko lokalnie'}
-                </Text>
-              </View>
-
-              <View style={styles.fieldWrap}>
-                <Text style={[styles.label, { color: colors.textSecondary }]}>Kod SK / Powiatu</Text>
-                <TextInput
-                  value={draftSkCode}
-                  onChangeText={(value) => setDraftSkCode(value.toUpperCase())}
-                  placeholder="np. SKKP-433-10"
-                  placeholderTextColor={colors.textSecondary}
-                  autoCapitalize="characters"
-                  autoCorrect={false}
-                  style={[styles.input, { color: colors.text, backgroundColor: colors.background, borderColor: colors.border }]}
-                />
-              </View>
-
-              <View style={styles.fieldWrap}>
-                <Text style={[styles.label, { color: colors.textSecondary }]}>Kryptonim / KDR</Text>
-                <TextInput
-                  value={draftKdrName}
-                  onChangeText={setDraftKdrName}
-                  placeholder="np. 433-21 lub 431-21 - asp. Kowalski"
-                  placeholderTextColor={colors.textSecondary}
-                  autoCorrect={false}
-                  style={[styles.input, { color: colors.text, backgroundColor: colors.background, borderColor: colors.border }]}
-                />
-              </View>
-
-              <View style={styles.skModalActions}>
-                <TouchableOpacity
-                  onPress={() => setSkModalVisible(false)}
-                  disabled={savingSkConfig}
-                  style={[styles.skModalBtn, styles.skModalCancelBtn, { borderColor: colors.border }]}
-                >
-                  <Text style={[styles.skModalCancelText, { color: colors.text }]}>Anuluj</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={handleSaveSkConfig}
-                  disabled={savingSkConfig}
-                  style={[styles.skModalBtn, { backgroundColor: colors.primary }]}
-                >
-                  {savingSkConfig ? (
-                    <ActivityIndicator color="#fff" size="small" />
-                  ) : (
-                    <Text style={styles.skModalSaveText}>Zapisz</Text>
-                  )}
-                </TouchableOpacity>
-              </View>
-            </Pressable>
-          </Pressable>
-        </Modal>
-
-        {/* Modal: Potwierdzenie zmiany kodu SK / kryptonimu KDR */}
-        <SkConfigChangeConfirmModal
-          visible={Boolean(pendingSkChange)}
-          analysis={pendingSkChange}
-          loading={savingSkConfig}
-          onCancel={handleCancelPendingSkChange}
-          onConfirm={() => {
-            if (pendingSkChange) {
-              void executeSkConfigChange(pendingSkChange);
-            }
-          }}
+          currentConfig={skConfig}
+          hasUnsavedActiveNote={isExistingIncidentRef.current || hasMeaningfulNoteContent(note)}
+          onClose={() => setSkModalVisible(false)}
+          onBeforeApply={handleBeforeSkApply}
+          onCompleted={handleSkConfigCompleted}
         />
 
         {/* Modal: Zdjęcia z akcji */}

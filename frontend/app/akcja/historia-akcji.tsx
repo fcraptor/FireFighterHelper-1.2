@@ -1,10 +1,24 @@
-import React, { useCallback, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, FlatList, Alert } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  FlatList,
+  Alert,
+  ActivityIndicator,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../src/contexts/ThemeContext';
-import { loadStoredIncidents, deleteStoredIncident, StoredIncident } from '../../src/services/kdrSyncService';
+import {
+  deleteStoredIncident,
+  loadStoredIncidents,
+  StoredIncident,
+  subscribeKdrIncidentsChanged,
+  syncPendingIncidentsDetailed,
+} from '../../src/services/kdrSyncService';
 
 type SortKey = 'time' | 'type' | 'city';
 type SortDirection = 'asc' | 'desc';
@@ -48,10 +62,83 @@ export default function HistoriaAkcjiScreen() {
   const [incidents, setIncidents] = useState<StoredIncident[]>([]);
   const [sortBy, setSortBy] = useState<SortKey>('time');
   const [sortDir, setSortDir] = useState<SortDirection>('desc');
+  const [syncing, setSyncing] = useState(false);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    const unsubscribe = subscribeKdrIncidentsChanged(() => {
+      void loadStoredIncidents().then((list) => {
+        if (isMountedRef.current) setIncidents(list);
+      });
+    });
+    return () => {
+      isMountedRef.current = false;
+      unsubscribe();
+    };
+  }, []);
 
   useFocusEffect(useCallback(() => {
-    loadStoredIncidents().then(setIncidents);
+    void loadStoredIncidents().then((list) => {
+      if (isMountedRef.current) setIncidents(list);
+    });
   }, []));
+
+  const handleManualSync = async () => {
+    if (syncing) return;
+    setSyncing(true);
+    try {
+      const result = await syncPendingIncidentsDetailed();
+      const updatedList = await loadStoredIncidents();
+      if (!isMountedRef.current) return;
+      setIncidents(updatedList);
+
+      if (!result.configured) {
+        Alert.alert(
+          'Synchronizacja z SK',
+          'Skonfiguruj najpierw Kod SK oraz Kryptonim / KDR w Ustawieniach lub Notatce KDR.',
+        );
+        return;
+      }
+
+      if (!result.online) {
+        Alert.alert(
+          'Brak połączenia',
+          'Brak dostępu do internetu. Sprawdź zasięg i spróbuj ponownie.',
+        );
+        return;
+      }
+
+      if (result.failedCount > 0) {
+        Alert.alert(
+          'Synchronizacja niepełna',
+          `Zsynchronizowano: ${result.syncedCount}. Nie udało się wysłać: ${result.failedCount}. Spróbuj ponownie za chwilę.`,
+        );
+        return;
+      }
+
+      if (result.syncedCount > 0 || result.deletedQueuedCount > 0) {
+        const parts: string[] = [];
+        if (result.syncedCount > 0) parts.push(`wysłano notatek: ${result.syncedCount}`);
+        if (result.deletedQueuedCount > 0) parts.push(`usunięto z serwera: ${result.deletedQueuedCount}`);
+        Alert.alert('Zsynchronizowano z SK', `Operacja zakończona (${parts.join(', ')}).`);
+        return;
+      }
+
+      Alert.alert(
+        'Wszystko aktualne',
+        'Wszystkie bieżące notatki są już zsynchronizowane z serwerem SK.',
+      );
+    } catch {
+      if (isMountedRef.current) {
+        Alert.alert('Błąd synchronizacji', 'Nie udało się połączyć z bazą Firebase.');
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setSyncing(false);
+      }
+    }
+  };
 
   const handleSortPress = (key: SortKey) => {
     if (sortBy === key) {
@@ -132,10 +219,35 @@ export default function HistoriaAkcjiScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['left', 'right', 'bottom']}>
-      <TouchableOpacity onPress={() => openIncident('')} style={[styles.newButton, { backgroundColor: colors.primary }]}>
-        <Ionicons name="add-circle" size={24} color="#fff" />
-        <Text style={styles.newButtonText}>Nowa akcja</Text>
-      </TouchableOpacity>
+      <View style={styles.topActionsRow}>
+        <TouchableOpacity
+          onPress={handleManualSync}
+          disabled={syncing}
+          style={[
+            styles.syncButton,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+          testID="history-sync-btn"
+        >
+          {syncing ? (
+            <ActivityIndicator size="small" color={colors.primary} />
+          ) : (
+            <Ionicons name="sync" size={20} color={colors.primary} />
+          )}
+          <Text style={[styles.syncButtonText, { color: colors.text }]} numberOfLines={1}>
+            {syncing ? 'Wysyłanie...' : 'Synchronizuj'}
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={() => openIncident('')}
+          style={[styles.newButton, { backgroundColor: colors.primary }]}
+          testID="history-new-incident-btn"
+        >
+          <Ionicons name="add-circle" size={22} color="#fff" />
+          <Text style={styles.newButtonText} numberOfLines={1}>Nowa akcja</Text>
+        </TouchableOpacity>
+      </View>
 
       <View style={styles.sortBar}>
         <Text style={[styles.sortLabel, { color: colors.textSecondary }]}>Sortuj:</Text>
@@ -178,10 +290,18 @@ export default function HistoriaAkcjiScreen() {
         renderItem={({ item }) => {
           const statusColor = item.syncStatus === 'synced' ? '#2E7D32' : '#F57C00';
           const displayTimestamp = item.createdAt || item.updatedAt;
+          const objectText = (item.note.obiekt || '').trim();
           return (
             <TouchableOpacity onPress={() => openIncident(item.incidentId)} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <View style={styles.cardHeader}>
-                <View style={[styles.typeBadge, { backgroundColor: item.note.incidentType === 'POŻAR' ? '#C8102E' : item.note.incidentType === 'MZ' ? '#1565C0' : '#616161' }]}><Text style={styles.typeText}>{item.note.incidentType}</Text></View>
+                <View style={styles.cardHeaderLeft}>
+                  <View style={[styles.typeBadge, { backgroundColor: item.note.incidentType === 'POŻAR' ? '#C8102E' : item.note.incidentType === 'MZ' ? '#1565C0' : '#616161' }]}><Text style={styles.typeText}>{item.note.incidentType}</Text></View>
+                  {objectText ? (
+                    <Text style={[styles.objectText, { color: colors.text }]} numberOfLines={2}>
+                      {objectText}
+                    </Text>
+                  ) : null}
+                </View>
                 <View style={styles.cardHeaderRight}>
                   <Text style={[styles.date, { color: colors.textSecondary }]}>{formatDate(displayTimestamp)}</Text>
                   <TouchableOpacity
@@ -205,8 +325,11 @@ export default function HistoriaAkcjiScreen() {
 
 const styles = StyleSheet.create({
   container:{flex:1},
-  newButton:{marginHorizontal:16,marginTop:10,marginBottom:10,height:50,borderRadius:12,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8},
-  newButtonText:{color:'#fff',fontSize:16,fontWeight:'800'},
+  topActionsRow:{flexDirection:'row',alignItems:'center',gap:10,marginHorizontal:16,marginTop:10,marginBottom:10},
+  syncButton:{flex:1,height:50,borderRadius:12,borderWidth:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7,paddingHorizontal:10},
+  syncButtonText:{fontSize:15,fontWeight:'700'},
+  newButton:{flex:1,height:50,borderRadius:12,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7,paddingHorizontal:10},
+  newButtonText:{color:'#fff',fontSize:15,fontWeight:'800'},
   sortBar:{flexDirection:'row',alignItems:'center',paddingHorizontal:16,marginBottom:10,gap:8},
   sortLabel:{fontSize:12,fontWeight:'700'},
   sortButtons:{flex:1,flexDirection:'row',gap:6},
@@ -214,10 +337,12 @@ const styles = StyleSheet.create({
   sortBtnText:{fontSize:12,fontWeight:'700'},
   listContent:{paddingHorizontal:16,paddingBottom:24},
   card:{borderWidth:1,borderRadius:14,padding:14,marginBottom:10},
-  cardHeader:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
-  cardHeaderRight:{flexDirection:'row',alignItems:'center',gap:8},
-  typeBadge:{borderRadius:7,paddingHorizontal:9,paddingVertical:5},
+  cardHeader:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8},
+  cardHeaderLeft:{flex:1,flexDirection:'row',alignItems:'center',gap:8,minWidth:0},
+  cardHeaderRight:{flexDirection:'row',alignItems:'center',gap:8,flexShrink:0},
+  typeBadge:{borderRadius:7,paddingHorizontal:9,paddingVertical:5,flexShrink:0},
   typeText:{color:'#fff',fontSize:12,fontWeight:'800'},
+  objectText:{flex:1,fontSize:16,fontWeight:'700'},
   date:{fontSize:12},
   address:{fontSize:16,fontWeight:'700',marginTop:10,marginBottom:8},
   statusRow:{flexDirection:'row',alignItems:'center',gap:7},

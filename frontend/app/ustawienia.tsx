@@ -10,13 +10,8 @@ import {
   ActivityIndicator,
   Platform,
   Linking,
-  Modal,
-  TextInput,
-  KeyboardAvoidingView,
-  Keyboard,
-  Pressable,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
@@ -31,14 +26,12 @@ import {
   formatStorageSize,
 } from '../src/utils/dataService';
 import {
-  applySkConfigChange,
-  inspectSkConfigChange,
+  ApplySkConfigChangeResult,
   isSkConfigComplete,
   loadSkConnectionConfig,
-  SkConfigChangeAnalysis,
   SkConnectionConfig,
 } from '../src/services/kdrSyncService';
-import { SkConfigChangeConfirmModal } from '../src/components/kdr/SkConfigChangeConfirmModal';
+import { SkConnectionModal } from '../src/components/kdr/SkConnectionModal';
 import {
   loadKeepAwakeEnabled,
   saveKeepAwakeEnabled,
@@ -62,7 +55,6 @@ const THEME_OPTIONS: { value: ThemePreference; label: string; icon: keyof typeof
 
 export default function UstawieniaScreen() {
   const { colors, theme, themePreference, setThemePreference } = useTheme();
-  const insets = useSafeAreaInsets();
   const isMountedRef = useRef(true);
 
   useEffect(() => {
@@ -80,10 +72,6 @@ export default function UstawieniaScreen() {
   // KDR / SK connection config
   const [skConfig, setSkConfig] = useState<SkConnectionConfig>({ skCode: '', kdrName: '' });
   const [skModalVisible, setSkModalVisible] = useState(false);
-  const [draftSkCode, setDraftSkCode] = useState('');
-  const [draftKdrName, setDraftKdrName] = useState('');
-  const [savingSk, setSavingSk] = useState(false);
-  const [pendingSkChange, setPendingSkChange] = useState<SkConfigChangeAnalysis | null>(null);
 
   // Keep screen awake during action
   const [keepAwakeAction, setKeepAwakeAction] = useState(false);
@@ -133,80 +121,30 @@ export default function UstawieniaScreen() {
   );
 
   const openSkModal = () => {
-    setDraftSkCode(skConfig.skCode);
-    setDraftKdrName(skConfig.kdrName);
     setSkModalVisible(true);
   };
 
-  const executeSkConfigChange = async (analysis: SkConfigChangeAnalysis) => {
-    setSavingSk(true);
-    try {
-      const result = await applySkConfigChange(
-        analysis.oldConfig,
-        analysis.newConfig,
-        analysis.kind,
+  const handleSkConfigCompleted = (result: ApplySkConfigChangeResult) => {
+    if (!isMountedRef.current) return;
+    setSkConfig(result.savedConfig);
+
+    if (result.kind === 'sk_changed') {
+      Alert.alert(
+        'Zmieniono kod SK',
+        'Nowy kod SK został zapisany. Notatki z poprzedniego SK zostały usunięte z telefonu i zaplanowane do usunięcia z serwera Firebase. Szablony opisu pozostały bezpieczne.',
       );
-      if (!isMountedRef.current) return;
-      setSkConfig(result.savedConfig);
-      setPendingSkChange(null);
-      setSkModalVisible(false);
-
-      if (result.kind === 'sk_changed') {
-        Alert.alert(
-          'Zmieniono kod SK',
-          'Nowy kod SK został zapisany. Notatki z poprzedniego SK zostały usunięte z telefonu i zaplanowane do usunięcia z serwera Firebase. Szablony opisu pozostały bezpieczne.',
-        );
-      } else if (result.kind === 'kdr_changed') {
-        const offlineNote =
-          result.queuedMigrationCount > 0
-            ? ' Notatki oczekujące na sieć przeniosą się automatycznie po odzyskaniu zasięgu.'
-            : '';
-        Alert.alert(
-          'Zmieniono kryptonim KDR',
-          `Nowy kryptonim został zapisany.${offlineNote}`,
-        );
-      } else {
-        Alert.alert('Zapisano', 'Ustawienia połączenia z SK zostały zapisane.');
-      }
-    } catch {
-      Alert.alert('Błąd', 'Nie udało się zapisać ustawień połączenia z SK.');
-    } finally {
-      if (isMountedRef.current) {
-        setSavingSk(false);
-      }
+    } else if (result.kind === 'kdr_changed') {
+      const offlineNote =
+        result.queuedMigrationCount > 0
+          ? ' Notatki oczekujące na sieć przeniosą się automatycznie po odzyskaniu zasięgu.'
+          : '';
+      Alert.alert(
+        'Zmieniono kryptonim KDR',
+        `Nowy kryptonim został zapisany.${offlineNote}`,
+      );
+    } else {
+      Alert.alert('Zapisano', 'Ustawienia połączenia z SK zostały zapisane.');
     }
-  };
-
-  const handleSaveSkConfig = async () => {
-    Keyboard.dismiss();
-    setSavingSk(true);
-    try {
-      const analysis = await inspectSkConfigChange({
-        skCode: draftSkCode,
-        kdrName: draftKdrName,
-      });
-      if (!isMountedRef.current) return;
-
-      if (analysis.requiresConfirmation) {
-        setSavingSk(false);
-        setSkModalVisible(false);
-        setPendingSkChange(analysis);
-        return;
-      }
-
-      await executeSkConfigChange(analysis);
-    } catch {
-      if (isMountedRef.current) {
-        setSavingSk(false);
-        Alert.alert('Błąd', 'Nie udało się zapisać ustawień połączenia z SK.');
-      }
-    }
-  };
-
-  const handleCancelPendingSkChange = () => {
-    if (savingSk) return;
-    setPendingSkChange(null);
-    setSkModalVisible(true);
   };
 
   const handleToggleKeepAwake = async (nextVal: boolean) => {
@@ -661,109 +599,12 @@ export default function UstawieniaScreen() {
         </View>
       </ScrollView>
 
-      {/* Modal: Konfiguracja SK i Kryptonimu KDR */}
-      <Modal
+      {/* Modal: Konfiguracja SK / KDR + potwierdzenie zmian */}
+      <SkConnectionModal
         visible={skModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setSkModalVisible(false)}
-        statusBarTranslucent
-      >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={styles.modalOverlay}
-        >
-          <Pressable style={styles.modalBackdrop} onPress={() => setSkModalVisible(false)} />
-          <View
-            style={[
-              styles.modalCard,
-              {
-                backgroundColor: colors.card,
-                borderColor: colors.border,
-                marginBottom: Math.max(16, insets.bottom),
-              },
-            ]}
-          >
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.text }]}>
-                Połączenie z SK / KDR
-              </Text>
-              <TouchableOpacity onPress={() => setSkModalVisible(false)} hitSlop={8}>
-                <Ionicons name="close" size={24} color={colors.textSecondary} />
-              </TouchableOpacity>
-            </View>
-
-            <Text style={[styles.modalSubtitle, { color: colors.textSecondary }]}>
-              Dane służą do synchronizacji Notatki z akcji KDR z panelem Stanowiska Kierowania.
-            </Text>
-
-            <Text style={[styles.inputLabel, { color: colors.text }]}>Kod SK / Powiatu</Text>
-            <TextInput
-              value={draftSkCode}
-              onChangeText={setDraftSkCode}
-              placeholder="np. SKKP-433-10"
-              placeholderTextColor={colors.textSecondary}
-              autoCapitalize="characters"
-              style={[
-                styles.input,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                  color: colors.text,
-                },
-              ]}
-            />
-
-            <Text style={[styles.inputLabel, { color: colors.text }]}>Kryptonim / KDR</Text>
-            <TextInput
-              value={draftKdrName}
-              onChangeText={setDraftKdrName}
-              placeholder="np. 433-21 lub 433-21 - asp. Kowalski"
-              placeholderTextColor={colors.textSecondary}
-              style={[
-                styles.input,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                  color: colors.text,
-                },
-              ]}
-            />
-
-            <View style={styles.modalActions}>
-              <TouchableOpacity
-                style={[styles.modalBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
-                onPress={() => setSkModalVisible(false)}
-              >
-                <Text style={[styles.modalBtnText, { color: colors.text }]}>Anuluj</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.modalBtn, { backgroundColor: colors.primary, borderColor: colors.primary }]}
-                onPress={handleSaveSkConfig}
-                disabled={savingSk}
-              >
-                {savingSk ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <Text style={[styles.modalBtnText, { color: '#FFFFFF' }]}>Zapisz</Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
-
-      {/* Modal: Potwierdzenie zmiany kodu SK / kryptonimu KDR */}
-      <SkConfigChangeConfirmModal
-        visible={Boolean(pendingSkChange)}
-        analysis={pendingSkChange}
-        loading={savingSk}
-        onCancel={handleCancelPendingSkChange}
-        onConfirm={() => {
-          if (pendingSkChange) {
-            void executeSkConfigChange(pendingSkChange);
-          }
-        }}
+        currentConfig={skConfig}
+        onClose={() => setSkModalVisible(false)}
+        onCompleted={handleSkConfigCompleted}
       />
 
       {/* Dialog aktualizacji */}
@@ -940,70 +781,5 @@ const styles = StyleSheet.create({
   brandNoteText: {
     fontSize: 12,
     lineHeight: 18,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
-    justifyContent: 'center',
-    padding: 20,
-  },
-  modalBackdrop: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  modalCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 20,
-    elevation: 6,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 6,
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  modalSubtitle: {
-    fontSize: 13,
-    lineHeight: 18,
-    marginBottom: 14,
-  },
-  inputLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    marginBottom: 6,
-    marginTop: 6,
-  },
-  input: {
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-    fontSize: 15,
-    marginBottom: 6,
-  },
-  modalActions: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 14,
-  },
-  modalBtn: {
-    flex: 1,
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingVertical: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalBtnText: {
-    fontSize: 15,
-    fontWeight: '700',
   },
 });
