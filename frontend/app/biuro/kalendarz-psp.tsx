@@ -7,10 +7,11 @@ import {
   ScrollView,
   Alert,
   Modal,
+  BackHandler,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -71,6 +72,23 @@ export default function KalendarzPspScreen() {
 
   const exportRef = useRef<View>(null);
   const noteModalTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const handleGoBackToBiuro = useCallback(() => {
+    router.dismissTo('/biuro' as any);
+  }, [router]);
+
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (exportVisible || photoVisible || noteVisible || pickerVisible || sheetVisible) {
+          return false;
+        }
+        handleGoBackToBiuro();
+        return true;
+      });
+      return () => sub.remove();
+    }, [exportVisible, photoVisible, noteVisible, pickerVisible, sheetVisible, handleGoBackToBiuro]),
+  );
 
   useEffect(() => {
     return () => {
@@ -238,7 +256,10 @@ export default function KalendarzPspScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
       {/* Górny czerwony nagłówek */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.headerBackBtn}>
+        <TouchableOpacity
+          onPress={handleGoBackToBiuro}
+          style={styles.headerBackBtn}
+        >
           <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
         </TouchableOpacity>
 

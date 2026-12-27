@@ -13,6 +13,7 @@ import {
   Modal,
   TextInput,
   KeyboardAvoidingView,
+  Keyboard,
   Pressable,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -30,11 +31,14 @@ import {
   formatStorageSize,
 } from '../src/utils/dataService';
 import {
+  applySkConfigChange,
+  inspectSkConfigChange,
   isSkConfigComplete,
   loadSkConnectionConfig,
-  saveSkConnectionConfig,
+  SkConfigChangeAnalysis,
   SkConnectionConfig,
 } from '../src/services/kdrSyncService';
+import { SkConfigChangeConfirmModal } from '../src/components/kdr/SkConfigChangeConfirmModal';
 import {
   loadKeepAwakeEnabled,
   saveKeepAwakeEnabled,
@@ -79,6 +83,7 @@ export default function UstawieniaScreen() {
   const [draftSkCode, setDraftSkCode] = useState('');
   const [draftKdrName, setDraftKdrName] = useState('');
   const [savingSk, setSavingSk] = useState(false);
+  const [pendingSkChange, setPendingSkChange] = useState<SkConfigChangeAnalysis | null>(null);
 
   // Keep screen awake during action
   const [keepAwakeAction, setKeepAwakeAction] = useState(false);
@@ -133,21 +138,75 @@ export default function UstawieniaScreen() {
     setSkModalVisible(true);
   };
 
-  const handleSaveSkConfig = async () => {
+  const executeSkConfigChange = async (analysis: SkConfigChangeAnalysis) => {
     setSavingSk(true);
     try {
-      const saved = await saveSkConnectionConfig({
-        skCode: draftSkCode,
-        kdrName: draftKdrName,
-      });
-      setSkConfig(saved);
+      const result = await applySkConfigChange(
+        analysis.oldConfig,
+        analysis.newConfig,
+        analysis.kind,
+      );
+      if (!isMountedRef.current) return;
+      setSkConfig(result.savedConfig);
+      setPendingSkChange(null);
       setSkModalVisible(false);
-      Alert.alert('Zapisano', 'Ustawienia połączenia z SK zostały zapisane.');
+
+      if (result.kind === 'sk_changed') {
+        Alert.alert(
+          'Zmieniono kod SK',
+          'Nowy kod SK został zapisany. Notatki z poprzedniego SK zostały usunięte z telefonu i zaplanowane do usunięcia z serwera Firebase. Szablony opisu pozostały bezpieczne.',
+        );
+      } else if (result.kind === 'kdr_changed') {
+        const offlineNote =
+          result.queuedMigrationCount > 0
+            ? ' Notatki oczekujące na sieć przeniosą się automatycznie po odzyskaniu zasięgu.'
+            : '';
+        Alert.alert(
+          'Zmieniono kryptonim KDR',
+          `Nowy kryptonim został zapisany.${offlineNote}`,
+        );
+      } else {
+        Alert.alert('Zapisano', 'Ustawienia połączenia z SK zostały zapisane.');
+      }
     } catch {
       Alert.alert('Błąd', 'Nie udało się zapisać ustawień połączenia z SK.');
     } finally {
-      setSavingSk(false);
+      if (isMountedRef.current) {
+        setSavingSk(false);
+      }
     }
+  };
+
+  const handleSaveSkConfig = async () => {
+    Keyboard.dismiss();
+    setSavingSk(true);
+    try {
+      const analysis = await inspectSkConfigChange({
+        skCode: draftSkCode,
+        kdrName: draftKdrName,
+      });
+      if (!isMountedRef.current) return;
+
+      if (analysis.requiresConfirmation) {
+        setSavingSk(false);
+        setSkModalVisible(false);
+        setPendingSkChange(analysis);
+        return;
+      }
+
+      await executeSkConfigChange(analysis);
+    } catch {
+      if (isMountedRef.current) {
+        setSavingSk(false);
+        Alert.alert('Błąd', 'Nie udało się zapisać ustawień połączenia z SK.');
+      }
+    }
+  };
+
+  const handleCancelPendingSkChange = () => {
+    if (savingSk) return;
+    setPendingSkChange(null);
+    setSkModalVisible(true);
   };
 
   const handleToggleKeepAwake = async (nextVal: boolean) => {
@@ -693,6 +752,19 @@ export default function UstawieniaScreen() {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+
+      {/* Modal: Potwierdzenie zmiany kodu SK / kryptonimu KDR */}
+      <SkConfigChangeConfirmModal
+        visible={Boolean(pendingSkChange)}
+        analysis={pendingSkChange}
+        loading={savingSk}
+        onCancel={handleCancelPendingSkChange}
+        onConfirm={() => {
+          if (pendingSkChange) {
+            void executeSkConfigChange(pendingSkChange);
+          }
+        }}
+      />
 
       {/* Dialog aktualizacji */}
       <AppUpdateDialog

@@ -90,7 +90,7 @@
   <main>
     <h1>Polityka Prywatności aplikacji FireFighter Helper</h1>
     <div class="meta">
-      <strong>Data ostatniej aktualizacji:</strong> 26 grudnia 2026 r.<br />
+      <strong>Data ostatniej aktualizacji:</strong> 27 grudnia 2026 r.<br />
       <strong>Aplikacja:</strong> FireFighter Helper (<code>com.firefighter.helper</code>)<br />
       <strong>Kontakt:</strong> <a href="mailto:pomocnik.strazaka@gmail.com">pomocnik.strazaka@gmail.com</a>
     </div>
@@ -132,7 +132,9 @@
       <li>Bez wpisania Kodu SK i Kryptonimu żadna notatka nie jest wysyłana poza urządzenie.</li>
       <li>Do bazy Firebase nie są wysyłane zdjęcia ani numery PESEL.</li>
       <li>Użytkownik nie powinien wpisywać w polach opisowych danych osobowych osób trzecich (np. numerów PESEL).</li>
-      <li>Usunięcie notatki w historii aplikacji usuwa wpis lokalnie oraz wysyła żądanie jego usunięcia z Firebase.</li>
+      <li>Usunięcie notatki w historii aplikacji usuwa wpis lokalnie oraz z bazy Firebase (w trybie offline żądanie usunięcia jest kolejkowane i wykonywane po odzyskaniu sieci).</li>
+      <li>Zmiana kryptonimu KDR przenosi notatki z ostatnich 6 miesięcy na nowy kryptonim i usuwa stare kopie z Firebase; zmiana kodu SK usuwa notatki z poprzedniego SK z serwera i urządzenia (szablony opisu pozostają lokalnie).</li>
+      <li>Notatki w bazie Firebase są <strong>automatycznie usuwane z serwera po 6 miesiącach (180 dniach)</strong> od ostatniej aktualizacji.</li>
     </ul>
 
     <h2>3. Uprawnienia urządzenia i cel ich wykorzystania</h2>
@@ -157,7 +159,7 @@
     <ul>
       <li>Komunikacja sieciowa odbywa się szyfrowanym protokołem HTTPS (pojedyncze zewnętrzne linki z zasobów publicznych bez SSL otwierane są w przeglądarce systemowej).</li>
       <li>Wszystkie dane lokalne można usunąć w Ustawieniach aplikacji lub poprzez odinstalowanie aplikacji.</li>
-      <li>Usunięcie danych z opcjonalnej synchronizacji KDR jest możliwe z poziomu historii notatek w aplikacji lub po kontakcie na adres <a href="mailto:pomocnik.strazaka@gmail.com">pomocnik.strazaka@gmail.com</a> (z podaniem Kodu SK i Kryptonimu KDR).</li>
+      <li>Dane tekstowe w opcjonalnej synchronizacji KDR są <strong>automatycznie usuwane z serwera Firebase po 6 miesiącach (180 dniach)</strong>. Można je też usunąć wcześniej z poziomu historii notatek w aplikacji, przy zmianie kodu SK lub po kontakcie na adres <a href="mailto:pomocnik.strazaka@gmail.com">pomocnik.strazaka@gmail.com</a> (z podaniem Kodu SK i Kryptonimu KDR).</li>
     </ul>
 
     <h2>6. Prawa użytkownika (RODO)</h2>

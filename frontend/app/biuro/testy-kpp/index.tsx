@@ -66,14 +66,18 @@ export default function TestyKppHomeScreen() {
     };
   }, [pdfUrl, resolvePdfLinkFromSheets]);
 
+  const handleGoBack = useCallback(() => {
+    router.dismissTo('/biuro' as any);
+  }, [router]);
+
   useFocusEffect(
     useCallback(() => {
       const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-        router.back();
+        handleGoBack();
         return true;
       });
       return () => sub.remove();
-    }, [router]),
+    }, [handleGoBack]),
   );
 
   const handleOpenPdf = async () => {
@@ -114,7 +118,7 @@ export default function TestyKppHomeScreen() {
       {/* Header */}
       <View style={[styles.header, { backgroundColor: palette.headerBg }]}>
         <TouchableOpacity
-          onPress={() => router.back()}
+          onPress={handleGoBack}
           style={styles.backBtn}
           hitSlop={8}
           accessibilityLabel="Wróć"

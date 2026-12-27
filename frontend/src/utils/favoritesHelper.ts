@@ -112,63 +112,77 @@ export function getFavoriteVisual(
 
 export function navigateToFavorite(
   item: FavoriteItem,
-  router: { push: (href: any) => void },
+  router: { push: (href: any, options?: { withAnchor?: boolean }) => void },
 ): void {
+  const navOptions = { withAnchor: true };
+
   switch (item.type) {
     case 'category': {
       const categoryKey = item.id.replace(/^category-/, '');
-      router.push(`/akcja/szybki-pomocnik/${categoryKey}`);
+      router.push(`/akcja/szybki-pomocnik/${categoryKey}`, navOptions);
       break;
     }
     case 'card': {
       if (item.category && item.cardKey) {
         const catKey = item.id.split('-')[1];
-        router.push({
-          pathname: `/akcja/szybki-pomocnik/${catKey}`,
-          params: { tab: item.cardKey },
-        });
+        router.push(
+          {
+            pathname: `/akcja/szybki-pomocnik/${catKey}`,
+            params: { tab: item.cardKey },
+          },
+          navOptions,
+        );
       }
       break;
     }
     case 'procedure': {
       if (item.pdfLink) {
-        router.push({
-          pathname: '/akcja/pdf-viewer',
-          params: { url: item.pdfLink, title: item.title },
-        });
+        router.push(
+          {
+            pathname: '/akcja/pdf-viewer',
+            params: { url: item.pdfLink, title: item.title },
+          },
+          navOptions,
+        );
       }
       break;
     }
     case 'biuro': {
       if (isTestyKppBiuroItem(item.id.replace(/^biuro-/, ''), item.title)) {
-        router.push({
-          pathname: '/biuro/testy-kpp',
-          params: {
-            pdfUrl: item.pdfLink || '',
-            pdfTitle: item.title || 'Testy KPP',
+        router.push(
+          {
+            pathname: '/biuro/testy-kpp',
+            params: {
+              pdfUrl: item.pdfLink || '',
+              pdfTitle: item.title || 'Testy KPP',
+            },
           },
-        });
+          navOptions,
+        );
         break;
       }
       if (item.pdfLink) {
-        router.push({
-          pathname: '/biuro/pdf-viewer',
-          params: { url: item.pdfLink, title: item.title },
-        });
+        router.push(
+          {
+            pathname: '/biuro/pdf-viewer',
+            params: { url: item.pdfLink, title: item.title },
+          },
+          navOptions,
+        );
       }
       break;
     }
     case 'biuro-baza-wiedzy':
-      router.push(item.route || '/biuro/baza-wiedzy');
+      router.push(item.route || '/biuro/baza-wiedzy', navOptions);
       break;
     case 'biuro-kalendarz':
-      router.push(item.route || '/biuro/kalendarz-psp');
+      router.push(item.route || '/biuro/kalendarz-psp', navOptions);
       break;
     case 'akcja-karty-ratownicze':
-      router.push(item.route || '/akcja/karty-ratownicze');
+      router.push(item.route || '/akcja/karty-ratownicze', navOptions);
       break;
     case 'akcja-notatka-kdr':
-      router.push(item.route || '/akcja/historia-akcji');
+      router.push(item.route || '/akcja/historia-akcji', navOptions);
       break;
   }
 }

@@ -1,6 +1,6 @@
 # Polityka Prywatności aplikacji FireFighter Helper
 
-**Data ostatniej aktualizacji:** 26 grudnia 2026 r.  
+**Data ostatniej aktualizacji:** 27 grudnia 2026 r.  
 **Nazwa aplikacji:** FireFighter Helper (`com.firefighter.helper`)  
 **Kontakt w sprawach prywatności:** pomocnik.strazaka@gmail.com
 
@@ -40,7 +40,9 @@ Jeżeli użytkownik **samodzielnie i dobrowolnie** skonfiguruje w aplikacji **Ko
 - Synchronizacja jest całkowicie opcjonalna — bez wpisania Kodu SK i Kryptonimu wszystkie notatki pozostają wyłącznie na telefonie.
 - Do bazy Firebase **nie są wysyłane zdjęcia** ani **numery PESEL**.
 - Użytkownik nie powinien wpisywać w polach opisowych notatki wrażliwych danych osobowych osób trzecich (w szczególności numerów PESEL ani danych medycznych identyfikujących konkretną osobę).
-- Usunięcie notatki w historii aplikacji powoduje jej usunięcie z urządzenia oraz (przy dostępnym połączeniu z internetem) wysłanie żądania usunięcia rekordu z bazy Firebase.
+- Usunięcie notatki w historii aplikacji powoduje jej usunięcie z urządzenia oraz z bazy Firebase (w trybie offline żądanie usunięcia jest kolejkowane i wykonywane automatycznie po odzyskaniu połączenia z internetem).
+- Zmiana kryptonimu KDR przenosi notatki z ostatnich 6 miesięcy pod nowy kryptonim i usuwa stare kopie z Firebase; zmiana kodu SK usuwa notatki z poprzedniego SK zarówno z serwera Firebase, jak i z urządzenia (własne szablony opisu pozostają lokalnie w telefonie).
+- Notatki zsynchronizowane z bazą Firebase są **automatycznie usuwane z serwera po upływie 6 miesięcy (180 dni)** od ostatniej aktualizacji.
 
 ---
 
@@ -82,7 +84,7 @@ Usługodawcy zewnętrzni przetwarzają ruch sieciowy (m.in. adres IP urządzenia
 ## 6. Okres przechowywania i usuwanie danych
 
 - Dane przechowywane lokalnie na urządzeniu pozostają na nim do momentu ich usunięcia przez użytkownika (np. opcja **Wyczyść pamięć podręczną** w Ustawieniach, usunięcie pojedynczych notatek/zdjęć/wpisów kalendarza lub odinstalowanie aplikacji).
-- Dane tekstowe wysłane dobrowolnie do Firebase w ramach Notatki KDR można usunąć bezpośrednio z poziomu historii notatek w aplikacji lub zgłaszając żądanie usunięcia na adres e-mail: **pomocnik.strazaka@gmail.com** (podając Kod SK i Kryptonim KDR).
+- Dane tekstowe wysłane dobrowolnie do Firebase w ramach Notatki KDR są **automatycznie usuwane z serwera po 6 miesiącach (180 dniach)** od ostatniej aktualizacji. Można je też usunąć wcześniej — bezpośrednio z poziomu historii notatek w aplikacji, przy zmianie kodu SK lub zgłaszając żądanie usunięcia na adres e-mail: **pomocnik.strazaka@gmail.com** (podając Kod SK i Kryptonim KDR).
 
 ---
 

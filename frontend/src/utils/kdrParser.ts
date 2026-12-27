@@ -332,10 +332,33 @@ export const parseKdrDictation = (originalText: string, base: KdrNote): ParseRes
     if (val) mergeParsed(note, 'liczbaKondygnacji', val, touched);
   }
 
+  const pradyWodyMatch = findFirstAffirmativeMatch(p.pradyWody, clauses);
+  if (pradyWodyMatch) {
+    const val = pradyWodyMatch[1] || pradyWodyMatch[2];
+    if (val && Number(val) > 0) mergeParsed(note, 'pradyWody', val, touched);
+  }
+
+  const pradyProszkuMatch = findFirstAffirmativeMatch(p.pradyProszku, clauses);
+  if (pradyProszkuMatch) {
+    const val = pradyProszkuMatch[1] || pradyProszkuMatch[2];
+    if (val && Number(val) > 0) mergeParsed(note, 'pradyProszku', val, touched);
+  }
+
+  const pradyPianyMatch = findFirstAffirmativeMatch(p.pradyPiany, clauses);
+  if (pradyPianyMatch) {
+    const val = pradyPianyMatch[1] || pradyPianyMatch[2];
+    if (val && Number(val) > 0) mergeParsed(note, 'pradyPiany', val, touched);
+  }
+
   const prady = findFirstAffirmativeMatch(p.liczbaPradow, clauses);
   if (prady) {
     const val = prady[1] || prady[2];
-    if (val && Number(val) > 0) mergeParsed(note, 'liczbaPradow', val, touched);
+    if (val && Number(val) > 0) {
+      mergeParsed(note, 'liczbaPradow', val, touched);
+      if (!note.pradyWody && !note.pradyProszku && !note.pradyPiany) {
+        mergeParsed(note, 'pradyWody', val, touched);
+      }
+    }
   }
 
   const woda = findFirstAffirmativeMatch(p.zuzycieWody, clauses);
@@ -494,13 +517,53 @@ export const parseKdrDictation = (originalText: string, base: KdrNote): ParseRes
     }
   }
 
+  if (!note.manuallyEdited.rodzajBudynku) {
+    const found = Object.entries(maps.rodzajBudynku)
+      .filter(([, pattern]) => hasAffirmativeMatch(pattern as RegExp, clauses))
+      .map(([label]) => label);
+    if (found.length) {
+      mergeParsed(note, 'rodzajBudynku', Array.from(new Set([...(note.rodzajBudynku || []), ...found])), touched);
+    }
+  }
+
   if (!note.manuallyEdited.zrodlaWody) {
     const found = Object.entries(maps.zrodlaWody)
       .filter(([, pattern]) => hasAffirmativeMatch(pattern as RegExp, clauses))
       .map(([label]) => label);
     if (found.length) {
       mergeParsed(note, 'zrodlaWody', Array.from(new Set([...note.zrodlaWody, ...found])), touched);
+      if (!note.manuallyEdited.zrodlaWodyIlosc && note.zuzycieWody) {
+        const nextIlosc = { ...(note.zrodlaWodyIlosc || {}) };
+        for (const src of found) {
+          if (!nextIlosc[src]) {
+            nextIlosc[src] = note.zuzycieWody;
+          }
+        }
+        mergeParsed(note, 'zrodlaWodyIlosc', nextIlosc, touched);
+      }
     }
+  }
+
+  const parsedJop = extractPodmiotyCounts(
+    linguisticText,
+    clauses,
+    maps.jop as Record<string, RegExp>,
+  );
+
+  if (!note.manuallyEdited.jopPojazdy && Object.keys(parsedJop.vehicles).length > 0) {
+    const next = { ...(note.jopPojazdy || {}) };
+    for (const [label, count] of Object.entries(parsedJop.vehicles)) {
+      next[label] = count;
+    }
+    mergeParsed(note, 'jopPojazdy', next, touched);
+  }
+
+  if (!note.manuallyEdited.jopOsoby && Object.keys(parsedJop.persons).length > 0) {
+    const next = { ...(note.jopOsoby || {}) };
+    for (const [label, count] of Object.entries(parsedJop.persons)) {
+      next[label] = count;
+    }
+    mergeParsed(note, 'jopOsoby', next, touched);
   }
 
   const parsedPodmioty = extractPodmiotyCounts(

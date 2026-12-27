@@ -51,7 +51,9 @@ const PRIVACY_SECTIONS: PrivacySection[] = [
       'Bez wpisania Kodu SK i Kryptonimu żadna notatka nie opuszcza urządzenia.',
       'Do Firebase nie są wysyłane zdjęcia ani numery PESEL.',
       'W polach opisowych nie należy wpisywać danych osobowych osób trzecich (np. PESEL).',
-      'Usunięcie notatki w historii aplikacji usuwa wpis lokalnie i wysyła żądanie usunięcia z Firebase.',
+      'Usunięcie notatki w historii aplikacji usuwa wpis lokalnie i z Firebase (w trybie offline usunięcie wykona się po odzyskaniu sieci).',
+      'Zmiana kryptonimu KDR przenosi notatki (z ostatnich 6 mies.) i usuwa stare kopie z Firebase; zmiana kodu SK usuwa notatki poprzedniego SK z serwera i telefonu (szablony opisu pozostają bezpieczne).',
+      'Notatki w bazie Firebase są automatycznie usuwane z serwera po 6 miesiącach (180 dniach) od ostatniej aktualizacji.',
     ],
   },
   {
@@ -77,7 +79,7 @@ const PRIVACY_SECTIONS: PrivacySection[] = [
   },
   {
     title: '6. Usuwanie danych i prawa użytkownika (RODO)',
-    body: 'Wszystkie dane lokalne możesz usunąć w Ustawieniach lub odinstalowując aplikację. W sprawach dotyczących danych z opcjonalnej synchronizacji KDR (dostęp, sprostowanie, usunięcie) skontaktuj się pod adresem: pomocnik.strazaka@gmail.com (podając Kod SK i Kryptonim KDR). Przysługuje Ci również prawo skargi do Prezesa UODO.',
+    body: 'Wszystkie dane lokalne możesz usunąć w Ustawieniach lub odinstalowując aplikację. Dane z opcjonalnej synchronizacji KDR są automatycznie usuwane z serwera Firebase po 6 miesiącach (180 dniach) i można je też usunąć wcześniej w aplikacji lub pisząc na: pomocnik.strazaka@gmail.com (podając Kod SK i Kryptonim KDR). Przysługuje Ci również prawo skargi do Prezesa UODO.',
   },
   {
     title: '7. Charakter pomocniczy',
@@ -154,7 +156,7 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ visible,
               i Kalendarz PSP pozostają wyłącznie na Twoim urządzeniu.
             </Text>
             <Text style={[styles.metaText, { color: colors.textSecondary }]}>
-              Aktualizacja: 26.12.2026 • Kontakt: pomocnik.strazaka@gmail.com
+              Aktualizacja: 27.12.2026 • Kontakt: pomocnik.strazaka@gmail.com
             </Text>
           </View>
 

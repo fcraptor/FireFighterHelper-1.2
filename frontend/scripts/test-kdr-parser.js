@@ -50,7 +50,7 @@ function test(name, fn) {
   passed += 1;
 }
 
-// --- 1. Podstawowy meldunek pożarowy (brak regresji) ---
+// --- 1. Podstawowy meldunek pożarowy (brak regresji + nowe pola SWD) ---
 test('Pożar domu jednorodzinnego z pełnymi parametrami', () => {
   const note = runParse(
     'Pożar mały domu jednorodzinnego, ul. Polna 14, obiekt budynek mieszkalny, właściciel Jan Kowalski, ' +
@@ -70,6 +70,7 @@ test('Pożar domu jednorodzinnego z pełnymi parametrami', () => {
   assert.deepStrictEqual(note.wymiaryObiektu, { dl: '10', szer: '8', wys: '6' });
   assert.strictEqual(note.liczbaKondygnacji, '2');
   assert.strictEqual(note.liczbaPradow, '2');
+  assert.strictEqual(note.pradyWody, '2');
   assert.strictEqual(note.zuzycieWody, '3');
   assert.strictEqual(note.zuzyciePiany, '20');
   assert.strictEqual(note.straty, '50');
@@ -77,8 +78,8 @@ test('Pożar domu jednorodzinnego z pełnymi parametrami', () => {
   assert.strictEqual(note.uratowaneMienie, '400');
   assert.strictEqual(note.pozostalePodmioty['Policja'], '1');
   assert.strictEqual(note.pozostalePodmiotyOsoby['Policja'], '3');
-  assert.strictEqual(note.pozostalePodmioty['ZRM'], '1');
-  assert.strictEqual(note.pozostalePodmiotyOsoby['ZRM'], '2');
+  assert.strictEqual(note.pozostalePodmioty['Pog. ratunkowe'], '1');
+  assert.strictEqual(note.pozostalePodmiotyOsoby['Pog. ratunkowe'], '2');
 });
 
 // --- 2. Zaprzeczenia: AF vs POŻAR ---
@@ -87,31 +88,32 @@ test('Nie stwierdzono pożaru, alarm fałszywy -> AF', () => {
   assert.strictEqual(note.incidentType, 'AF');
 });
 
-test('Brak pożaru, zalało piwnicę -> MZ + opady deszczu + piwnice', () => {
+test('Brak pożaru, zalało piwnicę -> MZ + Opady deszczu + 1. piwnice', () => {
   const note = runParse('Brak pożaru, zalało piwnicę w domu jednorodzinnym.');
   assert.strictEqual(note.incidentType, 'MZ');
-  assert.ok(note.podrodzajeMz.includes('opady deszczu'));
-  assert.ok(note.miejscaDzialan.includes('Wewnątrz obiektów w piwnicach'));
+  assert.ok(note.podrodzajeMz.includes('Opady deszczu'));
+  assert.ok(note.miejscaDzialan.includes('1. Wewnątrz obiektów w piwnicach'));
 });
 
-test('Pożaru nie stwierdzono, wyciekł olej z samochodu -> MZ + ekologiczne', () => {
+test('Pożaru nie stwierdzono, wyciekł olej z samochodu -> MZ + Ekologiczne', () => {
   const note = runParse('Pożaru nie stwierdzono, wyciekł olej z samochodu.');
   assert.strictEqual(note.incidentType, 'MZ');
-  assert.ok(note.podrodzajeMz.includes('ekologiczne'));
+  assert.ok(note.podrodzajeMz.includes('Ekologiczne'));
 });
 
 // --- 3. Zaprzeczenia: sprzęt, środki gaśnicze, poszkodowani ---
 test('Nie używano kamery termowizyjnej ani narzędzi hydraulicznych, użyto gaśnicy', () => {
   const note = runParse('Nie używano kamery termowizyjnej ani narzędzi hydraulicznych, użyto gaśnicy.');
-  assert.ok(!note.uzytySprzet.includes('Urządzenia pomiarowe'));
-  assert.ok(!note.uzytySprzet.includes('Narzędzia hydrauliczne'));
-  assert.ok(note.uzytySprzet.includes('Podręczny sprzęt gaśniczy'));
+  assert.ok(!note.uzytySprzet.includes('12. Urządzeń pomiarowych'));
+  assert.ok(!note.uzytySprzet.includes('14. Narzędzi hydraulicznych'));
+  assert.ok(note.uzytySprzet.includes('1. Podręcznego sprzętu gaśniczego'));
 });
 
 test('Brak osób poszkodowanych, podano 2 prądy wody', () => {
   const note = runParse('Brak osób poszkodowanych, podano 2 prądy wody.');
   assert.strictEqual(note.medyczneRazem, '');
   assert.strictEqual(note.liczbaPradow, '2');
+  assert.strictEqual(note.pradyWody, '2');
 });
 
 test('Bez użycia piany i sorbentu, zużycie wody 1,5 m3', () => {
@@ -119,7 +121,7 @@ test('Bez użycia piany i sorbentu, zużycie wody 1,5 m3', () => {
   assert.strictEqual(note.zuzyciePiany, '');
   assert.strictEqual(note.zuzycieSorbentu, '');
   assert.strictEqual(note.zuzycieWody, '1.5');
-  assert.ok(!note.prowadzonoDzialania.includes('Neutralizacja, sorpcja'));
+  assert.ok(!note.prowadzonoDzialania.includes('22. Neutralizacja, sorpcja substancji chemicznych i innych'));
 });
 
 test('Poszkodowanych 0, ewakuowano 4 osoby', () => {
@@ -132,13 +134,13 @@ test('Poszkodowanych 0, ewakuowano 4 osoby', () => {
 test('Policja nie dojechała, ZRM 1 karetka 2 ratowników', () => {
   const note = runParse('Policja nie dojechała, na miejscu 1 karetka ZRM 2 ratowników.');
   assert.strictEqual(note.pozostalePodmioty['Policja'], undefined);
-  assert.strictEqual(note.pozostalePodmioty['ZRM'], '1');
-  assert.strictEqual(note.pozostalePodmiotyOsoby['ZRM'], '2');
+  assert.strictEqual(note.pozostalePodmioty['Pog. ratunkowe'], '1');
+  assert.strictEqual(note.pozostalePodmiotyOsoby['Pog. ratunkowe'], '2');
 });
 
 test('ZRM odwołany, na miejscu 1 radiowóz policji 2 policjantów', () => {
   const note = runParse('ZRM odwołany, na miejscu 1 radiowóz policji 2 policjantów.');
-  assert.strictEqual(note.pozostalePodmioty['ZRM'], undefined);
+  assert.strictEqual(note.pozostalePodmioty['Pog. ratunkowe'], undefined);
   assert.strictEqual(note.pozostalePodmioty['Policja'], '1');
   assert.strictEqual(note.pozostalePodmiotyOsoby['Policja'], '2');
 });
@@ -156,56 +158,56 @@ test('Instalacja niesprawna -> nie zaznacza Sprawna', () => {
   assert.ok(!note.instalacjeOchronne.includes('Korzystano'));
 });
 
-// --- 5. Lematyzacja domenowa (naturalna mowa KDR) ---
+// --- 5. Lematyzacja domenowa (naturalna mowa KDR -> numerowane SWD) ---
 test('Zalanie piwnicy + wypompowaliśmy wodę motopompą szlamową', () => {
   const note = runParse('Zalało piwnicę, wypompowaliśmy wodę motopompą szlamową.');
   assert.strictEqual(note.incidentType, 'MZ');
-  assert.ok(note.podrodzajeMz.includes('opady deszczu'));
-  assert.ok(note.prowadzonoDzialania.includes('Wypompowywanie wody'));
-  assert.ok(note.uzytySprzet.includes('Pompy szlamowe / pożarnicze'));
-  assert.ok(note.miejscaDzialan.includes('Wewnątrz obiektów w piwnicach'));
+  assert.ok(note.podrodzajeMz.includes('Opady deszczu'));
+  assert.ok(note.prowadzonoDzialania.includes('27. Wypompowanie wody i innych płynów z obiektów'));
+  assert.ok(note.uzytySprzet.includes('3. Pomp szlamowych'));
+  assert.ok(note.miejscaDzialan.includes('1. Wewnątrz obiektów w piwnicach'));
 });
 
 test('Spaliło się poddasze, ugasiliśmy, podaliśmy 3 prądy, pracowaliśmy w aparatach', () => {
   const note = runParse('Spaliło się poddasze, ugasiliśmy ogień, podaliśmy 3 prądy wody, pracowaliśmy w aparatach.');
   assert.strictEqual(note.incidentType, 'POŻAR');
-  assert.strictEqual(note.liczbaPradow, '3');
-  assert.ok(note.prowadzonoDzialania.includes('Podawanie środków gaśniczych w natarciu'));
-  assert.ok(note.miejscaDzialan.includes('Na dachach, poddaszach'));
-  assert.ok(note.uzytySprzet.includes('Aparaty ochrony układu oddechowego'));
+  assert.strictEqual(note.pradyWody, '3');
+  assert.ok(note.prowadzonoDzialania.includes('1. Podawanie środków gaśniczych w natarciu'));
+  assert.ok(note.miejscaDzialan.includes('6. Na dachach, poddaszach'));
+  assert.ok(note.uzytySprzet.includes('13. Aparatów ochrony dróg oddechowych'));
 });
 
 test('Powaliło drzewo na drogę, pocięliśmy drzewo pilarką spalinową', () => {
   const note = runParse('Powaliło drzewo na drogę, pocięliśmy drzewo pilarką spalinową.');
   assert.strictEqual(note.incidentType, 'MZ');
-  assert.ok(note.podrodzajeMz.includes('silne wiatry'));
-  assert.ok(note.prowadzonoDzialania.includes('Wycinanie, usuwanie drzew'));
-  assert.ok(note.uzytySprzet.includes('Mechaniczne piły do drewna'));
+  assert.ok(note.podrodzajeMz.includes('Silne wiatry'));
+  assert.ok(note.prowadzonoDzialania.includes('29. Wycinanie, usuwanie drzew, innych obiektów przyrody'));
+  assert.ok(note.uzytySprzet.includes('19. Mechanicznych pił do cięcia drewna'));
 });
 
 test('Samochód wjechał do rowu, odłączyliśmy akumulator, wycięliśmy drzwi nożycami', () => {
   const note = runParse('Samochód wjechał do rowu, odłączyliśmy akumulator, wycięliśmy drzwi nożycami hydraulicznymi.');
   assert.strictEqual(note.incidentType, 'MZ');
-  assert.ok(note.podrodzajeMz.includes('komunikacja drogowa'));
-  assert.ok(note.prowadzonoDzialania.includes('Zabezpieczenie miejsca zdarzenia'));
-  assert.ok(note.prowadzonoDzialania.includes('Wykonanie dostępu do osób'));
-  assert.ok(note.prowadzonoDzialania.includes('Rozcinanie, rozginanie konstrukcji'));
-  assert.ok(note.uzytySprzet.includes('Narzędzia hydrauliczne'));
+  assert.ok(note.podrodzajeMz.includes('W transporcie drogowym'));
+  assert.ok(note.prowadzonoDzialania.includes('10. Zabezpieczenie miejsca zdarzenia'));
+  assert.ok(note.prowadzonoDzialania.includes('4. Wykonanie dostępu do osób zagrożonych lub poszkodowanych'));
+  assert.ok(note.prowadzonoDzialania.includes('12. Rozcinanie, rozginanie konstrukcji, urządzeń, maszyn'));
+  assert.ok(note.uzytySprzet.includes('14. Narzędzi hydraulicznych'));
 });
 
 test('Zasypaliśmy plamę oleju sorbentem 20 kg, oddymiliśmy budynek, sprawdzono kamerą', () => {
   const note = runParse('Zasypaliśmy plamę oleju sorbentem 20 kg, oddymiliśmy budynek, sprawdzono kamerą.');
-  assert.ok(note.prowadzonoDzialania.includes('Neutralizacja, sorpcja'));
+  assert.ok(note.prowadzonoDzialania.includes('22. Neutralizacja, sorpcja substancji chemicznych i innych'));
   assert.strictEqual(note.zuzycieSorbentu, '20 kg');
-  assert.ok(note.prowadzonoDzialania.includes('Oddymianie, przewietrzanie'));
-  assert.ok(note.uzytySprzet.includes('Urządzenia pomiarowe'));
+  assert.ok(note.prowadzonoDzialania.includes('19. Oddymianie, przewietrzanie'));
+  assert.ok(note.uzytySprzet.includes('12. Urządzeń pomiarowych'));
 });
 
 test('Wyważyliśmy drzwi, prowadziliśmy RKO, założono opatrunek', () => {
   const note = runParse('Wyważyliśmy drzwi do mieszkania, prowadziliśmy RKO, założono opatrunek.');
-  assert.ok(note.prowadzonoDzialania.includes('Otwieranie pomieszczeń'));
-  assert.ok(note.prowadzonoDzialania.includes('KPP – RKO / masaż serca'));
-  assert.ok(note.prowadzonoDzialania.includes('KPP – tamowanie krwotoków / opatrunki'));
+  assert.ok(note.prowadzonoDzialania.includes('18. Otwieranie pomieszczeń'));
+  assert.ok(note.prowadzonoDzialania.includes('35. Wykonywanie zewnętrznego masażu serca'));
+  assert.ok(note.prowadzonoDzialania.includes('36. Tamowanie krwotoków zewnętrznych i opatrywanie ran'));
 });
 
 // --- 6. Brak polskich znaków (pisanie na szybko) ---
@@ -220,8 +222,8 @@ test('Brak polskich znaków w słowach kluczowych z zachowaniem polskich znaków
   assert.strictEqual(note.obiekt, 'budynek mieszkalny');
   assert.strictEqual(note.zuzycieWody, '2');
   assert.strictEqual(note.wielkoscZdarzeniaPowierzchnia, '45 m²');
-  assert.strictEqual(note.pozostalePodmioty['Straż Gminna/Miejska'], '1');
-  assert.strictEqual(note.pozostalePodmiotyOsoby['Straż Gminna/Miejska'], '2');
+  assert.strictEqual(note.pozostalePodmioty['Straż Gminna (miejska)'], '1');
+  assert.strictEqual(note.pozostalePodmiotyOsoby['Straż Gminna (miejska)'], '2');
 });
 
 // --- 7. Fuzzy matching długich słów + pomyłki fonetyczne STT ---
@@ -232,11 +234,11 @@ test('Literówki w długich słowach (fuzzy) oraz typowe przekręcenia STT', () 
   );
   assert.strictEqual(note.wielkoscZdarzeniaPowierzchnia, '60 m²');
   assert.strictEqual(note.wielkoscZdarzeniaKubatura, '180 m³');
-  assert.ok(note.uzytySprzet.includes('Urządzenia pomiarowe'));
+  assert.ok(note.uzytySprzet.includes('12. Urządzeń pomiarowych'));
   assert.strictEqual(note.zuzycieSorbentu, '15 kg');
   assert.strictEqual(note.zuzycieNeutralizatorow, '10 l');
-  assert.strictEqual(note.pozostalePodmioty['ZRM'], '1');
-  assert.strictEqual(note.pozostalePodmioty['WIOŚ'], '1');
+  assert.strictEqual(note.pozostalePodmioty['Pog. ratunkowe'], '1');
+  assert.strictEqual(note.pozostalePodmioty['PIOŚ'], '1');
 });
 
 // --- 8. Ochrona przed fałszywymi trafieniami (nazwiska i krótkie słowa) ---
@@ -244,7 +246,7 @@ test('Nazwisko Policka i krótkie słowa (czas, pas, bok) nie powodują fałszyw
   const note = runParse('Właściciel Marek Policka, ul. Paskowa 5, obiekt garaż, czas działań 30 min, bok budynku.');
   assert.strictEqual(note.wlasciciel, 'Marek Policka');
   assert.strictEqual(note.pozostalePodmioty['Policja'], undefined);
-  assert.strictEqual(note.pozostalePodmioty['Inne służby pomocnicze'], undefined);
+  assert.strictEqual(note.pozostalePodmioty['Inne podmioty'], undefined);
   assert.strictEqual(note.rodzajObiektuPozar, '');
 });
 
@@ -274,6 +276,23 @@ test('Liczebniki słowne (np. piec, szesc, dwa) działają bez diakrytyków', ()
   assert.strictEqual(note.medyczneEwakuowano, '5');
   assert.strictEqual(note.pozostalePodmioty['Policja'], '2');
   assert.strictEqual(note.pozostalePodmiotyOsoby['Policja'], '6');
+});
+
+// --- 12. Nowe pola SWD: JOP, prądy piany/proszku, źródła wody z m³, rodzaj budynku ---
+test('Nowe pola SWD: JRG, OSP KSRG, prądy piany, hydrant zew. z auto m³, budynek wolnostojący', () => {
+  const note = runParse(
+    'Pożar budynku wolnostojącego, JRG 2 pojazdy 6 osób, OSP KSRG 1 pojazd 5 osób, ' +
+      'podano 2 prądy wody i 1 prąd piany, zużycie wody 4 m3, korzystano z hydrantu zewnętrznego.',
+  );
+  assert.strictEqual(note.jopPojazdy['JRG'], '2');
+  assert.strictEqual(note.jopOsoby['JRG'], '6');
+  assert.strictEqual(note.jopPojazdy['OSP KSRG'], '1');
+  assert.strictEqual(note.jopOsoby['OSP KSRG'], '5');
+  assert.strictEqual(note.pradyWody, '2');
+  assert.strictEqual(note.pradyPiany, '1');
+  assert.ok(note.zrodlaWody.includes('Hydr. zew.'));
+  assert.strictEqual(note.zrodlaWodyIlosc['Hydr. zew.'], '4');
+  assert.ok(note.rodzajBudynku.includes('Wolnostojący'));
 });
 
 console.log(`ALL ${passed} KDR PARSER TESTS PASSED!`);

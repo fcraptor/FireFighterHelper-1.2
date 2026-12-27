@@ -2,11 +2,16 @@ import React from 'react';
 import { Stack } from 'expo-router';
 import { useTheme } from '../../src/contexts/ThemeContext';
 
+export const unstable_settings = {
+  initialRouteName: 'index',
+};
+
 export default function AkcjaLayout() {
   const { colors } = useTheme();
 
   return (
     <Stack
+      initialRouteName="index"
       screenOptions={{
         headerStyle: {
           backgroundColor: colors.primary,

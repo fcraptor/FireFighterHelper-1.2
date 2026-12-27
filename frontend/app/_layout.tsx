@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Tabs, useRouter, useSegments } from 'expo-router';
+import { Tabs, useSegments } from 'expo-router';
+import { CommonActions } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { ThemeProvider, useTheme } from '../src/contexts/ThemeContext';
 import { FavoritesProvider } from '../src/contexts/FavoritesContext';
@@ -11,6 +12,7 @@ import { StatusBar } from 'expo-status-bar';
 import { View, StyleSheet } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppUpdateDialog } from '../src/components/AppUpdateDialog';
+import { resetAllNestedStacks, resetNestedTabStack } from '../src/utils/navigationHelpers';
 import {
   compareVersions,
   fetchLatestAppVersion,
@@ -74,7 +76,6 @@ function AppUpdateGate() {
 
 function TabLayout() {
   const { colors, theme } = useTheme();
-  const router = useRouter();
   const segments = useSegments() as string[];
   const insets = useSafeAreaInsets();
 
@@ -84,13 +85,35 @@ function TabLayout() {
       segments.includes('nauka-sesja') ||
       segments.includes('klucz'));
 
-  // Handler to reset stack when tab is pressed
-  const getTabPressListener = (routeName: string) => ({
-    tabPress: (e: any) => {
-      // Navigate to the root of the tab
-      router.replace(`/${routeName === 'index' ? '' : routeName}` as any);
+  // Reset nested stacks of Akcja & Biuro when switching to Główna / Ustawienia
+  const resetStacksOnTabPress = ({ navigation }: { navigation: any }) => ({
+    tabPress: () => {
+      resetAllNestedStacks(navigation);
     },
   });
+
+  // Always open the root `index` screen of Akcja or Biuro on tab press,
+  // preventing React Navigation from reusing stale `route.params.screen`
+  const openNestedTabRootOnPress = (tabName: 'akcja' | 'biuro') =>
+    ({ navigation }: { navigation: any }) => ({
+      tabPress: (e: any) => {
+        e.preventDefault();
+        resetAllNestedStacks(navigation);
+        navigation.dispatch(
+          CommonActions.navigate({
+            name: tabName,
+            params: { screen: 'index' },
+          }),
+        );
+      },
+      ...(tabName === 'biuro'
+        ? {
+            blur: () => {
+              resetNestedTabStack(navigation, 'biuro');
+            },
+          }
+        : {}),
+    });
 
   // Calculate tab bar height with safe area
   const TAB_BAR_BASE_HEIGHT = 56;
@@ -100,6 +123,7 @@ function TabLayout() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
       <Tabs
+        backBehavior="history"
         screenOptions={{
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.textSecondary,
@@ -138,6 +162,7 @@ function TabLayout() {
               <Ionicons name="home" size={size} color={color} />
             ),
           }}
+          listeners={resetStacksOnTabPress}
         />
         <Tabs.Screen
           name="akcja"
@@ -148,7 +173,7 @@ function TabLayout() {
               <Ionicons name="flame" size={size} color={color} />
             ),
           }}
-          listeners={getTabPressListener('akcja')}
+          listeners={openNestedTabRootOnPress('akcja')}
         />
         <Tabs.Screen
           name="biuro"
@@ -159,7 +184,7 @@ function TabLayout() {
               <Ionicons name="briefcase" size={size} color={color} />
             ),
           }}
-          listeners={getTabPressListener('biuro')}
+          listeners={openNestedTabRootOnPress('biuro')}
         />
         <Tabs.Screen
           name="ulubione"
@@ -177,6 +202,7 @@ function TabLayout() {
               <Ionicons name="settings" size={size} color={color} />
             ),
           }}
+          listeners={resetStacksOnTabPress}
         />
         <Tabs.Screen
           name="strefa-zagrozenia"

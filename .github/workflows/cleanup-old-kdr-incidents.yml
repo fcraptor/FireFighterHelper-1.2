@@ -1,0 +1,49 @@
+name: Cleanup Old KDR Incidents (Firebase)
+
+on:
+  schedule:
+    # W każdą niedzielę o 02:30 UTC (03:30/04:30 czasu polskiego)
+    - cron: '30 2 * * 0'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Tryb testowy (tylko zlicz, nic nie usuwaj)'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+      retention_days:
+        description: 'Usuń notatki starsze niż (dni)'
+        required: false
+        default: '180'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  cleanup-old-kdr-incidents:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Install Google Auth for Firebase Service Account
+        run: pip install --no-cache-dir google-auth requests
+
+      - name: Clean up KDR incidents older than retention period
+        env:
+          FIREBASE_DATABASE_URL: ${{ secrets.FIREBASE_DATABASE_URL || 'https://firefighterhelper-52bae-default-rtdb.europe-west1.firebasedatabase.app' }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_DATABASE_SECRET: ${{ secrets.FIREBASE_DATABASE_SECRET }}
+          RETENTION_DAYS: ${{ github.event.inputs.retention_days || '180' }}
+          DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
+        run: python backend/scripts/cleanup_old_kdr_incidents.py

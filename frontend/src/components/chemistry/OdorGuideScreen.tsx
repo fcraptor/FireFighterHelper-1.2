@@ -251,6 +251,11 @@ export function OdorGuideScreen() {
   const { colors, theme } = useTheme();
   const isDark = theme === 'dark';
   const [query, setQuery] = useState('');
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+
+  const toggleExpand = (id: string) => {
+    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
   const filteredEntries = useMemo(() => {
     const q = normalizePolish(query);
@@ -323,9 +328,14 @@ export function OdorGuideScreen() {
         )}
       </View>
 
-      <Text style={[styles.countLabel, { color: colors.textSecondary }]}>
-        Fenomeny zapachowe ({filteredEntries.length} / {ODOR_ENTRIES.length})
-      </Text>
+      <View style={styles.listHeaderRow}>
+        <Text style={[styles.countLabel, { color: colors.textSecondary }]}>
+          Fenomeny zapachowe ({filteredEntries.length} / {ODOR_ENTRIES.length})
+        </Text>
+        <Text style={[styles.tapHintLabel, { color: colors.textSecondary }]}>
+          Kliknij, aby rozwinąć opis
+        </Text>
+      </View>
 
       {/* Lista fenomenów zapachowych */}
       {filteredEntries.length === 0 ? (
@@ -343,78 +353,103 @@ export function OdorGuideScreen() {
         </View>
       ) : (
         <View style={styles.listWrap}>
-          {filteredEntries.map((item) => (
-            <View
-              key={item.id}
-              style={[
-                styles.odorCard,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                  borderLeftColor: item.accent,
-                },
-              ]}
-            >
-              {/* Górny wiersz: Wyraźny ZAPACH w kolorowym tle + ciężkość gazu */}
-              <View style={styles.odorTopRow}>
-                <View style={[styles.odorBadge, { backgroundColor: item.accent }]}>
-                  <Text style={styles.odorBadgeText}>{item.odor}</Text>
-                </View>
-                <View style={[styles.densityChip, { backgroundColor: palette.chipBg }]}>
-                  <Text style={[styles.densityChipText, { color: colors.textSecondary }]}>
-                    {item.densityLabel}
-                  </Text>
-                </View>
-              </View>
-
-              {/* Substancje + wzór chemiczny BEZ tła */}
-              <View style={styles.substanceBlock}>
-                <Text style={[styles.substanceText, { color: colors.text }]}>
-                  {item.substances}
-                </Text>
-                <Text style={[styles.formulaPlainText, { color: colors.textSecondary }]}>
-                  {item.formulas}
-                </Text>
-              </View>
-
-              {/* Wskazówka KDR */}
-              <Text style={[styles.kdrNoteText, { color: colors.text }]}>{item.kdrNote}</Text>
-
-              {/* Gdzie najczęściej występuje */}
+          {filteredEntries.map((item) => {
+            const isExpanded = Boolean(expandedIds[item.id]);
+            return (
               <View
+                key={item.id}
                 style={[
-                  styles.whereBox,
-                  { backgroundColor: palette.whereBg, borderColor: colors.border },
+                  styles.odorCard,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                    borderLeftColor: item.accent,
+                  },
                 ]}
               >
-                <Ionicons
-                  name="location-outline"
-                  size={15}
-                  color={colors.textSecondary}
-                  style={styles.whereIcon}
-                />
-                <Text style={[styles.whereText, { color: colors.textSecondary }]}>
-                  <Text style={[styles.boldText, { color: colors.text }]}>Gdzie występuje: </Text>
-                  {item.whereFound}
-                </Text>
-              </View>
-
-              {/* Krytyczna pułapka (jeśli dotyczy) */}
-              {item.criticalTrap && (
-                <View
-                  style={[
-                    styles.trapBox,
-                    { backgroundColor: palette.warnBg, borderColor: palette.warnBorder },
-                  ]}
+                {/* Nagłówek klikalny: zawsze widoczny ZAPACH + NAZWA SUBSTANCJI + strzałka */}
+                <TouchableOpacity
+                  activeOpacity={0.75}
+                  onPress={() => toggleExpand(item.id)}
+                  style={styles.odorHeaderTouchable}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: isExpanded }}
+                  accessibilityLabel={`${item.odor} — ${item.substances}`}
                 >
-                  <Ionicons name="alert-circle" size={16} color={palette.warnText} />
-                  <Text style={[styles.trapText, { color: palette.warnText }]}>
-                    {item.criticalTrap}
-                  </Text>
-                </View>
-              )}
-            </View>
-          ))}
+                  <View style={styles.odorHeaderLeft}>
+                    <View style={[styles.odorBadge, { backgroundColor: item.accent }]}>
+                      <Text style={styles.odorBadgeText}>{item.odor}</Text>
+                    </View>
+                    <Text style={[styles.substanceText, { color: colors.text }]}>
+                      {item.substances}
+                    </Text>
+                  </View>
+                  <View style={styles.chevronWrap}>
+                    <Ionicons
+                      name={isExpanded ? 'chevron-up' : 'chevron-down'}
+                      size={22}
+                      color={colors.textSecondary}
+                    />
+                  </View>
+                </TouchableOpacity>
+
+                {/* Rozwijany opis szczegółowy */}
+                {isExpanded ? (
+                  <View style={[styles.expandedBody, { borderTopColor: colors.border }]}>
+                    <View style={styles.metaRow}>
+                      <Text style={[styles.formulaPlainText, { color: colors.textSecondary }]}>
+                        {item.formulas}
+                      </Text>
+                      <View style={[styles.densityChip, { backgroundColor: palette.chipBg }]}>
+                        <Text style={[styles.densityChipText, { color: colors.textSecondary }]}>
+                          {item.densityLabel}
+                        </Text>
+                      </View>
+                    </View>
+
+                    {/* Wskazówka KDR */}
+                    <Text style={[styles.kdrNoteText, { color: colors.text }]}>{item.kdrNote}</Text>
+
+                    {/* Gdzie najczęściej występuje */}
+                    <View
+                      style={[
+                        styles.whereBox,
+                        { backgroundColor: palette.whereBg, borderColor: colors.border },
+                      ]}
+                    >
+                      <Ionicons
+                        name="location-outline"
+                        size={15}
+                        color={colors.textSecondary}
+                        style={styles.whereIcon}
+                      />
+                      <Text style={[styles.whereText, { color: colors.textSecondary }]}>
+                        <Text style={[styles.boldText, { color: colors.text }]}>
+                          Gdzie występuje:{' '}
+                        </Text>
+                        {item.whereFound}
+                      </Text>
+                    </View>
+
+                    {/* Krytyczna pułapka (jeśli dotyczy) */}
+                    {item.criticalTrap && (
+                      <View
+                        style={[
+                          styles.trapBox,
+                          { backgroundColor: palette.warnBg, borderColor: palette.warnBorder },
+                        ]}
+                      >
+                        <Ionicons name="alert-circle" size={16} color={palette.warnText} />
+                        <Text style={[styles.trapText, { color: palette.warnText }]}>
+                          {item.criticalTrap}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                ) : null}
+              </View>
+            );
+          })}
         </View>
       )}
 
@@ -497,10 +532,19 @@ const styles = StyleSheet.create({
   clearBtn: {
     padding: 2,
   },
+  listHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: -4,
+    gap: 8,
+  },
   countLabel: {
     fontSize: 12,
     fontWeight: '700',
-    marginTop: -4,
+  },
+  tapHintLabel: {
+    fontSize: 11,
   },
   emptyBox: {
     borderRadius: 12,
@@ -515,33 +559,57 @@ const styles = StyleSheet.create({
     lineHeight: 19,
   },
   listWrap: {
-    gap: 10,
+    gap: 8,
   },
   odorCard: {
     borderRadius: 12,
     borderWidth: 1,
     borderLeftWidth: 4,
-    padding: 12,
-    gap: 8,
+    overflow: 'hidden',
   },
-  odorTopRow: {
+  odorHeaderTouchable: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 10,
+  },
+  odorHeaderLeft: {
+    flex: 1,
+    alignItems: 'flex-start',
+    gap: 5,
+  },
+  chevronWrap: {
+    paddingLeft: 4,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   odorBadge: {
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    flexShrink: 1,
+    borderRadius: 7,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    alignSelf: 'flex-start',
   },
   odorBadgeText: {
     color: '#FFFFFF',
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '900',
-    lineHeight: 19,
+    lineHeight: 18,
+  },
+  expandedBody: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    paddingBottom: 12,
+    gap: 8,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
   },
   densityChip: {
     borderRadius: 6,
@@ -552,13 +620,10 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
   },
-  substanceBlock: {
-    gap: 2,
-  },
   substanceText: {
-    fontSize: 15,
+    fontSize: 14.5,
     fontWeight: '800',
-    lineHeight: 20,
+    lineHeight: 19,
   },
   formulaPlainText: {
     fontSize: 12.5,

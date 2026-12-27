@@ -1,5 +1,19 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Alert, ActivityIndicator, Platform, Modal, Pressable, Image } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  TextInput,
+  Alert,
+  ActivityIndicator,
+  Keyboard,
+  Platform,
+  Modal,
+  Pressable,
+  Image,
+} from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,32 +23,56 @@ import * as ImagePicker from 'expo-image-picker';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { useTheme } from '../../src/contexts/ThemeContext';
 import { useActionKeepAwake } from '../../src/services/keepAwakeSettings';
-import { ActionTimeKey, createEmptyKdrNote, KdrNote, KdrObjectDimensions } from '../../src/types/kdr';
+import {
+  ActionTimeKey,
+  createEmptyKdrNote,
+  KdrCrewInfo,
+  KdrNote,
+  KdrObjectDimensions,
+  KdrVictimEntry,
+} from '../../src/types/kdr';
+import {
+  SWD_DZIALANIA,
+  SWD_JOP_UNITS,
+  SWD_MIEJSCA,
+  SWD_PODRODZAJE_MZ,
+  SWD_POZOSTALE_PODMIOTY,
+  SWD_RODZAJ_BUDYNKU,
+  SWD_SPRZET,
+  SWD_ZRODLA_WODY,
+  SwdAccidentRowKey,
+} from '../../src/data/kdrSwdData';
 import { kdrParserConfig } from '../../src/config/kdrParserConfig';
 import { parseKdrDictation } from '../../src/utils/kdrParser';
 import { exportKdrNote } from '../../src/utils/kdrExport';
 import { deleteLocalPhoto, resolvePhotoDisplayUri, savePhotoToDisk } from '../../src/utils/localPhotoStorage';
 import { fetchWithTimeout } from '../../src/utils/networkTimeout';
 import {
+  applySkConfigChange,
   createIncidentId,
   IncidentSyncStatus,
+  inspectSkConfigChange,
   isSkConfigComplete,
   loadSkConnectionConfig,
   loadStoredIncidents,
   normalizeKdrNote,
-  saveSkConnectionConfig,
   saveStoredIncident,
+  SkConfigChangeAnalysis,
   SkConnectionConfig,
   StoredIncident,
   syncIncidentToSk,
   syncPendingIncidents,
 } from '../../src/services/kdrSyncService';
-
-const PODRODZAJE_MZ = ['silne wiatry','opady śniegu','opady deszczu','przybór wód','chemiczne','ekologiczne','radiacyjne','budowlane','infrastruktury komunalnej','komunikacja drogowa','komunikacja kolejowa','komunikacja lotnicza','obszary wodne','medyczne'];
-const POZOSTALE_PODMIOTY = ['ZRM','Policja','Pogotowie Energetyczne','Pogotowie Gazowe','Służby Leśne','Straż Gminna/Miejska','Wojsko','WIOŚ','Inne służby pomocnicze'];
-const DZIALANIA = ['Podawanie środków gaśniczych w natarciu','Podawanie środków gaśniczych w obronie','Zabezpieczenie miejsca zdarzenia','Wykonanie dostępu do osób','Ewakuacja ludzi','Oddymianie, przewietrzanie','Neutralizacja, sorpcja','Wypompowywanie wody','Wycinanie, usuwanie drzew','Otwieranie pomieszczeń','Rozcinanie, rozginanie konstrukcji','Prace rozbiórkowe','KPP – RKO / masaż serca','KPP – tamowanie krwotoków / opatrunki','KPP – tlenoterapia','KPP – unieruchamianie złamań','KPP – wsparcie psychiczne','KPP – termoizolacja'];
-const SPRZET = Object.keys(kdrParserConfig.keywordMaps.sprzet).concat(['Strażackie samochody ratowniczo-gaśnicze','Samochody ratownictwa technicznego','Radiowozy','Łodzie i pontony']);
-const MIEJSCA = ['Wewnątrz obiektów w piwnicach','Wewnątrz obiektów na parterze','Wewnątrz obiektów na piętrach 1-3','Wewnątrz obiektów na piętrach 4-7','Wewnątrz obiektów >7','Na dachach, poddaszach','Wewnątrz szybów, kominów, wind','Pod wodą / pod lodem','Pod ziemią / studnie / tunele','W wykopach, na osuwiskach, zawałach','Na wysokości'];
+import {
+  AccidentsTable,
+  CollapsibleSection,
+  NumberedChecklist,
+  UnitCounterRows,
+  VictimsListEditor,
+  WaterSourcesEditor,
+} from '../../src/components/kdr/KdrSwdFormControls';
+import { KdrTemplatesModal } from '../../src/components/kdr/KdrTemplatesModal';
+import { SkConfigChangeConfirmModal } from '../../src/components/kdr/SkConfigChangeConfirmModal';
 
 const ACTION_TIME_BUTTONS: { key: ActionTimeKey; label: string; color: string }[] = [
   { key: 'wyjazd', label: 'Wyjazd', color: '#616161' },
@@ -73,7 +111,58 @@ const parseTimeHm = (value?: string): { hour: number; minute: number } => {
   return { hour: now.getHours(), minute: now.getMinutes() };
 };
 
-const KdrFormContext = React.createContext<{ note: KdrNote; setField: (field: keyof KdrNote, value: any) => void } | null>(null);
+type DictationTarget =
+  | { kind: 'note'; field: keyof KdrNote; label: string }
+  | { kind: 'crew'; field: keyof KdrCrewInfo; label: string };
+
+interface TextSelectionRange {
+  start: number;
+  end: number;
+}
+
+const DEFAULT_DICTATION_TARGET: DictationTarget = {
+  kind: 'note',
+  field: 'opis',
+  label: '33.1. Dane opisowe',
+};
+
+const insertTextAtSelection = (
+  existing: string,
+  snippet: string,
+  selection: TextSelectionRange | null,
+): { text: string; nextCursor: number } => {
+  const cleanSnippet = snippet.trim();
+  if (!cleanSnippet) {
+    const pos = selection ? Math.min(existing.length, Math.max(0, selection.end)) : existing.length;
+    return { text: existing, nextCursor: pos };
+  }
+
+  const start = selection
+    ? Math.min(existing.length, Math.max(0, selection.start))
+    : existing.length;
+  const end = selection
+    ? Math.min(existing.length, Math.max(start, selection.end))
+    : existing.length;
+
+  const before = existing.slice(0, start);
+  const after = existing.slice(end);
+
+  const needsLeadingSpace = before.length > 0 && !/\s$/.test(before);
+  const needsTrailingSpace = after.length > 0 && !/^\s/.test(after);
+
+  const inserted = `${needsLeadingSpace ? ' ' : ''}${cleanSnippet}${needsTrailingSpace ? ' ' : ''}`;
+  const nextText = `${before}${inserted}${after}`;
+  const nextCursor = before.length + (needsLeadingSpace ? 1 : 0) + cleanSnippet.length;
+
+  return { text: nextText, nextCursor };
+};
+
+const KdrFormContext = React.createContext<{
+  note: KdrNote;
+  setField: (field: keyof KdrNote, value: any) => void;
+  registerDictationFocus: (target: DictationTarget, currentText: string) => void;
+  updateDictationSelection: (targetKey: string, selection: TextSelectionRange) => void;
+} | null>(null);
 
 const Card = ({ title, children, separated = false }: { title: string; children: React.ReactNode; separated?: boolean }) => {
   const { colors } = useTheme();
@@ -88,34 +177,80 @@ const Card = ({ title, children, separated = false }: { title: string; children:
 const Field = ({
   label,
   field,
+  dictationLabel,
   multiline = false,
+  autoGrow = false,
   keyboardType,
   compactLabel = false,
   wideInput = false,
   noBottomMargin = false,
+  placeholder,
 }: {
-  label: string;
+  label?: string;
   field: keyof KdrNote;
+  dictationLabel?: string;
   multiline?: boolean;
+  autoGrow?: boolean;
   keyboardType?: 'numeric';
   compactLabel?: boolean;
   wideInput?: boolean;
   noBottomMargin?: boolean;
+  placeholder?: string;
 }) => {
   const { colors } = useTheme();
   const form = React.useContext(KdrFormContext);
   if (!form) return null;
 
+  const currentValue = String(form.note[field] ?? '');
   const borderColor = form.note.manuallyEdited[field] ? colors.primary : colors.border;
+  const targetKey = `note:${String(field)}`;
+  const targetLabel = dictationLabel || label || String(field);
+
+  const handleFocus = () => {
+    if (keyboardType === 'numeric') return;
+    form.registerDictationFocus({ kind: 'note', field, label: targetLabel }, currentValue);
+  };
+
+  const handleSelectionChange = (e: any) => {
+    if (keyboardType === 'numeric') return;
+    const sel = e?.nativeEvent?.selection;
+    if (sel && typeof sel.start === 'number' && typeof sel.end === 'number') {
+      form.updateDictationSelection(targetKey, { start: sel.start, end: sel.end });
+    }
+  };
+
+  if (autoGrow) {
+    return (
+      <View style={[styles.fieldWrap, noBottomMargin && styles.noBottomMargin]}>
+        {label ? <Text style={[styles.label, { color: colors.textSecondary }]}>{label}</Text> : null}
+        <TextInput
+          value={currentValue}
+          onChangeText={(value) => form.setField(field, value)}
+          onFocus={handleFocus}
+          onSelectionChange={handleSelectionChange}
+          placeholder={placeholder ?? label ?? 'Wpisz...'}
+          placeholderTextColor={colors.textSecondary}
+          multiline
+          keyboardType={keyboardType}
+          style={[
+            styles.autoGrowInput,
+            { color: colors.text, backgroundColor: colors.background, borderColor },
+          ]}
+        />
+      </View>
+    );
+  }
 
   if (multiline) {
     return (
       <View style={[styles.fieldWrap, noBottomMargin && styles.noBottomMargin]}>
-        <Text style={[styles.label, { color: colors.textSecondary }]}>{label}</Text>
+        {label ? <Text style={[styles.label, { color: colors.textSecondary }]}>{label}</Text> : null}
         <TextInput
-          value={String(form.note[field] ?? '')}
+          value={currentValue}
           onChangeText={(value) => form.setField(field, value)}
-          placeholder={label}
+          onFocus={handleFocus}
+          onSelectionChange={handleSelectionChange}
+          placeholder={placeholder ?? label ?? 'Wpisz...'}
           placeholderTextColor={colors.textSecondary}
           multiline
           keyboardType={keyboardType}
@@ -126,6 +261,26 @@ const Field = ({
   }
 
   const isNumeric = keyboardType === 'numeric';
+
+  if (!label) {
+    return (
+      <View style={[styles.fieldWrap, noBottomMargin && styles.noBottomMargin]}>
+        <TextInput
+          value={currentValue}
+          onChangeText={(value) => form.setField(field, value)}
+          onFocus={handleFocus}
+          onSelectionChange={handleSelectionChange}
+          placeholder={placeholder ?? (isNumeric ? '0' : 'Wpisz...')}
+          placeholderTextColor={colors.textSecondary}
+          keyboardType={keyboardType}
+          style={[
+            styles.inlineInput,
+            { color: colors.text, backgroundColor: colors.background, borderColor },
+          ]}
+        />
+      </View>
+    );
+  }
 
   return (
     <View style={[styles.inlineFieldWrap, noBottomMargin && styles.noBottomMargin]}>
@@ -145,9 +300,11 @@ const Field = ({
         {label}
       </Text>
       <TextInput
-        value={String(form.note[field] ?? '')}
+        value={currentValue}
         onChangeText={(value) => form.setField(field, value)}
-        placeholder={isNumeric ? '0' : 'Wpisz...'}
+        onFocus={handleFocus}
+        onSelectionChange={handleSelectionChange}
+        placeholder={placeholder ?? (isNumeric ? '0' : 'Wpisz...')}
         placeholderTextColor={colors.textSecondary}
         keyboardType={keyboardType}
         style={[
@@ -164,10 +321,16 @@ const NumericStepperField = ({
   label,
   field,
   step = 1,
+  decimals,
+  placeholder = '0',
+  onAfterChange,
 }: {
   label: string;
   field: keyof KdrNote;
   step?: number;
+  decimals?: number;
+  placeholder?: string;
+  onAfterChange?: (nextVal: string) => void;
 }) => {
   const { colors } = useTheme();
   const form = React.useContext(KdrFormContext);
@@ -176,12 +339,21 @@ const NumericStepperField = ({
   const rawValue = String(form.note[field] ?? '');
   const borderColor = form.note.manuallyEdited[field] ? colors.primary : colors.border;
 
+  const commit = (next: string) => {
+    form.setField(field, next);
+    if (onAfterChange) onAfterChange(next);
+  };
+
   const adjustValue = (delta: number) => {
     const match = rawValue.replace(',', '.').match(/-?\d+(?:\.\d+)?/);
     const currentNum = match ? Number(match[0]) : 0;
     const base = Number.isFinite(currentNum) ? currentNum : 0;
-    const next = Math.max(0, Math.round((base + delta) * 100) / 100);
-    form.setField(field, String(next));
+    const nextNum = Math.max(0, Math.round((base + delta) * 1000) / 1000);
+    const formatted =
+      typeof decimals === 'number'
+        ? nextNum.toFixed(decimals).replace('.', ',')
+        : String(Math.round(nextNum * 100) / 100);
+    commit(formatted);
   };
 
   return (
@@ -198,12 +370,13 @@ const NumericStepperField = ({
         </TouchableOpacity>
         <TextInput
           value={rawValue}
-          onChangeText={(value) => form.setField(field, value)}
-          placeholder="0"
+          onChangeText={commit}
+          placeholder={placeholder}
           placeholderTextColor={colors.textSecondary}
           keyboardType="numeric"
           style={[
             styles.stepperInput,
+            typeof decimals === 'number' && styles.stepperInputWide,
             { color: colors.text, backgroundColor: colors.background, borderColor },
           ]}
         />
@@ -267,11 +440,10 @@ const ObjectDimensionsField = ({
 
   return (
     <View style={styles.dimsWrap}>
-      <Text style={[styles.label, { color: colors.textSecondary }]}>Wymiary obiektu (m)</Text>
       <View style={styles.dimsRow}>
         {DIMENSION_FIELDS.map((item) => (
           <View key={item.key} style={styles.dimCol}>
-            <Text style={[styles.dimColLabel, { color: colors.textSecondary }]}>{item.label}</Text>
+            <Text style={[styles.dimColLabel, { color: colors.textSecondary }]}>{item.label} (m)</Text>
             <View style={styles.dimStepperRow}>
               <TouchableOpacity
                 onPress={() => adjustDim(item.key, -1)}
@@ -304,14 +476,24 @@ const ObjectDimensionsField = ({
   );
 };
 
-const Chips = ({ values, selected, onToggle }: { values: string[]; selected: string[]; onToggle: (value: string) => void }) => {
+const Chips = ({ values, selected, onToggle }: { values: readonly string[]; selected: string[]; onToggle: (value: string) => void }) => {
   const { colors } = useTheme();
   return (
     <View style={styles.chips}>
       {values.map((value) => {
         const active = selected.includes(value);
         return (
-          <TouchableOpacity key={value} onPress={() => onToggle(value)} style={[styles.chip, { borderColor: active ? colors.primary : colors.border, backgroundColor: active ? colors.primary : colors.background }]}>
+          <TouchableOpacity
+            key={value}
+            onPress={() => onToggle(value)}
+            style={[
+              styles.chip,
+              {
+                borderColor: active ? colors.primary : colors.border,
+                backgroundColor: active ? colors.primary : colors.background,
+              },
+            ]}
+          >
             <Text style={[styles.chipText, { color: active ? '#fff' : colors.text }]}>{value}</Text>
           </TouchableOpacity>
         );
@@ -320,28 +502,35 @@ const Chips = ({ values, selected, onToggle }: { values: string[]; selected: str
   );
 };
 
-const CategorySection = ({ title, children }: { title: string; children: React.ReactNode }) => {
+const SubSectionBox = ({ title, children }: { title: string; children: React.ReactNode }) => {
   const { colors } = useTheme();
   return (
-    <View style={[styles.categoryBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
+    <View style={[styles.categoryBox, { backgroundColor: colors.background, borderColor: colors.border }]}>
       <Text style={[styles.categoryTitle, { color: colors.text }]}>{title}</Text>
       {children}
     </View>
   );
 };
 
-const SelectChips = ({ label, values, selected, onChange }: { label: string; values: string[]; selected: string | string[]; onChange: (value: string) => void }) => {
-  return (
-    <CategorySection title={label}>
-      <Chips values={values} selected={Array.isArray(selected) ? selected : selected ? [selected] : []} onToggle={onChange} />
-    </CategorySection>
-  );
-};
-
 const hasMeaningfulNoteContent = (n: KdrNote): boolean => {
   if (n.manuallyEdited && Object.keys(n.manuallyEdited).length > 0) return true;
-  if (n.opis?.trim() || n.adres?.trim() || n.pogoda?.trim() || n.obiekt?.trim() || n.wlasciciel?.trim()) return true;
-  if (n.dataZdarzenia?.trim() || n.photos?.length > 0) return true;
+  if (
+    n.opis?.trim() ||
+    n.adres?.trim() ||
+    n.pogoda?.trim() ||
+    n.obiekt?.trim() ||
+    n.wlasciciel?.trim() ||
+    n.kierowalDzialaniami?.trim() ||
+    n.przybyliNaMiejsce?.trim() ||
+    n.ulegloZniszczeniu?.trim() ||
+    n.przekazanieMiejsca?.trim() ||
+    n.obsada?.dowodca?.trim() ||
+    n.obsada?.kierowca?.trim() ||
+    n.obsada?.ratownicy?.trim()
+  ) {
+    return true;
+  }
+  if (n.dataZdarzenia?.trim() || n.photos?.length > 0 || n.poszkodowani?.length > 0) return true;
   if (n.czasyZdarzenia && Object.values(n.czasyZdarzenia).some(Boolean)) return true;
   return false;
 };
@@ -356,6 +545,7 @@ const KdrScreen = () => {
   const [skConfig, setSkConfig] = useState<SkConnectionConfig>({ skCode: '', kdrName: '' });
   const [skConfigLoaded, setSkConfigLoaded] = useState(false);
   const [skModalVisible, setSkModalVisible] = useState(false);
+  const [templatesModalVisible, setTemplatesModalVisible] = useState(false);
   const [photosModalVisible, setPhotosModalVisible] = useState(false);
   const [previewPhotoIndex, setPreviewPhotoIndex] = useState<number | null>(null);
   const [timeModalStage, setTimeModalStage] = useState<{ key: ActionTimeKey; label: string } | null>(null);
@@ -365,6 +555,9 @@ const KdrScreen = () => {
   const [draftSkCode, setDraftSkCode] = useState('');
   const [draftKdrName, setDraftKdrName] = useState('');
   const [savingSkConfig, setSavingSkConfig] = useState(false);
+  const [pendingSkChange, setPendingSkChange] = useState<SkConfigChangeAnalysis | null>(null);
+  const skConfigRef = useRef<SkConnectionConfig>({ skCode: '', kdrName: '' });
+  const incidentIdRef = useRef<string>('');
   const [incidentId, setIncidentId] = useState('');
   const incidentCreatedAtRef = useRef<number>(Date.now());
   const [syncStatus, setSyncStatus] = useState<IncidentSyncStatus>('pending');
@@ -376,16 +569,92 @@ const KdrScreen = () => {
   const skConfigured = isSkConfigComplete(skConfig);
   const [note, setNote] = useState<KdrNote>(createEmptyKdrNote());
   const [recognizing, setRecognizing] = useState(false);
+  const [dictationTarget, setDictationTarget] = useState<DictationTarget>(DEFAULT_DICTATION_TARGET);
+  const dictationTargetRef = useRef<DictationTarget>(DEFAULT_DICTATION_TARGET);
+  const selectionByFieldRef = useRef<Record<string, TextSelectionRange>>({});
   const lastDictationTranscript = useRef('');
   const manualDictationStop = useRef(false);
   const [gettingLocation, setGettingLocation] = useState(false);
   const [exporting, setExporting] = useState(false);
 
+  const getTargetKey = (target: DictationTarget) => `${target.kind}:${String(target.field)}`;
+
+  const registerDictationFocus = useCallback((target: DictationTarget, currentText: string) => {
+    dictationTargetRef.current = target;
+    setDictationTarget((prev) =>
+      prev.kind === target.kind && prev.field === target.field ? prev : target,
+    );
+    const key = getTargetKey(target);
+    if (!selectionByFieldRef.current[key]) {
+      selectionByFieldRef.current[key] = { start: currentText.length, end: currentText.length };
+    }
+  }, []);
+
+  const updateDictationSelection = useCallback((targetKey: string, selection: TextSelectionRange) => {
+    selectionByFieldRef.current[targetKey] = selection;
+  }, []);
+
+  const resetDictationTargetToOpis = useCallback(() => {
+    dictationTargetRef.current = DEFAULT_DICTATION_TARGET;
+    setDictationTarget(DEFAULT_DICTATION_TARGET);
+  }, []);
+
+  const handleInsertTemplateToOpis = useCallback((templateContent: string) => {
+    setNote((current) => {
+      const trimmedExisting = current.opis.trim();
+      const nextOpis = trimmedExisting ? `${current.opis}\n\n${templateContent}` : templateContent;
+      selectionByFieldRef.current['note:opis'] = {
+        start: nextOpis.length,
+        end: nextOpis.length,
+      };
+      return ensureActionDate({
+        ...current,
+        opis: nextOpis,
+        manuallyEdited: { ...current.manuallyEdited, opis: true },
+      });
+    });
+  }, []);
+
+  useEffect(() => {
+    skConfigRef.current = skConfig;
+  }, [skConfig]);
+
+  useEffect(() => {
+    incidentIdRef.current = incidentId;
+  }, [incidentId]);
+
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      loadSkConnectionConfig().then((cfg) => {
+      loadSkConnectionConfig().then(async (cfg) => {
         if (!active) return;
+        const prevSkCode = skConfigRef.current.skCode;
+        const skCodeChangedWhileAway = Boolean(prevSkCode) && prevSkCode !== cfg.skCode;
+
+        if (skCodeChangedWhileAway) {
+          if (syncTimer.current) {
+            clearTimeout(syncTimer.current);
+            syncTimer.current = null;
+          }
+          if (localSaveTimer.current) {
+            clearTimeout(localSaveTimer.current);
+            localSaveTimer.current = null;
+          }
+          pendingLocalIncidentRef.current = null;
+
+          const incidents = await loadStoredIncidents();
+          if (!active) return;
+          const stillExists = incidents.some((item) => item.incidentId === incidentIdRef.current);
+          if (!stillExists) {
+            const freshCreatedAt = Date.now();
+            incidentCreatedAtRef.current = freshCreatedAt;
+            isExistingIncidentRef.current = false;
+            setIncidentId(createIncidentId());
+            setNote({ ...createEmptyKdrNote(), createdAt: freshCreatedAt });
+            setSyncStatus(isSkConfigComplete(cfg) ? 'pending' : 'unconfigured');
+          }
+        }
+
         setSkConfig((prev) =>
           prev.skCode === cfg.skCode && prev.kdrName === cfg.kdrName ? prev : cfg,
         );
@@ -425,6 +694,7 @@ const KdrScreen = () => {
       }
     };
   }, []);
+
   useSpeechRecognitionEvent('result', (event) => {
     if (!event.isFinal) return;
     const transcript = event.results?.[0]?.transcript?.trim();
@@ -440,9 +710,44 @@ const KdrScreen = () => {
     if (!newText) return;
     lastDictationTranscript.current = transcript;
 
+    const target = dictationTargetRef.current;
+    const targetKey = getTargetKey(target);
+    const currentSelection = selectionByFieldRef.current[targetKey] ?? null;
+
     setNote((current) => {
-      const opis = current.opis ? `${current.opis} ${newText}` : newText;
-      return parseKdrDictation(opis, { ...current, opis }).note;
+      if (target.kind === 'crew') {
+        const existingCrew = current.obsada || { dowodca: '', kierowca: '', ratownicy: '' };
+        const existingVal = String(existingCrew[target.field] ?? '');
+        const { text: nextVal, nextCursor } = insertTextAtSelection(
+          existingVal,
+          newText,
+          currentSelection,
+        );
+        selectionByFieldRef.current[targetKey] = { start: nextCursor, end: nextCursor };
+        return ensureActionDate({
+          ...current,
+          obsada: { ...existingCrew, [target.field]: nextVal },
+          manuallyEdited: { ...current.manuallyEdited, obsada: true },
+        });
+      }
+
+      const existingVal = String(current[target.field] ?? '');
+      const { text: nextVal, nextCursor } = insertTextAtSelection(
+        existingVal,
+        newText,
+        currentSelection,
+      );
+      selectionByFieldRef.current[targetKey] = { start: nextCursor, end: nextCursor };
+
+      if (target.field === 'opis') {
+        return ensureActionDate(parseKdrDictation(nextVal, { ...current, opis: nextVal }).note);
+      }
+
+      return ensureActionDate({
+        ...current,
+        [target.field]: nextVal,
+        manuallyEdited: { ...current.manuallyEdited, [target.field]: true },
+      });
     });
   });
 
@@ -456,12 +761,68 @@ const KdrScreen = () => {
     });
   };
 
-  const setField = (field: keyof KdrNote, value: any) => markManual(field as string, (current) => ({ ...current, [field]: value }));
+  const setField = (field: keyof KdrNote, value: any) =>
+    markManual(field as string, (current) => ({ ...current, [field]: value }));
 
-  const toggleArray = (field: 'podrodzajeMz' | 'instalacjeOchronne' | 'prowadzonoDzialania' | 'uzytySprzet' | 'miejscaDzialan' | 'zrodlaWody', value: string) => {
+  const toggleArray = (
+    field:
+      | 'podrodzajeMz'
+      | 'prowadzonoDzialania'
+      | 'uzytySprzet'
+      | 'miejscaDzialan'
+      | 'rodzajBudynku',
+    value: string,
+  ) => {
     markManual(field, (current) => {
-      const list = current[field] as string[];
-      return { ...current, [field]: list.includes(value) ? list.filter((item) => item !== value) : [...list, value] };
+      const list = (current[field] || []) as string[];
+      return {
+        ...current,
+        [field]: list.includes(value) ? list.filter((item) => item !== value) : [...list, value],
+      };
+    });
+  };
+
+  const toggleWaterSource = (source: string) => {
+    markManual('zrodlaWody', (current) => {
+      const list = current.zrodlaWody || [];
+      const exists = list.includes(source);
+      const nextList = exists ? list.filter((item) => item !== source) : [...list, source];
+      const nextAmounts = { ...(current.zrodlaWodyIlosc || {}) };
+      if (!exists) {
+        // Automatycznie przekopiuj wartość domyślną z pola "Zużyto: wody" (format 0,000)
+        nextAmounts[source] = current.zuzycieWody ? String(current.zuzycieWody) : '0,000';
+      } else {
+        delete nextAmounts[source];
+      }
+      return {
+        ...current,
+        zrodlaWody: nextList,
+        zrodlaWodyIlosc: nextAmounts,
+        manuallyEdited: { ...current.manuallyEdited, zrodlaWodyIlosc: true },
+      };
+    });
+  };
+
+  const changeWaterSourceAmount = (source: string, value: string) => {
+    markManual('zrodlaWodyIlosc', (current) => ({
+      ...current,
+      zrodlaWodyIlosc: { ...(current.zrodlaWodyIlosc || {}), [source]: value },
+    }));
+  };
+
+  const syncStreamsTotal = (
+    changedField: 'pradyWody' | 'pradyProszku' | 'pradyPiany',
+    nextVal: string,
+  ) => {
+    setNote((current) => {
+      const w = Number((changedField === 'pradyWody' ? nextVal : current.pradyWody) || 0) || 0;
+      const pr = Number((changedField === 'pradyProszku' ? nextVal : current.pradyProszku) || 0) || 0;
+      const pi = Number((changedField === 'pradyPiany' ? nextVal : current.pradyPiany) || 0) || 0;
+      const total = w + pr + pi;
+      return {
+        ...current,
+        liczbaPradow: total > 0 ? String(total) : '',
+      };
     });
   };
 
@@ -524,18 +885,133 @@ const KdrScreen = () => {
       ? note.wymiaryObiektu
       : parseLegacyDimensions(note.wielkoscObiektu);
 
+  const changeJopCount = (name: string, type: 'vehicles' | 'persons', delta: number) => {
+    markManual(type === 'vehicles' ? 'jopPojazdy' : 'jopOsoby', (current) => {
+      if (type === 'vehicles') {
+        const oldValue = parseInt(current.jopPojazdy?.[name] || '0', 10);
+        const nextValue = Math.max(0, (Number.isFinite(oldValue) ? oldValue : 0) + delta);
+        return { ...current, jopPojazdy: { ...(current.jopPojazdy || {}), [name]: String(nextValue) } };
+      }
+      const oldValue = parseInt(current.jopOsoby?.[name] || '0', 10);
+      const nextValue = Math.max(0, (Number.isFinite(oldValue) ? oldValue : 0) + delta);
+      return { ...current, jopOsoby: { ...(current.jopOsoby || {}), [name]: String(nextValue) } };
+    });
+  };
+
   const changePodmiotCount = (name: string, type: 'vehicles' | 'persons', delta: number) => {
     markManual(type === 'vehicles' ? 'pozostalePodmioty' : 'pozostalePodmiotyOsoby', (current) => {
       if (type === 'vehicles') {
-        const oldValue = parseInt(current.pozostalePodmioty[name] || '0', 10);
+        const oldValue = parseInt(current.pozostalePodmioty?.[name] || '0', 10);
         const nextValue = Math.max(0, (Number.isFinite(oldValue) ? oldValue : 0) + delta);
-        return { ...current, pozostalePodmioty: { ...current.pozostalePodmioty, [name]: String(nextValue) } };
+        return { ...current, pozostalePodmioty: { ...(current.pozostalePodmioty || {}), [name]: String(nextValue) } };
       }
-
-      const oldValue = parseInt(current.pozostalePodmiotyOsoby[name] || '0', 10);
+      const oldValue = parseInt(current.pozostalePodmiotyOsoby?.[name] || '0', 10);
       const nextValue = Math.max(0, (Number.isFinite(oldValue) ? oldValue : 0) + delta);
-      return { ...current, pozostalePodmiotyOsoby: { ...current.pozostalePodmiotyOsoby, [name]: String(nextValue) } };
+      return {
+        ...current,
+        pozostalePodmiotyOsoby: { ...(current.pozostalePodmiotyOsoby || {}), [name]: String(nextValue) },
+      };
     });
+  };
+
+  const changeAccidentCount = (
+    rowKey: SwdAccidentRowKey,
+    column: 'smiertelne' | 'ranni',
+    delta: number,
+  ) => {
+    markManual('wypadki', (current) => {
+      const prevRow = current.wypadki?.[rowKey] || { smiertelne: '', ranni: '' };
+      const oldVal = parseInt(prevRow[column] || '0', 10);
+      const nextVal = Math.max(0, (Number.isFinite(oldVal) ? oldVal : 0) + delta);
+      return {
+        ...current,
+        wypadki: {
+          ...current.wypadki,
+          [rowKey]: { ...prevRow, [column]: String(nextVal) },
+        },
+      };
+    });
+  };
+
+  const addVictim = () => {
+    markManual('poszkodowani', (current) => {
+      const list = current.poszkodowani || [];
+      const nextEntry: KdrVictimEntry = {
+        id: `P${list.length + 1}`,
+        wiek: '',
+        plec: '',
+      };
+      return { ...current, poszkodowani: [...list, nextEntry] };
+    });
+  };
+
+  const updateVictim = (index: number, patch: Partial<KdrVictimEntry>) => {
+    markManual('poszkodowani', (current) => {
+      const list = [...(current.poszkodowani || [])];
+      if (!list[index]) return current;
+      list[index] = { ...list[index], ...patch };
+      return { ...current, poszkodowani: list };
+    });
+  };
+
+  const removeVictim = (index: number) => {
+    markManual('poszkodowani', (current) => {
+      const list = (current.poszkodowani || [])
+        .filter((_, idx) => idx !== index)
+        .map((item, idx) => ({ ...item, id: `P${idx + 1}` }));
+      return { ...current, poszkodowani: list };
+    });
+  };
+
+  const updateCrewField = (field: keyof KdrCrewInfo, value: string) => {
+    markManual('obsada', (current) => ({
+      ...current,
+      obsada: { ...(current.obsada || { dowodca: '', kierowca: '', ratownicy: '' }), [field]: value },
+    }));
+  };
+
+  const copyKdrCallsign = () => {
+    const callsign = skConfig.kdrName.trim();
+    if (!callsign) {
+      Alert.alert(
+        'Brak kryptonimu KDR',
+        'Najpierw wpisz swój Kryptonim / KDR w ustawieniach „Połączenie z SK”.',
+        [
+          { text: 'Anuluj', style: 'cancel' },
+          { text: 'Ustaw SK', onPress: openSkModal },
+        ],
+      );
+      return;
+    }
+    setField('kierowalDzialaniami', callsign);
+  };
+
+  const copyKdrCallsignToCommander = () => {
+    const callsign = skConfig.kdrName.trim();
+    if (!callsign) {
+      Alert.alert(
+        'Brak kryptonimu KDR',
+        'Najpierw wpisz swój Kryptonim / KDR w ustawieniach „Połączenie z SK”.',
+        [
+          { text: 'Anuluj', style: 'cancel' },
+          { text: 'Ustaw SK', onPress: openSkModal },
+        ],
+      );
+      return;
+    }
+    updateCrewField('dowodca', callsign);
+  };
+
+  const fetchOnSceneTimeForCommander = () => {
+    const onSceneTime = note.czasyZdarzenia?.naMiejscu;
+    if (!onSceneTime) {
+      Alert.alert(
+        'Brak godziny „Na miejscu”',
+        'Nie zaznaczono jeszcze przycisku „Na miejscu” na górnej belce. Możesz go kliknąć lub wpisać godzinę ręcznie.',
+      );
+      return;
+    }
+    setField('kierowalOdGodziny', onSceneTime);
   };
 
   const openSkModal = () => {
@@ -544,14 +1020,117 @@ const KdrScreen = () => {
     setSkModalVisible(true);
   };
 
-  const handleSaveSkConfig = async () => {
+  const executeSkConfigChange = async (analysis: SkConfigChangeAnalysis) => {
     setSavingSkConfig(true);
     try {
-      const saved = await saveSkConnectionConfig({
-        skCode: draftSkCode,
-        kdrName: draftKdrName,
-      });
+      // Zatrzymaj ewentualne oczekujące timery auto-zapisu / synchronizacji
+      if (syncTimer.current) {
+        clearTimeout(syncTimer.current);
+        syncTimer.current = null;
+      }
+      if (localSaveTimer.current) {
+        clearTimeout(localSaveTimer.current);
+        localSaveTimer.current = null;
+      }
+
+      if (analysis.kind === 'sk_changed') {
+        // Anuluj niezapisany draft starego SK zanim wyczyścimy pamięć
+        pendingLocalIncidentRef.current = null;
+        const result = await applySkConfigChange(
+          analysis.oldConfig,
+          analysis.newConfig,
+          'sk_changed',
+        );
+        if (!isMountedRef.current) return;
+
+        const saved = result.savedConfig;
+        const freshCreatedAt = Date.now();
+        incidentCreatedAtRef.current = freshCreatedAt;
+        isExistingIncidentRef.current = false;
+        setIncidentId(createIncidentId());
+        setNote({ ...createEmptyKdrNote(), createdAt: freshCreatedAt });
+        setSkConfig(saved);
+        setPendingSkChange(null);
+        setSkModalVisible(false);
+        setSyncStatus(isSkConfigComplete(saved) ? 'pending' : 'unconfigured');
+
+        Alert.alert(
+          'Zmieniono kod SK',
+          'Nowy kod SK został zapisany. Notatki z poprzedniego SK zostały usunięte z telefonu i zaplanowane do usunięcia z serwera Firebase. Szablony opisu pozostały bezpieczne.',
+        );
+        return;
+      }
+
+      if (analysis.kind === 'kdr_changed') {
+        // Zapisz bieżącą edytowaną notatkę pod starym configiem, aby objęło ją przeniesienie
+        if (pendingLocalIncidentRef.current) {
+          const toFlush = pendingLocalIncidentRef.current;
+          pendingLocalIncidentRef.current = null;
+          await saveStoredIncident(toFlush);
+        } else if (incidentId && (isExistingIncidentRef.current || hasMeaningfulNoteContent(note))) {
+          const now = Date.now();
+          const createdAt = incidentCreatedAtRef.current;
+          await saveStoredIncident({
+            incidentId,
+            skCode: analysis.oldConfig.skCode || undefined,
+            kdrDisplayName: analysis.oldConfig.kdrName || undefined,
+            note: { ...note, updatedAt: now, createdAt, syncStatus: 'pending' },
+            createdAt,
+            updatedAt: now,
+            syncStatus: 'pending',
+          });
+          isExistingIncidentRef.current = true;
+        }
+
+        const result = await applySkConfigChange(
+          analysis.oldConfig,
+          analysis.newConfig,
+          'kdr_changed',
+        );
+        if (!isMountedRef.current) return;
+
+        const saved = result.savedConfig;
+        setSkConfig(saved);
+        setPendingSkChange(null);
+        setSkModalVisible(false);
+
+        if (!isSkConfigComplete(saved)) {
+          setSyncStatus('unconfigured');
+          Alert.alert(
+            'Zmieniono kryptonim KDR',
+            'Stare kopie notatek zostały usunięte z serwera Firebase. Uzupełnij Kryptonim / KDR, aby ponownie włączyć synchronizację.',
+          );
+          return;
+        }
+
+        if (incidentId) {
+          const updatedIncidents = await loadStoredIncidents();
+          if (!isMountedRef.current) return;
+          const current = updatedIncidents.find((item) => item.incidentId === incidentId);
+          setSyncStatus(current ? current.syncStatus : 'pending');
+        }
+
+        const offlineNote =
+          result.queuedMigrationCount > 0
+            ? ' Notatki oczekujące na sieć przeniosą się automatycznie po odzyskaniu zasięgu.'
+            : '';
+        Alert.alert(
+          'Zmieniono kryptonim KDR',
+          `Nowy kryptonim został zapisany.${offlineNote}`,
+        );
+        return;
+      }
+
+      // Pierwsza konfiguracja lub brak zmian wymagających migracji
+      const result = await applySkConfigChange(
+        analysis.oldConfig,
+        analysis.newConfig,
+        analysis.kind,
+      );
+      if (!isMountedRef.current) return;
+      const saved = result.savedConfig;
       setSkConfig(saved);
+      setPendingSkChange(null);
       setSkModalVisible(false);
 
       if (!isSkConfigComplete(saved)) {
@@ -563,7 +1142,7 @@ const KdrScreen = () => {
         return;
       }
 
-      if (incidentId) {
+      if (incidentId && (isExistingIncidentRef.current || hasMeaningfulNoteContent(note))) {
         const now = Date.now();
         const createdAt = incidentCreatedAtRef.current;
         const currentIncident: StoredIncident = {
@@ -576,14 +1155,60 @@ const KdrScreen = () => {
           syncStatus: 'pending',
         };
         const status = await syncIncidentToSk(currentIncident, saved);
-        setSyncStatus(status);
+        if (isMountedRef.current) {
+          setSyncStatus(status);
+        }
         void syncPendingIncidents(saved);
       }
     } catch (error: any) {
-      Alert.alert('Połączenie z SK', error?.message || 'Nie udało się zapisać ustawień połączenia z SK.');
+      Alert.alert(
+        'Połączenie z SK',
+        error?.message || 'Nie udało się zapisać ustawień połączenia z SK.',
+      );
     } finally {
-      setSavingSkConfig(false);
+      if (isMountedRef.current) {
+        setSavingSkConfig(false);
+      }
     }
+  };
+
+  const handleSaveSkConfig = async () => {
+    Keyboard.dismiss();
+    setSavingSkConfig(true);
+    try {
+      const hasActiveContent = isExistingIncidentRef.current || hasMeaningfulNoteContent(note);
+      const analysis = await inspectSkConfigChange(
+        {
+          skCode: draftSkCode,
+          kdrName: draftKdrName,
+        },
+        hasActiveContent,
+      );
+      if (!isMountedRef.current) return;
+
+      if (analysis.requiresConfirmation) {
+        setSavingSkConfig(false);
+        setSkModalVisible(false);
+        setPendingSkChange(analysis);
+        return;
+      }
+
+      await executeSkConfigChange(analysis);
+    } catch (error: any) {
+      if (isMountedRef.current) {
+        setSavingSkConfig(false);
+        Alert.alert(
+          'Połączenie z SK',
+          error?.message || 'Nie udało się zapisać ustawień połączenia z SK.',
+        );
+      }
+    }
+  };
+
+  const handleCancelPendingSkChange = () => {
+    if (savingSkConfig) return;
+    setPendingSkChange(null);
+    setSkModalVisible(true);
   };
 
   useEffect(() => {
@@ -743,7 +1368,7 @@ const KdrScreen = () => {
         markManual('adres', (current) => ({ ...current, adres: current.adres || coordsFallback }));
         Alert.alert(
           'Lokalizacja i pogoda',
-          'Brak połączenia z siecią — zapisano współrzędne GPS. Dane pogodowe wymagają dostępu do internetu.',
+          'Brak połączenia z siecią — zapisano współrzędne GPS. Warunki atmosferyczne (pkt 33.4) wymagają dostępu do internetu.',
         );
         return;
       }
@@ -752,6 +1377,10 @@ const KdrScreen = () => {
         ...current,
         adres: address || current.adres,
         pogoda: weatherText || current.pogoda,
+        manuallyEdited: {
+          ...current.manuallyEdited,
+          ...(weatherText ? { pogoda: true } : {}),
+        },
       }));
     } catch (error: any) {
       Alert.alert('Lokalizacja i pogoda', error?.message || 'Nie udało się pobrać danych.');
@@ -858,17 +1487,113 @@ const KdrScreen = () => {
 
   const handleExport = async () => {
     setExporting(true);
-    try { await exportKdrNote(note, { kdrDisplayName: skConfig.kdrName }); }
-    catch (error: any) { Alert.alert('Eksport PDF', error.message || 'Nie udało się wygenerować dokumentu.'); }
-    finally { setExporting(false); }
+    try {
+      await exportKdrNote(note, { kdrDisplayName: skConfig.kdrName });
+    } catch (error: any) {
+      Alert.alert('Eksport PDF', error.message || 'Nie udało się wygenerować dokumentu.');
+    } finally {
+      setExporting(false);
+    }
   };
 
+  const activePodmiotyPreview = useMemo(() => {
+    return SWD_POZOSTALE_PODMIOTY.map((name) => {
+      const v = Number(note.pozostalePodmioty?.[name] || 0);
+      const p = Number(note.pozostalePodmiotyOsoby?.[name] || 0);
+      if (v <= 0 && p <= 0) return null;
+      const parts: string[] = [];
+      if (v > 0) parts.push(`${v} poj.`);
+      if (p > 0) parts.push(`${p} os.`);
+      return `${name}: ${parts.join(', ')}`;
+    }).filter((item): item is string => Boolean(item));
+  }, [note.pozostalePodmioty, note.pozostalePodmiotyOsoby]);
+
+  const waterSourcesPreview = useMemo(() => {
+    return (note.zrodlaWody || []).map((src) => {
+      const qty = String(note.zrodlaWodyIlosc?.[src] ?? '').trim();
+      return qty ? `${src} (${qty} m³)` : src;
+    });
+  }, [note.zrodlaWody, note.zrodlaWodyIlosc]);
+
+  const section19Preview = useMemo(() => {
+    const isNonZero = (val?: string) => {
+      const trimmed = String(val ?? '').trim();
+      if (!trimmed) return false;
+      const num = Number(trimmed.replace(',', '.').match(/-?\d+(?:\.\d+)?/)?.[0]);
+      return Number.isFinite(num) ? num > 0 : true;
+    };
+    const items: string[] = [];
+    if (isNonZero(note.pradyWody)) items.push(`Prądy wody: ${note.pradyWody}`);
+    if (isNonZero(note.pradyProszku)) items.push(`Prądy proszku: ${note.pradyProszku}`);
+    if (isNonZero(note.pradyPiany)) items.push(`Prądy piany: ${note.pradyPiany}`);
+    if (isNonZero(note.zuzycieWody)) items.push(`Woda: ${note.zuzycieWody} m³`);
+    if (isNonZero(note.zuzyciePiany)) items.push(`Piana: ${note.zuzyciePiany} dm³`);
+    if (isNonZero(note.zuzycieNeutralizatorow)) items.push(`Neutralizator: ${note.zuzycieNeutralizatorow} kg`);
+    if (isNonZero(note.zuzycieSorbentu)) items.push(`Sorbent: ${note.zuzycieSorbentu} kg`);
+    waterSourcesPreview.forEach((src) => items.push(src));
+    return items;
+  }, [
+    note.pradyWody,
+    note.pradyProszku,
+    note.pradyPiany,
+    note.zuzycieWody,
+    note.zuzyciePiany,
+    note.zuzycieNeutralizatorow,
+    note.zuzycieSorbentu,
+    waterSourcesPreview,
+  ]);
+
+  const medicalSectionPreview = useMemo(() => {
+    const isPositive = (val?: string) => {
+      const num = Number(String(val ?? '').trim().replace(',', '.'));
+      return Number.isFinite(num) && num > 0;
+    };
+    const items: string[] = [];
+    if (isPositive(note.medyczneRazem)) items.push(`Na terenie akcji: ${note.medyczneRazem}`);
+    if (isPositive(note.medyczneKpp)) items.push(`Przez strażaków: ${note.medyczneKpp}`);
+    if (isPositive(note.medycznePrzekazanoZrm)) items.push(`Przekazano ZRM: ${note.medycznePrzekazanoZrm}`);
+    if (isPositive(note.medyczneEwakuowano)) items.push(`Ewakuowano: ${note.medyczneEwakuowano}`);
+
+    const accidentLabels: Record<SwdAccidentRowKey, string> = {
+      ratownicy: 'Ratownicy',
+      strazacy: 'Strażacy',
+      inneOsoby: 'Inne osoby',
+      dzieci: 'Dzieci',
+    };
+    (['ratownicy', 'strazacy', 'inneOsoby', 'dzieci'] as SwdAccidentRowKey[]).forEach((key) => {
+      const row = note.wypadki?.[key];
+      const parts: string[] = [];
+      if (isPositive(row?.smiertelne)) parts.push(`śm.: ${row.smiertelne}`);
+      if (isPositive(row?.ranni)) parts.push(`ranni: ${row.ranni}`);
+      if (parts.length > 0) items.push(`${accidentLabels[key]} (${parts.join(', ')})`);
+    });
+    return items;
+  }, [
+    note.medyczneRazem,
+    note.medyczneKpp,
+    note.medycznePrzekazanoZrm,
+    note.medyczneEwakuowano,
+    note.wypadki,
+  ]);
+
   return (
-    <KdrFormContext.Provider value={{ note, setField }}>
-      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top','left','right','bottom']}>
+    <KdrFormContext.Provider
+      value={{ note, setField, registerDictationFocus, updateDictationSelection }}
+    >
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right', 'bottom']}>
         <Stack.Screen options={{ title: 'Notatka z akcji KDR', headerShown: false }} />
+
+        {/* Górna belka nawigacji + Połączenie z SK + Historia + Zdjęcia */}
         <View style={[styles.appBar, { backgroundColor: colors.primary }]}>
-          <TouchableOpacity onPress={() => router.replace('/akcja' as any)} style={styles.appBarButton}><Ionicons name="chevron-back" size={26} color="#fff" /></TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => {
+              if (router.canGoBack()) router.back();
+              else router.replace('/akcja/historia-akcji' as any);
+            }}
+            style={styles.appBarButton}
+          >
+            <Ionicons name="chevron-back" size={26} color="#fff" />
+          </TouchableOpacity>
           <View style={styles.skHeaderWrap}>
             <TouchableOpacity onPress={openSkModal} style={styles.skHeaderPill} activeOpacity={0.75}>
               <View style={styles.skHeaderTopRow}>
@@ -896,13 +1621,20 @@ const KdrScreen = () => {
             </TouchableOpacity>
           </View>
           <View style={styles.photoControls}>
-            <TouchableOpacity onPress={() => router.push('/akcja/historia-akcji' as any)} style={styles.appBarButton}><Ionicons name="book" size={23} color="#fff" /></TouchableOpacity>
+            <TouchableOpacity onPress={() => router.dismissTo('/akcja/historia-akcji' as any)} style={styles.appBarButton}>
+              <Ionicons name="book" size={23} color="#fff" />
+            </TouchableOpacity>
             <TouchableOpacity onPress={() => { setPreviewPhotoIndex(null); setPhotosModalVisible(true); }} style={styles.appBarButton}>
               <Ionicons name="images" size={23} color="#fff" />
-              {note.photos.length > 0 && <View style={styles.photoBadge}><Text style={styles.photoBadgeText}>{note.photos.length}</Text></View>}
+              {note.photos.length > 0 && (
+                <View style={styles.photoBadge}>
+                  <Text style={styles.photoBadgeText}>{note.photos.length}</Text>
+                </View>
+              )}
             </TouchableOpacity>
           </View>
         </View>
+
         {skConfigLoaded && !skConfigured ? (
           <TouchableOpacity
             onPress={openSkModal}
@@ -916,6 +1648,8 @@ const KdrScreen = () => {
             <Text style={[styles.skWarningAction, { color: colors.primary }]}>Ustaw</Text>
           </TouchableOpacity>
         ) : null}
+
+        {/* Statusy czasowe akcji */}
         <View style={[styles.actionTimesBar, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
           {ACTION_TIME_BUTTONS.map((stage) => {
             const savedTime = note.czasyZdarzenia?.[stage.key];
@@ -929,26 +1663,83 @@ const KdrScreen = () => {
                 <Text style={styles.actionTimeLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
                   {stage.label}
                 </Text>
-                {savedTime ? (
-                  <Text style={styles.actionTimeValue}>{savedTime}</Text>
-                ) : null}
+                {savedTime ? <Text style={styles.actionTimeValue}>{savedTime}</Text> : null}
               </TouchableOpacity>
             );
           })}
         </View>
+
+        {/* Stały wiersz: Szablony + Dyktuj (wyśrodkowane) */}
         <View style={[styles.stickyDictation, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
-          <TouchableOpacity onPress={startDictation} style={[styles.compactDictation, { backgroundColor: recognizing ? '#C8102E' : colors.primary }]}>{recognizing ? <ActivityIndicator color="#fff" /> : <Ionicons name="mic" size={20} color="#fff" />}<Text style={styles.dictationText}>{recognizing ? 'Zatrzymaj' : 'Dyktuj'}</Text></TouchableOpacity>
+          <View style={styles.stickyDictationButtonsRow}>
+            <TouchableOpacity
+              onPress={() => {
+                Keyboard.dismiss();
+                setTemplatesModalVisible(true);
+              }}
+              style={[
+                styles.compactTemplateBtn,
+                { backgroundColor: colors.background, borderColor: colors.primary },
+              ]}
+              testID="kdr-open-templates-btn"
+            >
+              <Ionicons name="document-text-outline" size={19} color={colors.primary} />
+              <Text style={[styles.templateBtnText, { color: colors.primary }]}>Szablony</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={startDictation}
+              style={[styles.compactDictation, { backgroundColor: recognizing ? '#C8102E' : colors.primary }]}
+            >
+              {recognizing ? <ActivityIndicator color="#fff" /> : <Ionicons name="mic" size={19} color="#fff" />}
+              <Text style={styles.dictationText}>{recognizing ? 'Zatrzymaj' : 'Dyktuj'}</Text>
+            </TouchableOpacity>
+          </View>
+          {dictationTarget.kind !== 'note' || dictationTarget.field !== 'opis' ? (
+            <View
+              style={[
+                styles.dictationTargetChip,
+                { backgroundColor: colors.background, borderColor: colors.primary },
+              ]}
+            >
+              <Text style={[styles.dictationTargetText, { color: colors.text }]} numberOfLines={1}>
+                Cel dyktowania: {dictationTarget.label}
+              </Text>
+              <TouchableOpacity
+                onPress={resetDictationTargetToOpis}
+                hitSlop={6}
+                accessibilityLabel="Wróć z dyktowaniem do 33.1 Dane opisowe"
+              >
+                <Ionicons name="close-circle" size={16} color={colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+          ) : null}
         </View>
+
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <Card title="1. Dane opisowe i notatka głosowa">
+          {/* 33.1. Dane opisowe i notatka głosowa */}
+          <Card title="33.1. Dane opisowe i notatka głosowa">
             <View style={styles.fieldWrap}>
-              <Text style={[styles.label, { color: colors.textSecondary }]}>Dane opisowe do informacji ze zdarzenia</Text>
               <View style={styles.opisInputWrap}>
                 <TextInput
                   value={note.opis}
                   onChangeText={(value) => setField('opis', value)}
+                  onFocus={() => registerDictationFocus(DEFAULT_DICTATION_TARGET, note.opis)}
+                  onSelectionChange={(e) => {
+                    const sel = e?.nativeEvent?.selection;
+                    if (sel && typeof sel.start === 'number' && typeof sel.end === 'number') {
+                      updateDictationSelection('note:opis', { start: sel.start, end: sel.end });
+                    }
+                  }}
                   multiline
-                  style={[styles.input, styles.textArea, { color: colors.text, backgroundColor: colors.background, borderColor: note.manuallyEdited.opis ? colors.primary : colors.border }]}
+                  style={[
+                    styles.input,
+                    styles.textArea,
+                    {
+                      color: colors.text,
+                      backgroundColor: colors.background,
+                      borderColor: note.manuallyEdited.opis ? colors.primary : colors.border,
+                    },
+                  ]}
                 />
                 {!note.opis ? (
                   <Text pointerEvents="none" style={styles.opisPlaceholder}>
@@ -957,119 +1748,521 @@ const KdrScreen = () => {
                 ) : null}
               </View>
             </View>
-            <TouchableOpacity onPress={runOpisParser} style={[styles.autoParseButton, { backgroundColor: colors.primary }]}><Ionicons name="sparkles-outline" size={18} color="#fff" /><Text style={styles.autoParseButtonText}>Auto uzupełnianie z danych opisowych</Text></TouchableOpacity>
+            <TouchableOpacity onPress={runOpisParser} style={[styles.autoParseButton, { backgroundColor: colors.primary }]}>
+              <Ionicons name="sparkles-outline" size={18} color="#fff" />
+              <Text style={styles.autoParseButtonText}>Auto uzupełnianie z danych opisowych</Text>
+            </TouchableOpacity>
           </Card>
 
-          <Card title="2. Lokalizacja, pogoda i rodzaj zdarzenia">
+          {/* 4. Rodzaj zdarzenia */}
+          <Card title="4. Rodzaj zdarzenia">
             <View style={[styles.segmented, { borderColor: colors.border }]}>
               {(['POŻAR', 'MZ', 'AF'] as const).map((value) => (
-                <TouchableOpacity key={value} onPress={() => setField('incidentType', value)} style={[styles.segment, note.incidentType === value && { backgroundColor: colors.primary }]}>
-                  <Text style={{ color: note.incidentType === value ? '#fff' : colors.text, fontWeight: '800', fontSize: 14 }}>{value}</Text>
+                <TouchableOpacity
+                  key={value}
+                  onPress={() => setField('incidentType', value)}
+                  style={[styles.segment, note.incidentType === value && { backgroundColor: colors.primary }]}
+                >
+                  <Text style={{ color: note.incidentType === value ? '#fff' : colors.text, fontWeight: '800', fontSize: 14 }}>
+                    {value}
+                  </Text>
                 </TouchableOpacity>
               ))}
             </View>
-            <View style={styles.addressRow}>
-              <View style={{ flex: 1 }}>
-                <Field label="Adres" field="adres" compactLabel noBottomMargin />
-              </View>
-              <TouchableOpacity onPress={getLocationAndWeather} disabled={gettingLocation} style={[styles.autoButton, { backgroundColor: colors.primary }]}>
-                {gettingLocation ? <ActivityIndicator color="#fff" /> : <Text style={styles.autoText}>AUTO</Text>}
-              </TouchableOpacity>
-            </View>
-            <Field label="Pogoda" field="pogoda" wideInput />
-            <Field label="Obiekt" field="obiekt" wideInput />
-            <Field label="Właściciel / użytkownik" field="wlasciciel" wideInput />
+
             {note.incidentType === 'POŻAR' ? (
-              <>
-                <SelectChips label="Wielkość pożaru" values={kdrParserConfig.fireSizes} selected={note.wielkoscPozaru} onChange={(value) => setField('wielkoscPozaru', value)} />
-                <SelectChips label="Rodzaj obiektu" values={kdrParserConfig.fireObjectTypes} selected={note.rodzajObiektuPozar} onChange={(value) => setField('rodzajObiektuPozar', value)} />
-                <CategorySection title="Instalacje ochronne w budynku">
-                  <Chips values={['Istniejąca','Sprawna','Zadziałała','Korzystano']} selected={note.instalacjeOchronne} onToggle={(value)=>toggleArray('instalacjeOchronne',value)} />
-                </CategorySection>
-              </>
+              <SubSectionBox title="Wielkość pożaru">
+                <Chips
+                  values={kdrParserConfig.fireSizes}
+                  selected={note.wielkoscPozaru ? [note.wielkoscPozaru] : []}
+                  onToggle={(value) => setField('wielkoscPozaru', note.wielkoscPozaru === value ? '' : value)}
+                />
+              </SubSectionBox>
             ) : note.incidentType === 'MZ' ? (
               <>
-                <SelectChips label="Wielkość zagrożenia" values={kdrParserConfig.mzSizes} selected={note.wielkoscMz} onChange={(value) => setField('wielkoscMz', value)} />
-                <CategorySection title="Podrodzaj MZ">
-                  <Chips values={PODRODZAJE_MZ} selected={note.podrodzajeMz} onToggle={(value)=>toggleArray('podrodzajeMz',value)} />
-                </CategorySection>
-                {(note.podrodzajeMz.includes('chemiczne') || note.podrodzajeMz.includes('ekologiczne')) && <Field label="Nr ONZ substancji (4 cyfry)" field="nrOnz" keyboardType="numeric" />}
+                <SubSectionBox title="Wielkość miejscowego zagrożenia">
+                  <Chips
+                    values={kdrParserConfig.mzSizes}
+                    selected={note.wielkoscMz ? [note.wielkoscMz] : []}
+                    onToggle={(value) => setField('wielkoscMz', note.wielkoscMz === value ? '' : value)}
+                  />
+                </SubSectionBox>
+                <CollapsibleSection
+                  title="Podrodzaj MZ"
+                  selectedCount={note.podrodzajeMz.length}
+                  selectedPreview={note.podrodzajeMz}
+                >
+                  <NumberedChecklist
+                    items={SWD_PODRODZAJE_MZ}
+                    selected={note.podrodzajeMz}
+                    onToggle={(value) => toggleArray('podrodzajeMz', value)}
+                  />
+                </CollapsibleSection>
               </>
             ) : null}
           </Card>
 
-          <Card title="3. Działania, pozostałe podmioty i sprzęt">
-            <Text style={[styles.label,{color:colors.textSecondary}]}>W działaniach udział brały</Text>
-            {POZOSTALE_PODMIOTY.map((name) => (
-              <View key={name} style={[styles.podmiotRow, { borderBottomColor: colors.border }]}>
-                <Text style={[styles.counterLabel, { color: colors.text }]}>{name}</Text>
-
-                <View style={styles.countGroupsWrap}>
-                  <View style={styles.countGroup}>
-                    <Text style={[styles.countLabel, { color: colors.textSecondary }]}>Pojazdy</Text>
-                    <View style={styles.stepperRow}>
-                      <TouchableOpacity onPress={() => changePodmiotCount(name, 'vehicles', -1)} style={[styles.stepperButton, { borderColor: colors.border, backgroundColor: colors.background }]}><Ionicons name="remove" size={16} color={colors.text} /></TouchableOpacity>
-                      <Text style={[styles.stepperValue, { color: colors.text }]}>{note.pozostalePodmioty[name] || '0'}</Text>
-                      <TouchableOpacity onPress={() => changePodmiotCount(name, 'vehicles', 1)} style={[styles.stepperButton, { borderColor: colors.primary, backgroundColor: colors.primary }]}><Ionicons name="add" size={16} color="#FFFFFF" /></TouchableOpacity>
-                    </View>
-                  </View>
-
-                  <View style={styles.countGroup}>
-                    <Text style={[styles.countLabel, { color: colors.textSecondary }]}>Osoby</Text>
-                    <View style={styles.stepperRow}>
-                      <TouchableOpacity onPress={() => changePodmiotCount(name, 'persons', -1)} style={[styles.stepperButton, { borderColor: colors.border, backgroundColor: colors.background }]}><Ionicons name="remove" size={16} color={colors.text} /></TouchableOpacity>
-                      <Text style={[styles.stepperValue, { color: colors.text }]}>{note.pozostalePodmiotyOsoby[name] || '0'}</Text>
-                      <TouchableOpacity onPress={() => changePodmiotCount(name, 'persons', 1)} style={[styles.stepperButton, { borderColor: colors.primary, backgroundColor: colors.primary }]}><Ionicons name="add" size={16} color="#FFFFFF" /></TouchableOpacity>
-                    </View>
-                  </View>
-                </View>
+          {/* 5. Adres (+ AUTO pobierające adres oraz warunki atmosferyczne do pkt 33.4) */}
+          <Card title="5. Adres">
+            <View style={styles.addressRow}>
+              <View style={{ flex: 1 }}>
+                <Field field="adres" dictationLabel="5. Adres" placeholder="Miejscowość, ulica, nr domu..." noBottomMargin />
               </View>
-            ))}
-            <CategorySection title="Rodzaj prowadzonych działań">
-              <Chips values={DZIALANIA} selected={note.prowadzonoDzialania} onToggle={(value)=>toggleArray('prowadzonoDzialania',value)} />
-            </CategorySection>
-            <CategorySection title="Działania prowadzono z użyciem sprzętu">
-              <Chips values={SPRZET} selected={note.uzytySprzet} onToggle={(value)=>toggleArray('uzytySprzet',value)} />
-            </CategorySection>
-            <CategorySection title="Miejsce prowadzenia działań">
-              <Chips values={MIEJSCA} selected={note.miejscaDzialan} onToggle={(value)=>toggleArray('miejscaDzialan',value)} />
-            </CategorySection>
-            <NumericStepperField label="Liczba podanych prądów" field="liczbaPradow" />
-            <NumericStepperField label="Zużycie wody (m³)" field="zuzycieWody" />
-            <NumericStepperField label="Środek pianotwórczy (l)" field="zuzyciePiany" />
-            <NumericStepperField label="Neutralizatory (l)" field="zuzycieNeutralizatorow" />
-            <NumericStepperField label="Sorbenty (kg)" field="zuzycieSorbentu" />
-            <CategorySection title="Źródła wody">
-              <Chips values={['Hydranty zewnętrzne','Zbiorniki naturalne','Zbiorniki sztuczne']} selected={note.zrodlaWody} onToggle={(value)=>toggleArray('zrodlaWody',value)} />
-            </CategorySection>
+              <TouchableOpacity
+                onPress={getLocationAndWeather}
+                disabled={gettingLocation}
+                style={[styles.autoButton, { backgroundColor: colors.primary }]}
+              >
+                {gettingLocation ? <ActivityIndicator color="#fff" /> : <Text style={styles.autoText}>AUTO</Text>}
+              </TouchableOpacity>
+            </View>
+            <Text style={[styles.helperCaption, { color: colors.textSecondary }]}>
+              Przycisk AUTO pobiera również pogodę do pkt 33.4 (Warunki atmosferyczne).
+            </Text>
           </Card>
 
-          <Card title="4. Czynności medyczne" separated>
-            <NumericStepperField label="Osoby objęte medycznymi działaniami" field="medyczneRazem" />
-            <NumericStepperField label="W tym przez strażaków (KPP)" field="medyczneKpp" />
-            <NumericStepperField label="Przekazano jednostkom ochrony zdrowia (ZRM)" field="medycznePrzekazanoZrm" />
-            <NumericStepperField label="Ewakuowano ze strefy zagrożenia" field="medyczneEwakuowano" />
-            <Field label="Koordynacja medyczna (lekarz / pielęgniarka / ratownik)" field="koordynatorMedyczny" />
+          {/* 6. Obiekt */}
+          <Card title="6. Obiekt">
+            <Field field="obiekt" dictationLabel="6. Obiekt" placeholder="np. budynek mieszkalny, pojazd osobowy..." autoGrow noBottomMargin />
           </Card>
 
-          <Card title="5. Wielkość, straty i przypuszczalna przyczyna">
-            <NumericStepperField label="Powierzchnia zdarzenia (m² / ha)" field="wielkoscZdarzeniaPowierzchnia" />
-            <NumericStepperField label="Kubatura zdarzenia (m³)" field="wielkoscZdarzeniaKubatura" />
+          {/* 7. Właściciel lub użytkownik */}
+          <Card title="7. Właściciel lub użytkownik">
+            <Field field="wlasciciel" dictationLabel="7. Właściciel" placeholder="Właściciel, użytkownik lub zarządca..." autoGrow noBottomMargin />
+          </Card>
+
+          {/* 14. W działaniach udział brało */}
+          <Card title="14. W działaniach udział brało">
+            <SubSectionBox title="Jednostki ochr. ppoż.">
+              <UnitCounterRows
+                names={SWD_JOP_UNITS}
+                vehicles={note.jopPojazdy || {}}
+                persons={note.jopOsoby || {}}
+                vehiclesLabel="Pojazdy"
+                onChange={changeJopCount}
+              />
+            </SubSectionBox>
+
+            <CollapsibleSection
+              title="Pozostałe podmioty"
+              selectedCount={activePodmiotyPreview.length}
+              selectedPreview={activePodmiotyPreview}
+            >
+              <UnitCounterRows
+                names={SWD_POZOSTALE_PODMIOTY}
+                vehicles={note.pozostalePodmioty || {}}
+                persons={note.pozostalePodmiotyOsoby || {}}
+                vehiclesLabel="Pojazdy / Statki"
+                onChange={changePodmiotCount}
+              />
+            </CollapsibleSection>
+          </Card>
+
+          {/* 16. Rodzaj prowadzonych działań (1–44, rozwijane) */}
+          <CollapsibleSection
+            title="16. Rodzaj prowadzonych działań"
+            selectedCount={note.prowadzonoDzialania.length}
+            selectedPreview={note.prowadzonoDzialania}
+          >
+            <NumberedChecklist
+              items={SWD_DZIALANIA}
+              selected={note.prowadzonoDzialania}
+              onToggle={(value) => toggleArray('prowadzonoDzialania', value)}
+              searchable
+              searchPlaceholder="Szukaj działania (np. 27, drzew, RKO)..."
+            />
+          </CollapsibleSection>
+
+          {/* 17. Działania ratownicze prowadzono z użyciem sprzętu (1–31, rozwijane) */}
+          <CollapsibleSection
+            title="17. Działania ratownicze prowadzono z użyciem sprzętu"
+            selectedCount={note.uzytySprzet.length}
+            selectedPreview={note.uzytySprzet}
+          >
+            <NumberedChecklist
+              items={SWD_SPRZET}
+              selected={note.uzytySprzet}
+              onToggle={(value) => toggleArray('uzytySprzet', value)}
+              searchable
+              searchPlaceholder="Szukaj sprzętu (np. 13, pomp, pił)..."
+            />
+          </CollapsibleSection>
+
+          {/* 18. Miejsce prowadzenia działań (1–11, rozwijane) */}
+          <CollapsibleSection
+            title="18. Miejsce prowadzenia działań"
+            selectedCount={note.miejscaDzialan.length}
+            selectedPreview={note.miejscaDzialan}
+          >
+            <NumberedChecklist
+              items={SWD_MIEJSCA}
+              selected={note.miejscaDzialan}
+              onToggle={(value) => toggleArray('miejscaDzialan', value)}
+            />
+          </CollapsibleSection>
+
+          {/* 19. Użyte środki, zaopatrzenie wodne (rozwijane) */}
+          <CollapsibleSection
+            title="19. Użyte środki, zaopatrzenie wodne"
+            selectedCount={section19Preview.length}
+            selectedPreview={section19Preview}
+          >
+            <SubSectionBox title="Podano prądów">
+              <NumericStepperField
+                label="Wody"
+                field="pradyWody"
+                onAfterChange={(val) => syncStreamsTotal('pradyWody', val)}
+              />
+              <NumericStepperField
+                label="Proszku"
+                field="pradyProszku"
+                onAfterChange={(val) => syncStreamsTotal('pradyProszku', val)}
+              />
+              <NumericStepperField
+                label="Piany"
+                field="pradyPiany"
+                onAfterChange={(val) => syncStreamsTotal('pradyPiany', val)}
+              />
+            </SubSectionBox>
+
+            <SubSectionBox title="Zużyto">
+              <NumericStepperField
+                label="Wody (m³)"
+                field="zuzycieWody"
+                step={1}
+                decimals={3}
+                placeholder="0,000"
+              />
+              <NumericStepperField label="Środka pianotwórczego (dm³)" field="zuzyciePiany" />
+              <NumericStepperField label="Neutralizatorów (kg)" field="zuzycieNeutralizatorow" />
+              <NumericStepperField label="Sorbentów (kg)" field="zuzycieSorbentu" />
+            </SubSectionBox>
+
+            <CollapsibleSection
+              title="Korzystano z (zaopatrzenie wodne)"
+              selectedCount={note.zrodlaWody.length}
+              selectedPreview={waterSourcesPreview}
+            >
+              <Text style={[styles.helperCaptionTop, { color: colors.textSecondary }]}>
+                Zaznaczenie źródła automatycznie kopiuje wartość z pola „Zużyto: Wody (m³)”.
+              </Text>
+              <WaterSourcesEditor
+                sources={SWD_ZRODLA_WODY}
+                selected={note.zrodlaWody}
+                amounts={note.zrodlaWodyIlosc || {}}
+                onToggleSource={toggleWaterSource}
+                onChangeAmount={changeWaterSourceAmount}
+              />
+            </CollapsibleSection>
+          </CollapsibleSection>
+
+          {/* 20. Nr ONZ substancji */}
+          <Card title="20. Nr ONZ substancji">
+            <Field field="nrOnz" placeholder="np. 1203 (4 cyfry)" keyboardType="numeric" noBottomMargin />
+          </Card>
+
+          {/* 22–23. Medyczne działania ratownicze i Wypadki z ludźmi (rozwijane, na czerwono dopiero gdy wprowadzono wartość) */}
+          <CollapsibleSection
+            title="22–23. Medyczne działania ratownicze"
+            selectedCount={medicalSectionPreview.length}
+            selectedPreview={medicalSectionPreview}
+          >
+            <SubSectionBox title="22. Medyczne działania ratownicze">
+              <NumericStepperField label="Na terenie akcji" field="medyczneRazem" />
+              <NumericStepperField label="w tym przez strażaków" field="medyczneKpp" />
+              <NumericStepperField label="Przekazano jednostkom ochrony zdrowia" field="medycznePrzekazanoZrm" />
+              <NumericStepperField label="Ewakuowano ze strefy zagrożenia" field="medyczneEwakuowano" />
+            </SubSectionBox>
+
+            <SubSectionBox title="23. Wypadki z ludźmi">
+              <AccidentsTable accidents={note.wypadki} onChange={changeAccidentCount} />
+            </SubSectionBox>
+          </CollapsibleSection>
+
+          {/* 24. Dane osób poszkodowanych */}
+          <Card title="24. Dane osób poszkodowanych">
+            <VictimsListEditor
+              victims={note.poszkodowani || []}
+              onAdd={addVictim}
+              onUpdate={updateVictim}
+              onRemove={removeVictim}
+            />
+          </Card>
+
+          {/* 25. Wielkość zdarzenia */}
+          <Card title="25. Wielkość zdarzenia">
+            <NumericStepperField label="Powierzchnia (m²)" field="wielkoscZdarzeniaPowierzchnia" />
+            <NumericStepperField label="Kubatura (m³)" field="wielkoscZdarzeniaKubatura" />
+          </Card>
+
+          {/* 26. Wielkość obiektu */}
+          <Card title="26. Wielkość obiektu">
             <ObjectDimensionsField
               dims={resolvedObjectDimensions}
               manuallyEdited={Boolean(note.manuallyEdited.wielkoscObiektu || note.manuallyEdited.wymiaryObiektu)}
               onChangeDim={updateObjectDimension}
             />
-            <NumericStepperField label="Liczba kondygnacji" field="liczbaKondygnacji" />
-            <NumericStepperField label="Straty ogółem (tys. zł)" field="straty" />
-            <NumericStepperField label="W tym budynki (tys. zł)" field="stratyBudynki" />
-            <NumericStepperField label="Uratowane mienie (tys. zł)" field="uratowaneMienie" />
-            <Field label="Przypuszczalna przyczyna zdarzenia" field="przyczynaOpis" multiline />
           </Card>
 
-          <TouchableOpacity onPress={handleExport} disabled={exporting} style={[styles.exportButton, { backgroundColor: colors.primary }]}>{exporting ? <ActivityIndicator color="#fff" /> : <><Ionicons name="document-text" size={22} color="#fff" /><Text style={styles.exportButtonText}>Generuj PDF / Plik</Text></>}</TouchableOpacity>
+          {/* 27. Straty */}
+          <Card title="27. Straty">
+            <NumericStepperField label="Ogółem (tys. zł)" field="straty" />
+            <NumericStepperField label="W tym budynki (tys. zł)" field="stratyBudynki" />
+          </Card>
+
+          {/* 28. Uratowane mienie */}
+          <Card title="28. Uratowane mienie">
+            <NumericStepperField label="W tys. zł" field="uratowaneMienie" />
+          </Card>
+
+          {/* 29. Przypuszczalna przyczyna zdarzenia */}
+          <Card title="29. Przypuszczalna przyczyna zdarzenia">
+            <Field field="przyczynaOpis" dictationLabel="29. Przyczyna" placeholder="Wpisz przypuszczalną przyczynę zdarzenia..." autoGrow noBottomMargin />
+          </Card>
+
+          {/* 30. Dane o obiekcie (Rodzaj budynku, obiektu) */}
+          <CollapsibleSection
+            title="30. Dane o obiekcie — Rodzaj budynku, obiektu"
+            selectedCount={(note.rodzajBudynku || []).length}
+            selectedPreview={note.rodzajBudynku || []}
+          >
+            <NumberedChecklist
+              items={SWD_RODZAJ_BUDYNKU}
+              selected={note.rodzajBudynku || []}
+              onToggle={(value) => toggleArray('rodzajBudynku', value)}
+            />
+          </CollapsibleSection>
+
+          {/* 31. Kierował działaniami */}
+          <Card title="31. Kierował działaniami">
+            <View style={styles.actionInputRow}>
+              <TextInput
+                value={note.kierowalDzialaniami}
+                onChangeText={(value) => setField('kierowalDzialaniami', value)}
+                onFocus={() =>
+                  registerDictationFocus(
+                    { kind: 'note', field: 'kierowalDzialaniami', label: '31. Kierował' },
+                    note.kierowalDzialaniami,
+                  )
+                }
+                onSelectionChange={(e) => {
+                  const sel = e?.nativeEvent?.selection;
+                  if (sel && typeof sel.start === 'number' && typeof sel.end === 'number') {
+                    updateDictationSelection('note:kierowalDzialaniami', { start: sel.start, end: sel.end });
+                  }
+                }}
+                placeholder="Stopień, imię i nazwisko / kryptonim KDR..."
+                placeholderTextColor={colors.textSecondary}
+                style={[
+                  styles.inlineInput,
+                  styles.inlineInputText,
+                  {
+                    color: colors.text,
+                    backgroundColor: colors.background,
+                    borderColor: note.manuallyEdited.kierowalDzialaniami ? colors.primary : colors.border,
+                  },
+                ]}
+              />
+              <TouchableOpacity
+                onPress={copyKdrCallsign}
+                style={[styles.inlineActionBtn, { backgroundColor: colors.primary }]}
+                testID="kdr-copy-callsign-btn"
+              >
+                <Text style={styles.inlineActionBtnText}>Auto</Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={[styles.actionInputRow, { marginTop: 10 }]}>
+              <Text style={[styles.inlineLabel, { color: colors.textSecondary, minWidth: 82 }]}>
+                Od godziny
+              </Text>
+              <TextInput
+                value={note.kierowalOdGodziny}
+                onChangeText={(value) => setField('kierowalOdGodziny', value)}
+                placeholder="HH:MM"
+                placeholderTextColor={colors.textSecondary}
+                style={[
+                  styles.inlineInput,
+                  {
+                    flex: 1,
+                    color: colors.text,
+                    backgroundColor: colors.background,
+                    borderColor: note.manuallyEdited.kierowalOdGodziny ? colors.primary : colors.border,
+                    textAlign: 'center',
+                  },
+                ]}
+              />
+              <TouchableOpacity
+                onPress={fetchOnSceneTimeForCommander}
+                style={[styles.inlineActionBtn, { backgroundColor: '#1565C0' }]}
+                testID="kdr-fetch-onscene-time-btn"
+              >
+                <Ionicons name="time-outline" size={15} color="#fff" />
+                <Text style={styles.inlineActionBtnText}>Pobierz</Text>
+              </TouchableOpacity>
+            </View>
+          </Card>
+
+          {/* 32. Koordynacja medycznych działań ratowniczych */}
+          <Card title="32. Koordynacja medycznych działań ratowniczych">
+            <Field
+              field="koordynatorMedyczny"
+              dictationLabel="32. Koordynacja med."
+              placeholder="Stopień, imię i nazwisko (lekarz / pielęgniarka / ratownik medyczny)..."
+              autoGrow
+              noBottomMargin
+            />
+          </Card>
+
+          {/* 33.2. Przybyli na miejsce zdarzenia */}
+          <Card title="33.2. Przybyli na miejsce zdarzenia">
+            <Field field="przybyliNaMiejsce" dictationLabel="33.2. Przybyli" placeholder="Wpisz kto przybył na miejsce zdarzenia..." autoGrow noBottomMargin />
+          </Card>
+
+          {/* 33.3. Uległo zniszczeniu lub spaleniu */}
+          <Card title="33.3. Uległo zniszczeniu lub spaleniu">
+            <Field field="ulegloZniszczeniu" dictationLabel="33.3. Zniszczenia" placeholder="Wpisz co uległo zniszczeniu lub spaleniu..." autoGrow noBottomMargin />
+          </Card>
+
+          {/* 33.4. Warunki atmosferyczne */}
+          <Card title="33.4. Warunki atmosferyczne">
+            <Field field="pogoda" dictationLabel="33.4. Pogoda" placeholder="Wstawiane automatycznie z AUTO (pkt 5) lub wpisz ręcznie..." autoGrow noBottomMargin />
+          </Card>
+
+          {/* 33.5. Przekazanie miejsca zdarzenia */}
+          <Card title="33.5. Przekazanie miejsca zdarzenia">
+            <Field
+              field="przekazanieMiejsca"
+              dictationLabel="33.5. Przekazanie"
+              placeholder="Komu przekazano, godzina, wnioski i uwagi z przebiegu działań..."
+              autoGrow
+              noBottomMargin
+            />
+          </Card>
+
+          {/* 33.6. Obsada */}
+          <Card title="33.6. Obsada">
+            <View style={styles.inlineFieldWrap}>
+              <Text style={[styles.inlineLabel, styles.crewLabel, { color: colors.textSecondary }]}>Dowódca</Text>
+              <TextInput
+                value={note.obsada?.dowodca || ''}
+                onChangeText={(value) => updateCrewField('dowodca', value)}
+                onFocus={() =>
+                  registerDictationFocus(
+                    { kind: 'crew', field: 'dowodca', label: '33.6. Dowódca' },
+                    note.obsada?.dowodca || '',
+                  )
+                }
+                onSelectionChange={(e) => {
+                  const sel = e?.nativeEvent?.selection;
+                  if (sel && typeof sel.start === 'number' && typeof sel.end === 'number') {
+                    updateDictationSelection('crew:dowodca', { start: sel.start, end: sel.end });
+                  }
+                }}
+                placeholder="Wpisz dowódcę..."
+                placeholderTextColor={colors.textSecondary}
+                style={[
+                  styles.inlineInput,
+                  styles.inlineInputText,
+                  {
+                    color: colors.text,
+                    backgroundColor: colors.background,
+                    borderColor: note.manuallyEdited.obsada ? colors.primary : colors.border,
+                  },
+                ]}
+              />
+              <TouchableOpacity
+                onPress={copyKdrCallsignToCommander}
+                style={[styles.inlineActionBtn, { backgroundColor: colors.primary }]}
+                testID="kdr-crew-commander-auto-btn"
+              >
+                <Text style={styles.inlineActionBtnText}>Auto</Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.inlineFieldWrap}>
+              <Text style={[styles.inlineLabel, styles.crewLabel, { color: colors.textSecondary }]}>Kierowca</Text>
+              <TextInput
+                value={note.obsada?.kierowca || ''}
+                onChangeText={(value) => updateCrewField('kierowca', value)}
+                onFocus={() =>
+                  registerDictationFocus(
+                    { kind: 'crew', field: 'kierowca', label: '33.6. Kierowca' },
+                    note.obsada?.kierowca || '',
+                  )
+                }
+                onSelectionChange={(e) => {
+                  const sel = e?.nativeEvent?.selection;
+                  if (sel && typeof sel.start === 'number' && typeof sel.end === 'number') {
+                    updateDictationSelection('crew:kierowca', { start: sel.start, end: sel.end });
+                  }
+                }}
+                placeholder="Wpisz kierowcę..."
+                placeholderTextColor={colors.textSecondary}
+                style={[
+                  styles.inlineInput,
+                  styles.inlineInputText,
+                  {
+                    color: colors.text,
+                    backgroundColor: colors.background,
+                    borderColor: note.manuallyEdited.obsada ? colors.primary : colors.border,
+                  },
+                ]}
+              />
+            </View>
+
+            <View style={[styles.fieldWrap, styles.noBottomMargin]}>
+              <Text style={[styles.label, { color: colors.textSecondary }]}>Ratownicy</Text>
+              <TextInput
+                value={note.obsada?.ratownicy || ''}
+                onChangeText={(value) => updateCrewField('ratownicy', value)}
+                onFocus={() =>
+                  registerDictationFocus(
+                    { kind: 'crew', field: 'ratownicy', label: '33.6. Ratownicy' },
+                    note.obsada?.ratownicy || '',
+                  )
+                }
+                onSelectionChange={(e) => {
+                  const sel = e?.nativeEvent?.selection;
+                  if (sel && typeof sel.start === 'number' && typeof sel.end === 'number') {
+                    updateDictationSelection('crew:ratownicy', { start: sel.start, end: sel.end });
+                  }
+                }}
+                placeholder="Wpisz ratowników biorących udział w działaniach..."
+                placeholderTextColor={colors.textSecondary}
+                multiline
+                style={[
+                  styles.autoGrowInput,
+                  {
+                    color: colors.text,
+                    backgroundColor: colors.background,
+                    borderColor: note.manuallyEdited.obsada ? colors.primary : colors.border,
+                  },
+                ]}
+              />
+            </View>
+          </Card>
+
+          <TouchableOpacity onPress={handleExport} disabled={exporting} style={[styles.exportButton, { backgroundColor: colors.primary }]}>
+            {exporting ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <>
+                <Ionicons name="document-text" size={22} color="#fff" />
+                <Text style={styles.exportButtonText}>Generuj PDF / Plik</Text>
+              </>
+            )}
+          </TouchableOpacity>
         </ScrollView>
 
+        {/* Modal: Szablony opisu (33.1) */}
+        <KdrTemplatesModal
+          visible={templatesModalVisible}
+          onClose={() => setTemplatesModalVisible(false)}
+          onInsertTemplate={handleInsertTemplateToOpis}
+        />
+
+        {/* Modal: Połączenie z SK */}
         <Modal
           visible={skModalVisible}
           transparent
@@ -1149,6 +2342,20 @@ const KdrScreen = () => {
           </Pressable>
         </Modal>
 
+        {/* Modal: Potwierdzenie zmiany kodu SK / kryptonimu KDR */}
+        <SkConfigChangeConfirmModal
+          visible={Boolean(pendingSkChange)}
+          analysis={pendingSkChange}
+          loading={savingSkConfig}
+          onCancel={handleCancelPendingSkChange}
+          onConfirm={() => {
+            if (pendingSkChange) {
+              void executeSkConfigChange(pendingSkChange);
+            }
+          }}
+        />
+
+        {/* Modal: Zdjęcia z akcji */}
         <Modal
           visible={photosModalVisible}
           transparent
@@ -1265,6 +2472,7 @@ const KdrScreen = () => {
           </Pressable>
         </Modal>
 
+        {/* Modal: Edycja godziny etapu akcji */}
         <Modal
           visible={Boolean(timeModalStage)}
           transparent
@@ -1388,97 +2596,183 @@ const KdrScreen = () => {
 export default KdrScreen;
 
 const styles = StyleSheet.create({
-  container:{flex:1}, appBar:{minHeight:68,flexDirection:'row',alignItems:'center',paddingHorizontal:6,paddingVertical:6,gap:4}, appBarButton:{width:38,height:42,alignItems:'center',justifyContent:'center'}, photoControls:{flexDirection:'row',alignItems:'center'},
-  skHeaderWrap:{flex:1,flexDirection:'row',alignItems:'center',marginRight:10},
-  skHeaderPill:{alignSelf:'flex-start',maxWidth:'94%',backgroundColor:'rgba(255,255,255,0.16)',borderColor:'rgba(255,255,255,0.42)',borderWidth:1,borderRadius:10,paddingHorizontal:9,paddingVertical:5},
-  skHeaderTopRow:{flexDirection:'row',alignItems:'center',gap:5,maxWidth:'100%'},
-  skHeaderMainText:{flexShrink:1,color:'#fff',fontSize:14,fontWeight:'800'},
-  skHeaderBottomRow:{flexDirection:'row',alignItems:'center',gap:8,marginTop:4},
-  syncStatusBadge:{backgroundColor:'rgba(0,0,0,0.28)',borderRadius:6,paddingHorizontal:7,paddingVertical:2},
-  syncStatusText:{fontSize:11,fontWeight:'800',letterSpacing:0.2},
-  skConfigureHint:{color:'rgba(255,255,255,0.88)',fontSize:11,fontWeight:'600',flexShrink:1},
-  stickyDictation:{alignItems:'center',justifyContent:'center',height:52,borderBottomWidth:1}, compactDictation:{width:150,height:42,borderRadius:10,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8}, dictationText:{color:'#fff',fontSize:16,fontWeight:'800'}, scroll:{flex:1}, content:{padding:12,paddingBottom:24}, card:{borderWidth:1,borderRadius:14,padding:14,marginBottom:12}, cardTitle:{fontSize:17,fontWeight:'800',marginBottom:12}, feedback:{minHeight:38,borderRadius:8,padding:8,flexDirection:'row',alignItems:'center',gap:6,marginTop:4}, feedbackText:{flex:1,fontSize:12}, autoParseButton:{height:44,borderRadius:9,marginTop:10,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8}, autoParseButtonText:{color:'#fff',fontSize:14,fontWeight:'800'},
-  fieldWrap:{marginBottom:10}, noBottomMargin:{marginBottom:0}, label:{fontSize:13,fontWeight:'700',marginBottom:5}, input:{borderWidth:1,borderRadius:9,minHeight:46,paddingHorizontal:12,paddingVertical:10,fontSize:15}, textArea:{minHeight:90,textAlignVertical:'top'},
-  opisInputWrap:{position:'relative'},
-  opisPlaceholder:{position:'absolute',top:11,left:13,right:13,color:'#888888',fontStyle:'italic',fontSize:13.5,lineHeight:19},
-  inlineFieldWrap:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10,marginBottom:8},
-  inlineLabel:{fontSize:13,fontWeight:'700',lineHeight:17},
-  inlineLabelText:{width:'43%'},
-  inlineLabelWide:{width:'27%',minWidth:74},
-  inlineLabelNumeric:{flex:1},
-  inlineLabelCompact:{minWidth:48},
-  categoryBox:{borderWidth:1,borderRadius:10,padding:10,marginTop:6,marginBottom:8},
-  categoryTitle:{fontSize:13,fontWeight:'800',textTransform:'uppercase',letterSpacing:0.3,marginBottom:8},
-  inlineInput:{borderWidth:1,borderRadius:9,minHeight:40,paddingHorizontal:10,paddingVertical:7,fontSize:14},
-  inlineInputText:{flex:1},
-  inlineInputNumeric:{width:88,textAlign:'center'},
-  exportButton:{height:52,borderRadius:12,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8,marginTop:4,marginBottom:8}, exportButtonText:{color:'#fff',fontSize:16,fontWeight:'800'}, chips:{flexDirection:'row',flexWrap:'wrap',gap:7}, chip:{borderWidth:1,borderRadius:18,paddingHorizontal:10,paddingVertical:8}, chipText:{fontSize:12,fontWeight:'700'}, photoBadge:{position:'absolute',right:0,top:2,width:18,height:18,borderRadius:9,backgroundColor:'#FFD700',alignItems:'center',justifyContent:'center'}, photoBadgeText:{fontSize:11,fontWeight:'800',color:'#222'}, addressRow:{flexDirection:'row',alignItems:'center',gap:8,marginBottom:8}, autoButton:{width:60,height:40,borderRadius:9,alignItems:'center',justifyContent:'center'}, autoText:{color:'#fff',fontWeight:'800',fontSize:13},
-  segmented:{flexDirection:'row',borderWidth:1,borderRadius:10,padding:3,marginBottom:12}, segment:{flex:1,minHeight:44,borderRadius:8,alignItems:'center',justifyContent:'center',paddingHorizontal:4},
-  counterRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',minHeight:42,borderBottomWidth:1,borderBottomColor:'#ddd'}, counterLabel:{flex:1,fontSize:13,fontWeight:'600',paddingRight:4}, counterInput:{width:58,height:38,borderWidth:1,borderRadius:8,textAlign:'center'},
-  podmiotRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10,minHeight:46,borderBottomWidth:StyleSheet.hairlineWidth,paddingVertical:7},
-  countGroupsWrap:{flexDirection:'row',alignItems:'center',gap:14},
-  countGroup:{alignItems:'center'},
-  countLabel:{fontSize:11,fontWeight:'600',marginBottom:3,textAlign:'center'},
-  stepperRow:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6},
-  stepperButton:{width:28,height:28,borderRadius:7,borderWidth:1,alignItems:'center',justifyContent:'center'},
-  stepperValue:{minWidth:22,textAlign:'center',fontSize:15,fontWeight:'800'},
-  fieldStepperRow:{flexDirection:'row',alignItems:'center',gap:5},
-  stepperInput:{width:60,height:34,borderWidth:1,borderRadius:8,paddingHorizontal:6,paddingVertical:4,fontSize:14,fontWeight:'700',textAlign:'center'},
-  dimsWrap:{marginBottom:10,marginTop:2},
-  dimsRow:{flexDirection:'row',alignItems:'center',gap:6},
-  dimCol:{flex:1,alignItems:'center'},
-  dimColLabel:{fontSize:11,fontWeight:'700',marginBottom:4,textAlign:'center'},
-  dimStepperRow:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:3,width:'100%'},
-  dimStepperBtn:{width:24,height:28,borderRadius:6,borderWidth:1,alignItems:'center',justifyContent:'center'},
-  dimStepperInput:{flex:1,minWidth:32,height:30,borderWidth:1,borderRadius:7,paddingHorizontal:2,paddingVertical:2,fontSize:13,fontWeight:'700',textAlign:'center'},
-  skWarningBanner:{flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:12,paddingVertical:9,borderBottomWidth:1},
-  skWarningText:{flex:1,fontSize:12,lineHeight:16,fontWeight:'600'},
-  skWarningAction:{fontSize:13,fontWeight:'800'},
-  skModalBackdrop:{flex:1,backgroundColor:'rgba(0,0,0,0.55)',justifyContent:'center',alignItems:'center',padding:18},
-  skModalCard:{width:'100%',maxWidth:420,borderRadius:16,borderWidth:1,padding:16},
-  skModalHeader:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:12},
-  skModalTitleRow:{flexDirection:'row',alignItems:'center',gap:8},
-  skModalTitle:{fontSize:18,fontWeight:'800'},
-  skModalClose:{padding:4},
-  skStatusBox:{borderWidth:1,borderRadius:10,padding:10,marginBottom:12},
-  skStatusLabel:{fontSize:11,fontWeight:'700',textTransform:'uppercase',marginBottom:3},
-  skStatusValue:{fontSize:13,fontWeight:'700'},
-  skModalActions:{flexDirection:'row',gap:10,marginTop:6},
-  skModalBtn:{flex:1,height:46,borderRadius:10,alignItems:'center',justifyContent:'center'},
-  skModalCancelBtn:{borderWidth:1},
-  skModalCancelText:{fontSize:15,fontWeight:'700'},
-  skModalSaveText:{color:'#fff',fontSize:15,fontWeight:'800'},
-  photosModalCard:{width:'100%',maxWidth:440,maxHeight:'82%',borderRadius:16,borderWidth:1,padding:16},
-  photosEmptyBox:{borderWidth:1,borderRadius:12,paddingVertical:28,paddingHorizontal:16,alignItems:'center',justifyContent:'center',gap:10,marginBottom:12},
-  photosEmptyText:{fontSize:13,textAlign:'center',lineHeight:18},
-  photosGridScroll:{maxHeight:320,marginBottom:12},
-  photosGrid:{flexDirection:'row',flexWrap:'wrap',gap:10},
-  photoThumbWrap:{width:'30.5%',aspectRatio:1,borderRadius:10,borderWidth:1,overflow:'hidden',position:'relative'},
-  photoThumbTouch:{width:'100%',height:'100%'},
-  photoThumbImg:{width:'100%',height:'100%'},
-  photoDeleteBtn:{position:'absolute',top:5,right:5,width:26,height:26,borderRadius:13,backgroundColor:'rgba(200,16,46,0.92)',alignItems:'center',justifyContent:'center'},
-  photoPreviewBox:{marginBottom:12},
-  photoPreviewImg:{width:'100%',height:280,borderRadius:10,backgroundColor:'#111'},
-  photoPreviewActions:{flexDirection:'row',gap:10,marginTop:10},
-  photoPreviewBtn:{flex:1,height:40,borderRadius:9,borderWidth:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6},
-  photoPreviewBtnText:{fontSize:13,fontWeight:'700'},
-  photosModalFooter:{flexDirection:'row',gap:10},
-  photosFooterBtn:{flex:1,height:44,borderRadius:10,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6},
-  photosFooterSecondary:{borderWidth:1,flex:0.75},
-  photosFooterPrimaryText:{color:'#fff',fontSize:14,fontWeight:'800'},
-  photosFooterSecondaryText:{fontSize:14,fontWeight:'700'},
-  actionTimesBar:{flexDirection:'row',alignItems:'stretch',gap:4,paddingHorizontal:8,paddingVertical:6,borderBottomWidth:1},
-  actionTimeBtn:{flex:1,minHeight:44,borderRadius:8,paddingHorizontal:3,paddingVertical:5,alignItems:'center',justifyContent:'center'},
-  actionTimeLabel:{color:'#fff',fontSize:10.5,fontWeight:'800',textAlign:'center'},
-  actionTimeValue:{color:'#fff',fontSize:12,fontWeight:'900',marginTop:2},
-  timeModalInfo:{fontSize:14,lineHeight:20,marginBottom:14},
-  timeModalInfoStrong:{fontWeight:'800',fontSize:16},
-  timePreviewBox:{borderWidth:1,borderRadius:10,paddingVertical:8,alignItems:'center',marginBottom:12},
-  timePreviewText:{fontSize:28,fontWeight:'900',letterSpacing:1},
-  timePickerColumns:{flexDirection:'row',gap:12,marginBottom:12},
-  timePickerCol:{flex:1},
-  timePickerColTitle:{fontSize:12,fontWeight:'700',textAlign:'center',marginBottom:6},
-  timePickerScroll:{height:180,borderWidth:1,borderRadius:10},
-  timePickerItem:{paddingVertical:9,alignItems:'center',justifyContent:'center'},
-  timePickerItemText:{fontSize:16,fontWeight:'700'},
+  container: { flex: 1 },
+  appBar: { minHeight: 68, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, paddingVertical: 6, gap: 4 },
+  appBarButton: { width: 38, height: 42, alignItems: 'center', justifyContent: 'center' },
+  photoControls: { flexDirection: 'row', alignItems: 'center' },
+  skHeaderWrap: { flex: 1, flexDirection: 'row', alignItems: 'center', marginRight: 10 },
+  skHeaderPill: {
+    alignSelf: 'flex-start',
+    maxWidth: '94%',
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    borderColor: 'rgba(255,255,255,0.42)',
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+  },
+  skHeaderTopRow: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '100%' },
+  skHeaderMainText: { flexShrink: 1, color: '#fff', fontSize: 14, fontWeight: '800' },
+  skHeaderBottomRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
+  syncStatusBadge: { backgroundColor: 'rgba(0,0,0,0.28)', borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 },
+  syncStatusText: { fontSize: 11, fontWeight: '800', letterSpacing: 0.2 },
+  skConfigureHint: { color: 'rgba(255,255,255,0.88)', fontSize: 11, fontWeight: '600', flexShrink: 1 },
+  stickyDictation: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderBottomWidth: 1,
+  },
+  stickyDictationButtonsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  compactDictation: {
+    width: 140,
+    height: 40,
+    borderRadius: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  compactTemplateBtn: {
+    width: 140,
+    height: 40,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  templateBtnText: { fontSize: 15, fontWeight: '800' },
+  dictationTargetChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    maxWidth: '92%',
+  },
+  dictationTargetText: { fontSize: 12, fontWeight: '700', flexShrink: 1 },
+  dictationText: { color: '#fff', fontSize: 16, fontWeight: '800' },
+  scroll: { flex: 1 },
+  content: { padding: 12, paddingBottom: 28 },
+  card: { borderWidth: 1, borderRadius: 14, padding: 13, marginBottom: 10 },
+  cardTitle: { fontSize: 15.5, fontWeight: '800', marginBottom: 10 },
+  autoParseButton: { height: 44, borderRadius: 9, marginTop: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  autoParseButtonText: { color: '#fff', fontSize: 14, fontWeight: '800' },
+  fieldWrap: { marginBottom: 10 },
+  noBottomMargin: { marginBottom: 0 },
+  label: { fontSize: 13, fontWeight: '700', marginBottom: 5 },
+  input: { borderWidth: 1, borderRadius: 9, minHeight: 44, paddingHorizontal: 12, paddingVertical: 9, fontSize: 14.5 },
+  textArea: { minHeight: 82, textAlignVertical: 'top' },
+  autoGrowInput: { borderWidth: 1, borderRadius: 9, minHeight: 40, paddingHorizontal: 10, paddingVertical: 9, fontSize: 14, lineHeight: 20, textAlignVertical: 'center' },
+  opisInputWrap: { position: 'relative' },
+  opisPlaceholder: { position: 'absolute', top: 10, left: 13, right: 13, color: '#888888', fontStyle: 'italic', fontSize: 13, lineHeight: 18 },
+  inlineFieldWrap: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 8 },
+  inlineLabel: { fontSize: 13, fontWeight: '700', lineHeight: 17 },
+  inlineLabelText: { width: '43%' },
+  inlineLabelWide: { width: '27%', minWidth: 74 },
+  inlineLabelNumeric: { flex: 1 },
+  inlineLabelCompact: { minWidth: 48 },
+  crewLabel: { width: 78 },
+  categoryBox: { borderWidth: 1, borderRadius: 10, padding: 10, marginBottom: 8 },
+  categoryTitle: { fontSize: 12.5, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.3, marginBottom: 8 },
+  inlineInput: { borderWidth: 1, borderRadius: 9, minHeight: 40, paddingHorizontal: 10, paddingVertical: 7, fontSize: 14 },
+  inlineInputText: { flex: 1 },
+  inlineInputNumeric: { width: 88, textAlign: 'center' },
+  helperCaption: { fontSize: 11.5, marginTop: 6, fontStyle: 'italic' },
+  helperCaptionTop: { fontSize: 11.5, marginBottom: 8, fontStyle: 'italic' },
+  actionInputRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  inlineActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    height: 40,
+    paddingHorizontal: 11,
+    borderRadius: 9,
+  },
+  inlineActionBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
+  exportButton: { height: 52, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 6, marginBottom: 12 },
+  exportButtonText: { color: '#fff', fontSize: 16, fontWeight: '800' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+  chip: { borderWidth: 1, borderRadius: 18, paddingHorizontal: 11, paddingVertical: 8 },
+  chipText: { fontSize: 12.5, fontWeight: '700' },
+  photoBadge: { position: 'absolute', right: 0, top: 2, width: 18, height: 18, borderRadius: 9, backgroundColor: '#FFD700', alignItems: 'center', justifyContent: 'center' },
+  photoBadgeText: { fontSize: 11, fontWeight: '800', color: '#222' },
+  addressRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  autoButton: { width: 62, height: 40, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  autoText: { color: '#fff', fontWeight: '800', fontSize: 13 },
+  segmented: { flexDirection: 'row', borderWidth: 1, borderRadius: 10, padding: 3, marginBottom: 10 },
+  segment: { flex: 1, minHeight: 42, borderRadius: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  stepperButton: { width: 28, height: 28, borderRadius: 7, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  fieldStepperRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  stepperInput: { width: 62, height: 34, borderWidth: 1, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 4, fontSize: 14, fontWeight: '700', textAlign: 'center' },
+  stepperInputWide: { width: 76 },
+  dimsWrap: { marginBottom: 2 },
+  dimsRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  dimCol: { flex: 1, alignItems: 'center' },
+  dimColLabel: { fontSize: 11.5, fontWeight: '700', marginBottom: 4, textAlign: 'center' },
+  dimStepperRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3, width: '100%' },
+  dimStepperBtn: { width: 24, height: 30, borderRadius: 6, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  dimStepperInput: { flex: 1, minWidth: 32, height: 30, borderWidth: 1, borderRadius: 7, paddingHorizontal: 2, paddingVertical: 2, fontSize: 13, fontWeight: '700', textAlign: 'center' },
+  skWarningBanner: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 9, borderBottomWidth: 1 },
+  skWarningText: { flex: 1, fontSize: 12, lineHeight: 16, fontWeight: '600' },
+  skWarningAction: { fontSize: 13, fontWeight: '800' },
+  skModalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', alignItems: 'center', padding: 18 },
+  skModalCard: { width: '100%', maxWidth: 420, borderRadius: 16, borderWidth: 1, padding: 16 },
+  skModalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
+  skModalTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  skModalTitle: { fontSize: 18, fontWeight: '800' },
+  skModalClose: { padding: 4 },
+  skStatusBox: { borderWidth: 1, borderRadius: 10, padding: 10, marginBottom: 12 },
+  skStatusLabel: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', marginBottom: 3 },
+  skStatusValue: { fontSize: 13, fontWeight: '700' },
+  skModalActions: { flexDirection: 'row', gap: 10, marginTop: 6 },
+  skModalBtn: { flex: 1, height: 46, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  skModalCancelBtn: { borderWidth: 1 },
+  skModalCancelText: { fontSize: 15, fontWeight: '700' },
+  skModalSaveText: { color: '#fff', fontSize: 15, fontWeight: '800' },
+  photosModalCard: { width: '100%', maxWidth: 440, maxHeight: '82%', borderRadius: 16, borderWidth: 1, padding: 16 },
+  photosEmptyBox: { borderWidth: 1, borderRadius: 12, paddingVertical: 28, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', gap: 10, marginBottom: 12 },
+  photosEmptyText: { fontSize: 13, textAlign: 'center', lineHeight: 18 },
+  photosGridScroll: { maxHeight: 320, marginBottom: 12 },
+  photosGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  photoThumbWrap: { width: '30.5%', aspectRatio: 1, borderRadius: 10, borderWidth: 1, overflow: 'hidden', position: 'relative' },
+  photoThumbTouch: { width: '100%', height: '100%' },
+  photoThumbImg: { width: '100%', height: '100%' },
+  photoDeleteBtn: { position: 'absolute', top: 5, right: 5, width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(200,16,46,0.92)', alignItems: 'center', justifyContent: 'center' },
+  photoPreviewBox: { marginBottom: 12 },
+  photoPreviewImg: { width: '100%', height: 280, borderRadius: 10, backgroundColor: '#111' },
+  photoPreviewActions: { flexDirection: 'row', gap: 10, marginTop: 10 },
+  photoPreviewBtn: { flex: 1, height: 40, borderRadius: 9, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  photoPreviewBtnText: { fontSize: 13, fontWeight: '700' },
+  photosModalFooter: { flexDirection: 'row', gap: 10 },
+  photosFooterBtn: { flex: 1, height: 44, borderRadius: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  photosFooterSecondary: { borderWidth: 1, flex: 0.75 },
+  photosFooterPrimaryText: { color: '#fff', fontSize: 14, fontWeight: '800' },
+  photosFooterSecondaryText: { fontSize: 14, fontWeight: '700' },
+  actionTimesBar: { flexDirection: 'row', alignItems: 'stretch', gap: 4, paddingHorizontal: 8, paddingVertical: 6, borderBottomWidth: 1 },
+  actionTimeBtn: { flex: 1, minHeight: 44, borderRadius: 8, paddingHorizontal: 3, paddingVertical: 5, alignItems: 'center', justifyContent: 'center' },
+  actionTimeLabel: { color: '#fff', fontSize: 10.5, fontWeight: '800', textAlign: 'center' },
+  actionTimeValue: { color: '#fff', fontSize: 12, fontWeight: '900', marginTop: 2 },
+  timeModalInfo: { fontSize: 14, lineHeight: 20, marginBottom: 14 },
+  timeModalInfoStrong: { fontWeight: '800', fontSize: 16 },
+  timePreviewBox: { borderWidth: 1, borderRadius: 10, paddingVertical: 8, alignItems: 'center', marginBottom: 12 },
+  timePreviewText: { fontSize: 28, fontWeight: '900', letterSpacing: 1 },
+  timePickerColumns: { flexDirection: 'row', gap: 12, marginBottom: 12 },
+  timePickerCol: { flex: 1 },
+  timePickerColTitle: { fontSize: 12, fontWeight: '700', textAlign: 'center', marginBottom: 6 },
+  timePickerScroll: { height: 180, borderWidth: 1, borderRadius: 10 },
+  timePickerItem: { paddingVertical: 9, alignItems: 'center', justifyContent: 'center' },
+  timePickerItemText: { fontSize: 16, fontWeight: '700' },
 });

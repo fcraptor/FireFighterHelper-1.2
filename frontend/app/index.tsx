@@ -9,7 +9,8 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { CommonActions } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../src/contexts/ThemeContext';
 import { useFavorites } from '../src/contexts/FavoritesContext';
@@ -18,11 +19,13 @@ import { SortableFavoritesGrid } from '../src/components/SortableFavoritesGrid';
 import { syncAllData, fetchCategories, hasInitialData, refreshDataInBackground, fetchMainPageSubtitles, MainPageSubtitles } from '../src/utils/dataService';
 import { CategoryConfig, categoryMetaToConfig } from '../src/utils/categoryConfig';
 import { navigateToFavorite } from '../src/utils/favoritesHelper';
+import { resetAllNestedStacks } from '../src/utils/navigationHelpers';
 import { KPP_OFFLINE_PROCEDURES } from '../src/data/kppProcedures';
 
 export default function HomeScreen() {
   const { colors } = useTheme();
   const router = useRouter();
+  const navigation = useNavigation();
   const { favorites, removeFavorite, moveFavoriteById } = useFavorites();
   const [searchQuery, setSearchQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
@@ -37,6 +40,14 @@ export default function HomeScreen() {
   });
 
   const isMountedRef = useRef(true);
+
+  // Gdy użytkownik wraca na ekran główny, wyczyść zagnieżdżone stosy Akcja/Biuro,
+  // aby wejście w Ulubione lub Wyszukiwarkę zawsze cofało czysto do Akcja/Biuro.
+  useFocusEffect(
+    useCallback(() => {
+      resetAllNestedStacks(navigation);
+    }, [navigation]),
+  );
 
   useEffect(() => {
     if (favorites.length === 0 && isEditingFavorites) {
@@ -159,7 +170,11 @@ export default function HomeScreen() {
       // Search in tab titles
       cat.tabs.forEach((tab: { key: string; title: string }) => {
         if (tab.title.toLowerCase().includes(query)) {
-          results.push({ title: `${cat.title} - ${tab.title}`, route: `/akcja/szybki-pomocnik/${cat.key}`, type: 'Karta' });
+          results.push({
+            title: `${cat.title} - ${tab.title}`,
+            route: `/akcja/szybki-pomocnik/${cat.key}?tab=${encodeURIComponent(tab.key)}`,
+            type: 'Karta',
+          });
         }
       });
     });
@@ -562,7 +577,19 @@ export default function HomeScreen() {
               <TouchableOpacity
                 key={index}
                 style={[styles.searchResultItem, { backgroundColor: colors.card, borderColor: colors.border }]}
-                onPress={() => router.push(result.route as any)}
+                onPress={() => {
+                  resetAllNestedStacks(navigation);
+                  if (result.route === '/biuro' || result.route === '/akcja') {
+                    navigation.dispatch(
+                      CommonActions.navigate({
+                        name: result.route.slice(1),
+                        params: { screen: 'index' },
+                      }),
+                    );
+                  } else {
+                    router.push(result.route as any, { withAnchor: true });
+                  }
+                }}
               >
                 <View style={styles.searchResultInfo}>
                   <Text style={[styles.searchResultType, { color: colors.primary }]}>{result.type}</Text>
@@ -583,7 +610,15 @@ export default function HomeScreen() {
             <View style={styles.mainTiles}>
               <TouchableOpacity
                 style={[styles.mainTile, { backgroundColor: colors.primary }]}
-                onPress={() => router.push('/akcja')}
+                onPress={() => {
+                  resetAllNestedStacks(navigation);
+                  navigation.dispatch(
+                    CommonActions.navigate({
+                      name: 'akcja',
+                      params: { screen: 'index' },
+                    }),
+                  );
+                }}
                 activeOpacity={0.8}
               >
                 <View style={styles.mainTileIcon}>
@@ -595,7 +630,15 @@ export default function HomeScreen() {
 
               <TouchableOpacity
                 style={[styles.mainTile, { backgroundColor: '#1565C0' }]}
-                onPress={() => router.push('/biuro')}
+                onPress={() => {
+                  resetAllNestedStacks(navigation);
+                  navigation.dispatch(
+                    CommonActions.navigate({
+                      name: 'biuro',
+                      params: { screen: 'index' },
+                    }),
+                  );
+                }}
                 activeOpacity={0.8}
               >
                 <View style={styles.mainTileIcon}>
@@ -712,7 +755,10 @@ export default function HomeScreen() {
                   categories={categories}
                   colors={colors}
                   isEditing={isEditingFavorites}
-                  onPressItem={(item) => navigateToFavorite(item, router)}
+                  onPressItem={(item) => {
+                    resetAllNestedStacks(navigation);
+                    navigateToFavorite(item, router);
+                  }}
                   onLongPressEnterEdit={() => setIsEditingFavorites(true)}
                   onRemoveItem={removeFavorite}
                   onMoveItemById={moveFavoriteById}

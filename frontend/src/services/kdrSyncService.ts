@@ -4,14 +4,58 @@ import { getApp, getApps, initializeApp } from 'firebase/app';
 import { getDatabase, ref, remove, set } from 'firebase/database';
 import { Platform } from 'react-native';
 import { firebaseConfig, firebaseConfigIsComplete } from '../config/firebaseConfig';
-import { createEmptyKdrNote, KdrNote } from '../types/kdr';
+import {
+  LEGACY_DZIALANIA_MAP,
+  LEGACY_MIEJSCA_MAP,
+  LEGACY_PODMIOTY_MAP,
+  LEGACY_PODRODZAJE_MZ_MAP,
+  LEGACY_SPRZET_MAP,
+  LEGACY_ZRODLA_WODY_MAP,
+  migrateRecordKeys,
+  migrateStringList,
+} from '../data/kdrSwdData';
+import {
+  createEmptyAccidents,
+  createEmptyCrewInfo,
+  createEmptyKdrNote,
+  KdrAccidents,
+  KdrNote,
+  KdrVictimEntry,
+} from '../types/kdr';
 import { devError, devWarn } from '../utils/devLog';
+import {
+  analyzeSkConfigChange,
+  buildIncidentFirebasePath,
+  collectIncidentFirebasePaths,
+  doesIncidentBelongToConfig,
+  isIncidentExpiredForServer,
+  isSkConfigComplete,
+  KDR_SERVER_RETENTION_DAYS,
+  mergePendingFirebaseDeletes,
+  normalizeSkCode,
+  PendingFirebaseDelete,
+  sanitizeFirebaseKey,
+  SkConfigChangeAnalysis,
+  SkConfigChangeKind,
+} from '../utils/kdrSyncHelpers';
 import { deleteLocalPhoto, isDataUrl, savePhotoToDisk } from '../utils/localPhotoStorage';
 import { withTimeout } from '../utils/networkTimeout';
+
+export {
+  analyzeSkConfigChange,
+  buildIncidentFirebasePath,
+  isIncidentExpiredForServer,
+  isSkConfigComplete,
+  KDR_SERVER_RETENTION_DAYS,
+  normalizeSkCode,
+  sanitizeFirebaseKey,
+};
+export type { PendingFirebaseDelete, SkConfigChangeAnalysis, SkConfigChangeKind };
 
 const SK_CODE_KEY = '@kdr/sk-code';
 const KDR_NAME_KEY = '@kdr/kdr-name';
 export const KDR_INCIDENTS_KEY = '@kdr/incidents';
+const KDR_PENDING_DELETES_KEY = '@kdr/pending-firebase-deletes';
 
 export type IncidentSyncStatus = 'synced' | 'pending' | 'offline' | 'unconfigured';
 
@@ -38,10 +82,20 @@ const database = firebaseApp ? getDatabase(firebaseApp, firebaseConfig.databaseU
 const FIREBASE_TIMEOUT_MS = 10000;
 
 let incidentsStorageQueue: Promise<unknown> = Promise.resolve();
+let pendingDeletesQueue: Promise<unknown> = Promise.resolve();
 
 const enqueueIncidentsStorage = <T>(task: () => Promise<T>): Promise<T> => {
   const next = incidentsStorageQueue.then(task, task);
   incidentsStorageQueue = next.then(
+    () => undefined,
+    () => undefined,
+  );
+  return next;
+};
+
+const enqueuePendingDeletesStorage = <T>(task: () => Promise<T>): Promise<T> => {
+  const next = pendingDeletesQueue.then(task, task);
+  pendingDeletesQueue = next.then(
     () => undefined,
     () => undefined,
   );
@@ -60,27 +114,103 @@ const isNetworkAvailable = async (): Promise<boolean> => {
 export const normalizeKdrNote = (raw?: Partial<KdrNote> | null): KdrNote => {
   const base = createEmptyKdrNote();
   if (!raw || typeof raw !== 'object') return base;
+
+  const emptyAccidents = createEmptyAccidents();
+  const rawAccidents = raw.wypadki && typeof raw.wypadki === 'object' ? raw.wypadki : undefined;
+  const wypadki: KdrAccidents = {
+    ratownicy: {
+      smiertelne: String(rawAccidents?.ratownicy?.smiertelne ?? emptyAccidents.ratownicy.smiertelne),
+      ranni: String(rawAccidents?.ratownicy?.ranni ?? emptyAccidents.ratownicy.ranni),
+    },
+    strazacy: {
+      smiertelne: String(rawAccidents?.strazacy?.smiertelne ?? emptyAccidents.strazacy.smiertelne),
+      ranni: String(rawAccidents?.strazacy?.ranni ?? emptyAccidents.strazacy.ranni),
+    },
+    inneOsoby: {
+      smiertelne: String(rawAccidents?.inneOsoby?.smiertelne ?? emptyAccidents.inneOsoby.smiertelne),
+      ranni: String(rawAccidents?.inneOsoby?.ranni ?? emptyAccidents.inneOsoby.ranni),
+    },
+    dzieci: {
+      smiertelne: String(rawAccidents?.dzieci?.smiertelne ?? emptyAccidents.dzieci.smiertelne),
+      ranni: String(rawAccidents?.dzieci?.ranni ?? emptyAccidents.dzieci.ranni),
+    },
+  };
+
+  const poszkodowani: KdrVictimEntry[] = Array.isArray(raw.poszkodowani)
+    ? raw.poszkodowani
+        .filter((item): item is KdrVictimEntry => Boolean(item && typeof item === 'object'))
+        .map((item, idx) => ({
+          id: typeof item.id === 'string' && item.id ? item.id : `P${idx + 1}`,
+          wiek: String(item.wiek ?? ''),
+          plec: item.plec === 'K' || item.plec === 'M' ? item.plec : '',
+        }))
+    : base.poszkodowani;
+
+  const emptyCrew = createEmptyCrewInfo();
+  const rawCrew = raw.obsada && typeof raw.obsada === 'object' ? raw.obsada : undefined;
+  const obsada = {
+    dowodca: String(rawCrew?.dowodca ?? emptyCrew.dowodca),
+    kierowca: String(rawCrew?.kierowca ?? emptyCrew.kierowca),
+    ratownicy: String(rawCrew?.ratownicy ?? emptyCrew.ratownicy),
+  };
+
+  const migratedPodmioty =
+    raw.pozostalePodmioty && typeof raw.pozostalePodmioty === 'object'
+      ? migrateRecordKeys(raw.pozostalePodmioty, LEGACY_PODMIOTY_MAP)
+      : base.pozostalePodmioty;
+
+  const migratedPodmiotyOsoby =
+    raw.pozostalePodmiotyOsoby && typeof raw.pozostalePodmiotyOsoby === 'object'
+      ? migrateRecordKeys(raw.pozostalePodmiotyOsoby, LEGACY_PODMIOTY_MAP)
+      : base.pozostalePodmiotyOsoby;
+
+  const migratedZrodla = Array.isArray(raw.zrodlaWody)
+    ? migrateStringList(raw.zrodlaWody, LEGACY_ZRODLA_WODY_MAP)
+    : base.zrodlaWody;
+
+  const migratedZrodlaIlosc =
+    raw.zrodlaWodyIlosc && typeof raw.zrodlaWodyIlosc === 'object'
+      ? migrateRecordKeys(raw.zrodlaWodyIlosc, LEGACY_ZRODLA_WODY_MAP)
+      : base.zrodlaWodyIlosc;
+
   return {
     ...base,
     ...raw,
-    podrodzajeMz: Array.isArray(raw.podrodzajeMz) ? raw.podrodzajeMz : base.podrodzajeMz,
+    podrodzajeMz: Array.isArray(raw.podrodzajeMz)
+      ? migrateStringList(raw.podrodzajeMz, LEGACY_PODRODZAJE_MZ_MAP)
+      : base.podrodzajeMz,
     instalacjeOchronne: Array.isArray(raw.instalacjeOchronne)
       ? raw.instalacjeOchronne
       : base.instalacjeOchronne,
-    pozostalePodmioty:
-      raw.pozostalePodmioty && typeof raw.pozostalePodmioty === 'object'
-        ? raw.pozostalePodmioty
-        : base.pozostalePodmioty,
-    pozostalePodmiotyOsoby:
-      raw.pozostalePodmiotyOsoby && typeof raw.pozostalePodmiotyOsoby === 'object'
-        ? raw.pozostalePodmiotyOsoby
-        : base.pozostalePodmiotyOsoby,
+    jopPojazdy:
+      raw.jopPojazdy && typeof raw.jopPojazdy === 'object' ? raw.jopPojazdy : base.jopPojazdy,
+    jopOsoby:
+      raw.jopOsoby && typeof raw.jopOsoby === 'object' ? raw.jopOsoby : base.jopOsoby,
+    pozostalePodmioty: migratedPodmioty,
+    pozostalePodmiotyOsoby: migratedPodmiotyOsoby,
     prowadzonoDzialania: Array.isArray(raw.prowadzonoDzialania)
-      ? raw.prowadzonoDzialania
+      ? migrateStringList(raw.prowadzonoDzialania, LEGACY_DZIALANIA_MAP)
       : base.prowadzonoDzialania,
-    uzytySprzet: Array.isArray(raw.uzytySprzet) ? raw.uzytySprzet : base.uzytySprzet,
-    miejscaDzialan: Array.isArray(raw.miejscaDzialan) ? raw.miejscaDzialan : base.miejscaDzialan,
-    zrodlaWody: Array.isArray(raw.zrodlaWody) ? raw.zrodlaWody : base.zrodlaWody,
+    uzytySprzet: Array.isArray(raw.uzytySprzet)
+      ? migrateStringList(raw.uzytySprzet, LEGACY_SPRZET_MAP)
+      : base.uzytySprzet,
+    miejscaDzialan: Array.isArray(raw.miejscaDzialan)
+      ? migrateStringList(raw.miejscaDzialan, LEGACY_MIEJSCA_MAP)
+      : base.miejscaDzialan,
+    zrodlaWody: migratedZrodla,
+    zrodlaWodyIlosc: migratedZrodlaIlosc,
+    pradyWody: String(raw.pradyWody ?? raw.liczbaPradow ?? ''),
+    pradyProszku: String(raw.pradyProszku ?? ''),
+    pradyPiany: String(raw.pradyPiany ?? ''),
+    wypadki,
+    poszkodowani,
+    rodzajBudynku: Array.isArray(raw.rodzajBudynku) ? raw.rodzajBudynku : base.rodzajBudynku,
+    kierowalDzialaniami: String(raw.kierowalDzialaniami ?? ''),
+    kierowalOdGodziny: String(raw.kierowalOdGodziny ?? ''),
+    przybyliNaMiejsce: String(raw.przybyliNaMiejsce ?? ''),
+    ulegloZniszczeniu: String(raw.ulegloZniszczeniu ?? ''),
+    przekazanieMiejsca: String(raw.przekazanieMiejsca ?? ''),
+    obsada,
     wymiaryObiektu:
       raw.wymiaryObiektu && typeof raw.wymiaryObiektu === 'object'
         ? raw.wymiaryObiektu
@@ -95,37 +225,6 @@ export const normalizeKdrNote = (raw?: Partial<KdrNote> | null): KdrNote => {
         ? raw.manuallyEdited
         : base.manuallyEdited,
   };
-};
-
-/**
- * Usuwa/zamienia na `_` znaki zakazane w kluczach Firebase Realtime Database (., #, $, [, ], /)
- * oraz przycina białe znaki.
- */
-export const sanitizeFirebaseKey = (value: string): string =>
-  value
-    .trim()
-    .replace(/[.#$\[\]\/]/g, '_')
-    .replace(/[\u0000-\u001F\u007F]/g, '');
-
-export const normalizeSkCode = (value: string): string => value.trim().toUpperCase();
-
-export const isSkConfigComplete = (config?: Partial<SkConnectionConfig> | null): boolean => {
-  if (!config) return false;
-  const safeSkCode = sanitizeFirebaseKey(config.skCode || '').toUpperCase();
-  const safeKdrKey = sanitizeFirebaseKey(config.kdrName || '');
-  return safeSkCode.length > 0 && safeKdrKey.length > 0;
-};
-
-export const buildIncidentFirebasePath = (
-  skCode: string,
-  kdrName: string,
-  incidentId: string,
-): string | null => {
-  const safeSkCode = sanitizeFirebaseKey(skCode).toUpperCase();
-  const safeKdrKey = sanitizeFirebaseKey(kdrName);
-  const safeIncidentId = sanitizeFirebaseKey(incidentId);
-  if (!safeSkCode || !safeKdrKey || !safeIncidentId) return null;
-  return `incidents/${safeSkCode}/${safeKdrKey}/${safeIncidentId}`;
 };
 
 export const loadSkConnectionConfig = async (): Promise<SkConnectionConfig> => {
@@ -340,6 +439,7 @@ const updateIncidentSyncStatusSafely = async (
 export const syncIncidentToSk = async (
   incident: StoredIncident,
   configOverride?: SkConnectionConfig,
+  options?: { preserveTimestamp?: boolean },
 ): Promise<IncidentSyncStatus> => {
   const activeConfig = configOverride
     ? {
@@ -377,18 +477,20 @@ export const syncIncidentToSk = async (
   }
 
   try {
-    const nowMs = Date.now();
+    const syncTimestampMs = options?.preserveTimestamp
+      ? incident.updatedAt || incident.createdAt || Date.now()
+      : Date.now();
     const payload = buildIncidentFirebasePayload(
       enrichedIncident,
       activeConfig,
-      new Date(nowMs).toISOString(),
+      new Date(syncTimestampMs).toISOString(),
     );
     await withTimeout(
       set(ref(database, firebasePath), payload),
       FIREBASE_TIMEOUT_MS,
       'Przekroczono limit czasu synchronizacji z Firebase',
     );
-    await updateIncidentSyncStatusSafely(enrichedIncident, 'synced', nowMs);
+    await updateIncidentSyncStatusSafely(enrichedIncident, 'synced', syncTimestampMs);
     return 'synced';
   } catch (err) {
     devWarn('[KDR] Failed to sync incident to Firebase:', err);
@@ -397,57 +499,322 @@ export const syncIncidentToSk = async (
   }
 };
 
+const loadPendingDeletesUnsafe = async (): Promise<PendingFirebaseDelete[]> => {
+  try {
+    const raw = await AsyncStorage.getItem(KDR_PENDING_DELETES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is PendingFirebaseDelete =>
+        Boolean(item && typeof item === 'object' && typeof item.path === 'string' && item.path.trim()),
+    );
+  } catch {
+    return [];
+  }
+};
+
+const enqueuePendingFirebaseDeletes = async (entries: PendingFirebaseDelete[]): Promise<void> => {
+  if (!entries.length) return;
+  await enqueuePendingDeletesStorage(async () => {
+    const current = await loadPendingDeletesUnsafe();
+    const merged = mergePendingFirebaseDeletes(current, entries);
+    await AsyncStorage.setItem(KDR_PENDING_DELETES_KEY, JSON.stringify(merged));
+  });
+};
+
+export const flushPendingFirebaseDeletes = async (): Promise<number> => {
+  if (!firebaseConfigIsComplete || !database) return 0;
+  if (!(await isNetworkAvailable())) return 0;
+
+  const currentQueue = await enqueuePendingDeletesStorage(() => loadPendingDeletesUnsafe());
+  if (!currentQueue.length) return 0;
+
+  const incidents = await loadStoredIncidents();
+  const incidentsById = new Map<string, StoredIncident>(
+    incidents.map((inc) => [inc.incidentId, inc]),
+  );
+
+  const succeededPaths = new Set<string>();
+  const nowMs = Date.now();
+
+  for (const entry of currentQueue) {
+    if (entry.waitForIncidentId) {
+      const target = incidentsById.get(entry.waitForIncidentId);
+      // Jeśli notatka nadal istnieje lokalnie, nie jest przeterminowana (>180 dni) i jeszcze nie
+      // potwierdzono jej zapisu pod nowym kryptonimem -> wstrzymujemy usunięcie starej kopii.
+      if (target && !isIncidentExpiredForServer(target, nowMs) && target.syncStatus !== 'synced') {
+        continue;
+      }
+    }
+
+    try {
+      await withTimeout(
+        remove(ref(database, entry.path)),
+        FIREBASE_TIMEOUT_MS,
+        'Przekroczono limit czasu usuwania z Firebase',
+      );
+      succeededPaths.add(entry.path);
+    } catch (err) {
+      devWarn('[KDR] Failed to flush queued Firebase delete:', entry.path, err);
+    }
+  }
+
+  if (succeededPaths.size > 0) {
+    await enqueuePendingDeletesStorage(async () => {
+      const latest = await loadPendingDeletesUnsafe();
+      const remaining = latest.filter((item) => !succeededPaths.has(item.path));
+      await AsyncStorage.setItem(KDR_PENDING_DELETES_KEY, JSON.stringify(remaining));
+    });
+  }
+
+  return succeededPaths.size;
+};
+
 export const syncPendingIncidents = async (
   configOverride?: SkConnectionConfig,
 ): Promise<number> => {
   const activeConfig = configOverride ?? (await loadSkConnectionConfig());
-  if (!isSkConfigComplete(activeConfig)) return 0;
-
   if (!(await isNetworkAvailable())) return 0;
-  const incidents = await loadStoredIncidents();
+
   let synced = 0;
-  for (const incident of incidents) {
-    if (incident.syncStatus !== 'synced') {
-      if ((await syncIncidentToSk(incident, activeConfig)) === 'synced') synced += 1;
+  if (isSkConfigComplete(activeConfig)) {
+    const incidents = await loadStoredIncidents();
+    const nowMs = Date.now();
+    for (const incident of incidents) {
+      if (incident.syncStatus !== 'synced') {
+        // Archiwalnych notatek starszych niż 180 dni nie wgrywamy ponownie na serwer
+        if (isIncidentExpiredForServer(incident, nowMs)) {
+          continue;
+        }
+        if ((await syncIncidentToSk(incident, activeConfig)) === 'synced') synced += 1;
+      }
     }
   }
+
+  await flushPendingFirebaseDeletes();
   return synced;
 };
 
 const removeIncidentFromFirebase = async (incident: StoredIncident): Promise<void> => {
-  if (!firebaseConfigIsComplete || !database) return;
-  if (!(await isNetworkAvailable())) return;
-
   const fallbackConfig = await loadSkConnectionConfig();
-  const skCode = incident.skCode || fallbackConfig.skCode;
-  const kdrName = incident.kdrDisplayName || fallbackConfig.kdrName;
-  const newPath = buildIncidentFirebasePath(skCode, kdrName, incident.incidentId);
+  const paths = collectIncidentFirebasePaths(incident, fallbackConfig);
+  if (!paths.length) return;
 
-  if (newPath) {
-    try {
-      await withTimeout(
-        remove(ref(database, newPath)),
-        FIREBASE_TIMEOUT_MS,
-        'Przekroczono limit czasu usuwania z Firebase',
-      );
-    } catch (err) {
-      devWarn('[KDR] Failed to remove incident from Firebase:', err);
-    }
+  const nowMs = Date.now();
+  const canDeleteNow = firebaseConfigIsComplete && Boolean(database) && (await isNetworkAvailable());
+  if (!canDeleteNow || !database) {
+    await enqueuePendingFirebaseDeletes(paths.map((path) => ({ path, queuedAt: nowMs })));
     return;
   }
 
-  // Kompatybilność wsteczna dla starszych wpisów z losowym kdrId
-  if (incident.kdrId) {
+  const failedEntries: PendingFirebaseDelete[] = [];
+  for (const path of paths) {
     try {
       await withTimeout(
-        remove(ref(database, `incidents/${incident.kdrId}/${incident.incidentId}`)),
+        remove(ref(database, path)),
         FIREBASE_TIMEOUT_MS,
         'Przekroczono limit czasu usuwania z Firebase',
       );
     } catch (err) {
-      devWarn('[KDR] Failed to remove legacy incident from Firebase:', err);
+      devWarn('[KDR] Failed to remove incident from Firebase, queueing retry:', path, err);
+      failedEntries.push({ path, queuedAt: nowMs });
     }
   }
+
+  if (failedEntries.length > 0) {
+    await enqueuePendingFirebaseDeletes(failedEntries);
+  }
+};
+
+export interface ApplySkConfigChangeResult {
+  savedConfig: SkConnectionConfig;
+  kind: SkConfigChangeKind;
+  migratedCount: number;
+  queuedMigrationCount: number;
+  deletedServerCount: number;
+  deletedLocalCount: number;
+  expiredSkippedUploadCount: number;
+}
+
+export const inspectSkConfigChange = async (
+  newConfig: SkConnectionConfig,
+  hasUnsavedActiveNote: boolean = false,
+): Promise<SkConfigChangeAnalysis> => {
+  const [oldConfig, incidents] = await Promise.all([
+    loadSkConnectionConfig(),
+    loadStoredIncidents(),
+  ]);
+  return analyzeSkConfigChange(oldConfig, newConfig, incidents, hasUnsavedActiveNote);
+};
+
+export const applySkConfigChange = async (
+  oldConfig: SkConnectionConfig,
+  newConfig: SkConnectionConfig,
+  kind: SkConfigChangeKind,
+): Promise<ApplySkConfigChangeResult> => {
+  const savedConfig = await saveSkConnectionConfig(newConfig);
+
+  if (kind === 'none' || kind === 'initial') {
+    if (isSkConfigComplete(savedConfig)) {
+      void syncPendingIncidents(savedConfig);
+    }
+    return {
+      savedConfig,
+      kind,
+      migratedCount: 0,
+      queuedMigrationCount: 0,
+      deletedServerCount: 0,
+      deletedLocalCount: 0,
+      expiredSkippedUploadCount: 0,
+    };
+  }
+
+  const nowMs = Date.now();
+
+  if (kind === 'sk_changed') {
+    // Zmiana kodu SK: usuwamy wszystkie notatki ze starego SK (z Firebase i z pamięci telefonu).
+    // Szablony opisu (@kdr/opis-templates) nie są ruszane.
+    const existingIncidents = await loadStoredIncidents();
+    const pathsToDelete = new Set<string>();
+    const photosToDelete: string[] = [];
+
+    for (const incident of existingIncidents) {
+      for (const path of collectIncidentFirebasePaths(incident, oldConfig)) {
+        pathsToDelete.add(path);
+      }
+      if (incident.note?.photos?.length) {
+        photosToDelete.push(...incident.note.photos);
+      }
+    }
+
+    await enqueueIncidentsStorage(async () => {
+      await AsyncStorage.setItem(KDR_INCIDENTS_KEY, JSON.stringify([]));
+    });
+
+    if (photosToDelete.length > 0) {
+      await Promise.all(photosToDelete.map((photo) => deleteLocalPhoto(photo)));
+    }
+
+    if (pathsToDelete.size > 0) {
+      await enqueuePendingFirebaseDeletes(
+        Array.from(pathsToDelete).map((path) => ({ path, queuedAt: nowMs })),
+      );
+    }
+
+    const deletedServerCount = await flushPendingFirebaseDeletes();
+
+    return {
+      savedConfig,
+      kind,
+      migratedCount: 0,
+      queuedMigrationCount: 0,
+      deletedServerCount,
+      deletedLocalCount: existingIncidents.length,
+      expiredSkippedUploadCount: 0,
+    };
+  }
+
+  // kind === 'kdr_changed': ten sam SK, zmiana kryptonimu KDR.
+  // Najpierw kopiujemy lokalne notatki (< 180 dni) pod nowy kryptonim, a dopiero po udanym zapisie
+  // usuwamy stare kopie z Firebase (w trybie offline kolejkujemy warunkowo, aby nic nie zginęło).
+  const existingIncidents = await loadStoredIncidents();
+  const targetIncidents = existingIncidents.filter((inc) =>
+    doesIncidentBelongToConfig(inc, oldConfig),
+  );
+
+  let migratedCount = 0;
+  let queuedMigrationCount = 0;
+  let expiredSkippedUploadCount = 0;
+  const deletesToQueue: PendingFirebaseDelete[] = [];
+
+  for (const incident of targetIncidents) {
+    const oldPaths = collectIncidentFirebasePaths(incident, oldConfig);
+    const newPath = isSkConfigComplete(savedConfig)
+      ? buildIncidentFirebasePath(savedConfig.skCode, savedConfig.kdrName, incident.incidentId)
+      : null;
+
+    if (!isSkConfigComplete(savedConfig)) {
+      // Użytkownik wyczyścił kryptonim KDR — zostawiamy notatki lokalnie, usuwamy stare kopie z serwera
+      await saveStoredIncident({
+        ...incident,
+        skCode: savedConfig.skCode || undefined,
+        kdrDisplayName: undefined,
+        syncStatus: 'unconfigured',
+      });
+      for (const oldPath of oldPaths) {
+        deletesToQueue.push({ path: oldPath, queuedAt: nowMs });
+      }
+      continue;
+    }
+
+    if (isIncidentExpiredForServer(incident, nowMs)) {
+      // Archiwalna notatka (> 180 dni): zostaje lokalnie w telefonie, nie wgrywamy jej ponownie na serwer,
+      // a starą kopię na serwerze usuwamy.
+      expiredSkippedUploadCount += 1;
+      await saveStoredIncident({
+        ...incident,
+        skCode: savedConfig.skCode,
+        kdrDisplayName: savedConfig.kdrName,
+      });
+      for (const oldPath of oldPaths) {
+        if (oldPath !== newPath) {
+          deletesToQueue.push({ path: oldPath, queuedAt: nowMs });
+        }
+      }
+      continue;
+    }
+
+    const updatedIncident: StoredIncident = {
+      ...incident,
+      skCode: savedConfig.skCode,
+      kdrDisplayName: savedConfig.kdrName,
+      syncStatus: 'pending',
+    };
+
+    await saveStoredIncident(updatedIncident);
+    const status = await syncIncidentToSk(updatedIncident, savedConfig, {
+      preserveTimestamp: true,
+    });
+
+    if (status === 'synced') {
+      migratedCount += 1;
+      for (const oldPath of oldPaths) {
+        if (oldPath !== newPath) {
+          // Nowa kopia jest już na serwerze — można bezpiecznie usunąć starą ścieżkę
+          deletesToQueue.push({ path: oldPath, queuedAt: nowMs });
+        }
+      }
+    } else {
+      queuedMigrationCount += 1;
+      for (const oldPath of oldPaths) {
+        if (oldPath !== newPath) {
+          // Offline lub błąd sieci — usunięcie starej ścieżki poczeka aż nowa się zsynchronizuje
+          deletesToQueue.push({
+            path: oldPath,
+            waitForIncidentId: incident.incidentId,
+            queuedAt: nowMs,
+          });
+        }
+      }
+    }
+  }
+
+  if (deletesToQueue.length > 0) {
+    await enqueuePendingFirebaseDeletes(deletesToQueue);
+  }
+
+  const deletedServerCount = await flushPendingFirebaseDeletes();
+
+  return {
+    savedConfig,
+    kind,
+    migratedCount,
+    queuedMigrationCount,
+    deletedServerCount,
+    deletedLocalCount: 0,
+    expiredSkippedUploadCount,
+  };
 };
 
 export const deleteIncident = async (incident: StoredIncident): Promise<void> => {
