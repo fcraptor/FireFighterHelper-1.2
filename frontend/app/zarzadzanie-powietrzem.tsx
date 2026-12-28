@@ -12,7 +12,7 @@ import {
   UIManager,
   View,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
@@ -41,7 +41,6 @@ type InputModalState =
 export default function ZarzadzaniePowietrzem() {
   useActionKeepAwake('action-air-management');
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { colors: appColors, theme } = useTheme();
   const {
     now,
@@ -405,7 +404,7 @@ export default function ZarzadzaniePowietrzem() {
 
   if (loading) {
     return (
-      <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
+      <SafeAreaView edges={['top', 'left', 'right']} style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
         <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
         <ActivityIndicator color={colors.buttonYellow} size="large" />
       </SafeAreaView>
@@ -413,7 +412,7 @@ export default function ZarzadzaniePowietrzem() {
   }
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={[styles.safeArea, { backgroundColor: colors.background }]}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={[styles.safeArea, { backgroundColor: colors.background }]}>
       <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
 
       <View style={styles.fixedHeader}>
@@ -469,7 +468,7 @@ export default function ZarzadzaniePowietrzem() {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 24 + insets.bottom }]} showsVerticalScrollIndicator={false} style={styles.scrollArea}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 16 }]} showsVerticalScrollIndicator={false} style={styles.scrollArea}>
         <View style={styles.listSection}>
           {standardRotas.map((rota) => (
             <RotaCard

@@ -257,7 +257,7 @@ export default function BazaWiedzyScreen() {
   // Render loading state
   if (loading && tree.length === 0) {
     return (
-      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['bottom']}>
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['left', 'right']}>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={colors.primary} />
           <Text style={[styles.loadingText, { color: colors.text }]}>
@@ -277,7 +277,7 @@ export default function BazaWiedzyScreen() {
   // Render error state (no data)
   if (error && tree.length === 0) {
     return (
-      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['bottom']}>
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['left', 'right']}>
         <View style={styles.errorContainer}>
           <Ionicons name="cloud-offline" size={64} color={colors.textSecondary} />
           <Text style={[styles.errorText, { color: colors.text }]}>{error}</Text>
@@ -293,7 +293,7 @@ export default function BazaWiedzyScreen() {
   }
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['bottom']}>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['left', 'right']}>
       {/* Search Bar */}
       <View style={[styles.searchContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <Ionicons name="search" size={20} color={colors.textSecondary} />

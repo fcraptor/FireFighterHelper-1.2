@@ -218,7 +218,7 @@ export default function HistoriaAkcjiScreen() {
   };
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['left', 'right', 'bottom']}>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['left', 'right']}>
       <View style={styles.topActionsRow}>
         <TouchableOpacity
           onPress={handleManualSync}

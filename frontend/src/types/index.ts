@@ -135,6 +135,7 @@ export interface FavoriteItem {
     | 'biuro'
     | 'biuro-kalendarz'
     | 'biuro-baza-wiedzy'
+    | 'biuro-moje-materialy'
     | 'akcja-karty-ratownicze'
     | 'akcja-notatka-kdr';
   title: string;

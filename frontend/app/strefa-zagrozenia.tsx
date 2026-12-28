@@ -11,7 +11,7 @@ import {
   Alert,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { WebView } from 'react-native-webview';
@@ -114,7 +114,6 @@ export default function StrefaZagrozenia() {
       ? requestedRadius.trim()
       : '';
   const webViewRef = useRef<WebView>(null);
-  const insets = useSafeAreaInsets();
 
   // ========================== HAZARD ZONE STATE ==========================
   const [mode, setMode] = useState<SelectionMode>('geolocation');
@@ -800,6 +799,7 @@ export default function StrefaZagrozenia() {
     .leaflet-control-attribution { font-size: 10px !important; background: rgba(255,255,255,0.8) !important; }
     .hydrant-popup { font-size: 13px; line-height: 1.4; }
     .hydrant-popup b { color: #C8102E; }
+    .hazard-pin-icon { background: transparent; border: none; }
   </style>
   <script>${LEAFLET_JS}</script>
 </head>
@@ -850,9 +850,17 @@ export default function StrefaZagrozenia() {
       hazardCircles = [];
     }
 
+    var hazardPinIcon = L.divIcon({
+      className: 'hazard-pin-icon',
+      html: '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="42" viewBox="0 0 28 42" style="filter: drop-shadow(0 2px 3px rgba(0,0,0,0.45));"><path d="M14 1C6.82 1 1 6.82 1 14c0 9.75 13 26.5 13 26.5S27 23.75 27 14C27 6.82 21.18 1 14 1z" fill="#2A81CB" stroke="#FFFFFF" stroke-width="2"/><circle cx="14" cy="14" r="5" fill="#FFFFFF"/></svg>',
+      iconSize: [28, 42],
+      iconAnchor: [14, 41],
+      popupAnchor: [0, -38]
+    });
+
     function setCenter(lat, lng) {
       clearHazard();
-      hazardMarker = L.marker([lat, lng]).addTo(map);
+      hazardMarker = L.marker([lat, lng], { icon: hazardPinIcon, zIndexOffset: 1000 }).addTo(map);
       map.setView([lat, lng], 15);
       window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'pointSelected', lat: lat, lng: lng }));
     }
@@ -865,7 +873,7 @@ export default function StrefaZagrozenia() {
         var circle = L.circle([lat, lng], { radius: item.radius, color: item.color, fillColor: item.color, fillOpacity: 0.2, weight: 3 }).addTo(map);
         hazardCircles.push(circle);
       });
-      if (hazardMarker) hazardMarker.bringToFront();
+      if (hazardMarker && typeof hazardMarker.setZIndexOffset === 'function') hazardMarker.setZIndexOffset(1000);
       if (sortedRadii.length > 0) {
         var bounds = L.latLng(lat, lng).toBounds(sortedRadii[0].radius * 2.5);
         map.fitBounds(bounds);
@@ -971,7 +979,7 @@ export default function StrefaZagrozenia() {
   const isHydrants = activeMapMode === 'hydrants';
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
       <View style={[styles.header, { backgroundColor: colors.primary }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
           <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
@@ -1081,10 +1089,9 @@ export default function StrefaZagrozenia() {
                 onHydrantPress={handleHydrantListPress}
                 onRetryFetch={() => fetchHydrantsForCurrentBounds()}
               />
-              <View style={{ height: insets.bottom + 12 }} />
             </View>
           ) : (
-            <ScrollView style={styles.controlPanelScroll} contentContainerStyle={[styles.controlPanelContent, { paddingBottom: 20 + insets.bottom }]} showsVerticalScrollIndicator={false}>
+            <ScrollView style={styles.controlPanelScroll} contentContainerStyle={[styles.controlPanelContent, { paddingBottom: 16 }]} showsVerticalScrollIndicator={false}>
               <Text style={[styles.sectionTitle, { color: colors.text }]}>Wybór środka strefy</Text>
               <View style={styles.modeButtons}>
                 <TouchableOpacity style={[styles.modeButton, { borderColor: colors.border }, mode === 'geolocation' && { backgroundColor: colors.primary, borderColor: colors.primary }]} onPress={() => setMode('geolocation')}>
@@ -1139,7 +1146,7 @@ export default function StrefaZagrozenia() {
             </ScrollView>
           )
         ) : (
-          <View style={[styles.panelCollapsedSpacer, { paddingBottom: 8 + insets.bottom }]} />
+          <View style={[styles.panelCollapsedSpacer, { paddingBottom: 8 }]} />
         )}
       </View>
 

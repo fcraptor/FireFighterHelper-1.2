@@ -50,6 +50,12 @@ export default function BiuroLayout() {
         }}
       />
       <Stack.Screen
+        name="moje-materialy"
+        options={{
+          title: 'Moje materiały',
+        }}
+      />
+      <Stack.Screen
         name="testy-kpp"
         options={{
           headerShown: false,

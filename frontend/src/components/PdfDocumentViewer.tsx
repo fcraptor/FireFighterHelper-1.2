@@ -13,7 +13,7 @@ import {
   View,
 } from 'react-native';
 import { Stack } from 'expo-router';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import ReactNativeBlobUtil from 'react-native-blob-util';
@@ -68,7 +68,6 @@ function getBrowserUrl(rawUrl: string): string {
 
 export function PdfDocumentViewer({ url, title, accentColor }: PdfDocumentViewerProps) {
   const { colors, theme } = useTheme();
-  const insets = useSafeAreaInsets();
   const isDark = theme === 'dark';
   const effectiveAccent = accentColor || colors.primary;
 
@@ -324,12 +323,12 @@ export function PdfDocumentViewer({ url, title, accentColor }: PdfDocumentViewer
   }, [canOpenExternally, openExternally, openingExternal]);
 
   const showPageBar = !isWebFallback && !checkingLocalFile && !pdfError && totalPages > 1;
-  const pageBarBottom = Math.max(insets.bottom, 10) + 12;
+  const pageBarBottom = 16;
 
   return (
     <SafeAreaView
       style={[styles.container, { backgroundColor: colors.background }]}
-      edges={['left', 'right', 'bottom']}
+      edges={['left', 'right']}
     >
       <Stack.Screen
         options={{

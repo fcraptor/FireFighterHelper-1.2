@@ -1,12 +1,13 @@
 {
   "name": "frontend",
   "main": "expo-router/entry",
-  "version": "1.0.19",
+  "version": "1.0.20",
   "scripts": {
     "sync-app-version": "node scripts/sync-app-version.js",
     "bump-app-version": "node scripts/sync-app-version.js --bump",
     "publish-app-version": "node scripts/sync-app-version.js --publish",
     "start": "expo start",
+    "start:dev": "node scripts/start-dev.js",
     "reset-project": "node ./scripts/reset-project.js",
     "android": "expo run:android",
     "ios": "expo run:ios",

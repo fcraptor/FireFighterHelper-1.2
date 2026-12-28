@@ -83,6 +83,12 @@ export function getFavoriteVisual(
         color: '#1565C0',
         typeLabel: 'Baza Wiedzy',
       };
+    case 'biuro-moje-materialy':
+      return {
+        icon: 'folder-open',
+        color: '#00897B',
+        typeLabel: 'Biuro',
+      };
     case 'biuro-kalendarz':
       return {
         icon: 'calendar',
@@ -174,6 +180,9 @@ export function navigateToFavorite(
     }
     case 'biuro-baza-wiedzy':
       router.push(item.route || '/biuro/baza-wiedzy', navOptions);
+      break;
+    case 'biuro-moje-materialy':
+      router.push(item.route || '/biuro/moje-materialy', navOptions);
       break;
     case 'biuro-kalendarz':
       router.push(item.route || '/biuro/kalendarz-psp', navOptions);

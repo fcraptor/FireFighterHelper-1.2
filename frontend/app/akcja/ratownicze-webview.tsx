@@ -33,6 +33,8 @@ export default function RatowniczeWebViewScreen() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [webViewKey, setWebViewKey] = useState(0);
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const webViewRef = useRef<WebView | null>(null);
+  const didInjectOnLoadEndRef = useRef(false);
 
   const target = params.target === 'karty-ratownicze' ? 'karty-ratownicze' : 'rescue-code';
   const rawQuery = Array.isArray(params.query) ? params.query[0] : params.query;
@@ -87,6 +89,7 @@ export default function RatowniczeWebViewScreen() {
   const handleRetry = useCallback(() => {
     setLoadError(null);
     setShowClipboardHint(false);
+    didInjectOnLoadEndRef.current = false;
     setWebViewKey((prev) => prev + 1);
   }, []);
 
@@ -110,7 +113,7 @@ export default function RatowniczeWebViewScreen() {
   return (
     <SafeAreaView
       style={[styles.container, { backgroundColor: colors.background }]}
-      edges={['top', 'left', 'right', 'bottom']}
+      edges={['left', 'right']}
     >
       <Stack.Screen options={{ title }} />
 
@@ -167,6 +170,7 @@ export default function RatowniczeWebViewScreen() {
 
           <View style={styles.webViewWrap}>
             <WebView
+              ref={webViewRef}
               key={webViewKey}
               source={{ uri: pageUrl }}
               injectedJavaScript={injectedJavaScript}
@@ -174,6 +178,12 @@ export default function RatowniczeWebViewScreen() {
               domStorageEnabled
               onMessage={handleWebViewMessage}
               onLoadStart={() => setLoadError(null)}
+              onLoadEnd={() => {
+                if (target === 'karty-ratownicze' && query && !didInjectOnLoadEndRef.current) {
+                  didInjectOnLoadEndRef.current = true;
+                  webViewRef.current?.injectJavaScript(injectedJavaScript);
+                }
+              }}
               onError={(syntheticEvent) => {
                 const desc = syntheticEvent.nativeEvent?.description || '';
                 const isOffline = /INTERNET_DISCONNECTED|NAME_NOT_RESOLVED|ERR_CONNECTION|TIMED_OUT|NETWORK/i.test(desc);

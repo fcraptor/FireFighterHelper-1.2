@@ -8,6 +8,7 @@
       "developmentClient": true,
       "distribution": "internal",
       "env": {
+        "APP_VARIANT": "development",
         "EXPO_PUBLIC_BACKEND_URL": "https://firefighter-helper-backend.onrender.com"
       }
     },

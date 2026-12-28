@@ -1568,7 +1568,7 @@ const KdrScreen = () => {
     <KdrFormContext.Provider
       value={{ note, setField, registerDictationFocus, updateDictationSelection }}
     >
-      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right', 'bottom']}>
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
         <Stack.Screen options={{ title: 'Notatka z akcji KDR', headerShown: false }} />
 
         {/* Górna belka nawigacji + Połączenie z SK + Historia + Zdjęcia */}

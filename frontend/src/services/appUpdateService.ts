@@ -149,7 +149,7 @@ export const fetchLatestAppVersion = async (): Promise<AppVersionPayload | null>
 };
 
 export const openPlayStore = async (storeUrl?: string): Promise<void> => {
-  const packageName = Constants.expoConfig?.android?.package ?? 'com.firefighter.helper';
+  const packageName = 'com.firefighter.helper';
   const marketUrl = `market://details?id=${packageName}`;
   const fallbackUrl = storeUrl?.trim() || `https://play.google.com/store/apps/details?id=${packageName}`;
 

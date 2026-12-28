@@ -102,7 +102,9 @@ export const buildRescueCodeInjectionScript = (vehicleQuery: string): string => 
 };
 
 export const buildKartyRatowniczeInjectionScript = (registration: string): string => {
-  const query = JSON.stringify(registration.trim());
+  const normalized = registration.trim().toUpperCase();
+  const compact = normalized.length > 10 ? normalized.replace(/\s+/g, '').slice(0, 10) : normalized;
+  const query = JSON.stringify(compact);
 
   return `
     (function() {
@@ -120,50 +122,80 @@ export const buildKartyRatowniczeInjectionScript = (registration: string): strin
 
       const isVisible = (element) => {
         if (!element) return false;
+        const style = window.getComputedStyle(element);
+        if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') return false;
         const rect = element.getBoundingClientRect();
         return rect.width > 0 && rect.height > 0;
       };
 
-      const fillSearch = () => {
-        const input = [
-          ...document.querySelectorAll('input[type="text"], input[placeholder*="Numer rejestracyjny"], input[placeholder*="rejestracyjny"], input[placeholder*="rejestracja"]'),
-        ].find(isVisible);
-
-        if (!input) return false;
-
-        input.focus();
-        input.value = registration;
+      const setNativeValue = (input, value) => {
+        const descriptor = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value');
+        if (descriptor && typeof descriptor.set === 'function') {
+          descriptor.set.call(input, value);
+        } else {
+          input.value = value;
+        }
         input.dispatchEvent(new Event('input', { bubbles: true }));
         input.dispatchEvent(new Event('change', { bubbles: true }));
+      };
 
-        const form = input.closest('form');
-        const searchButton = [
-          ...document.querySelectorAll('button, input[type="submit"], [role="button"]'),
-        ].find((element) => isVisible(element) && /szukaj/i.test((element.textContent || element.value || '').trim()));
+      const findInputs = () => {
+        const primary = [...document.querySelectorAll('.rescue-card-form input')];
+        if (primary.length > 0) return primary;
+        return [
+          ...document.querySelectorAll(
+            'input[placeholder*="rejestracyjn" i], input[placeholder*="rejestracj" i], input[name*="plate" i], input[name*="rejestrac" i]'
+          ),
+        ];
+      };
 
-        if (searchButton && typeof searchButton.click === 'function') {
-          searchButton.click();
-        } else if (form && typeof form.requestSubmit === 'function') {
-          form.requestSubmit();
-        } else if (form && typeof form.submit === 'function') {
-          form.submit();
-        }
+      const fillSearch = () => {
+        const inputs = findInputs();
+        const visibleInput = inputs.find(isVisible);
+        if (!visibleInput) return false;
+
+        inputs.forEach((el) => {
+          if (el.value !== registration) {
+            setNativeValue(el, registration);
+          }
+        });
+
+        try {
+          visibleInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } catch (e) {}
 
         postStatus('success');
         return true;
       };
 
-      let attempts = 0;
-      const maxAttempts = 20;
-      const timer = setInterval(() => {
-        attempts += 1;
-        if (fillSearch() || attempts >= maxAttempts) {
-          clearInterval(timer);
-          if (attempts >= maxAttempts) {
-            postStatus('failed');
+      // Wypełnij pole bez automatycznego wysyłania formularza (strona kartyratownicze.pl
+      // podłącza obsługę AJAX/reCAPTCHA dopiero na zdarzeniu window.load — wcześniejszy submit
+      // powodował przeładowanie strony POST i wyczyszczenie wpisanego numeru).
+      if (!fillSearch()) {
+        let attempts = 0;
+        const maxAttempts = 24;
+        const timer = setInterval(() => {
+          attempts += 1;
+          if (fillSearch() || attempts >= maxAttempts) {
+            clearInterval(timer);
+            if (attempts >= maxAttempts) {
+              postStatus('failed');
+            }
           }
-        }
-      }, 500);
+        }, 400);
+      }
+
+      // Dodatkowa weryfikacja po pełnym załadowaniu strony na wypadek resetu pola przez skrypty strony
+      window.addEventListener('load', () => {
+        setTimeout(() => {
+          const inputs = findInputs();
+          inputs.forEach((el) => {
+            if (!el.value) {
+              setNativeValue(el, registration);
+            }
+          });
+        }, 300);
+      }, { once: true });
 
       return true;
     })();

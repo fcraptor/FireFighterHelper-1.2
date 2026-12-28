@@ -495,7 +495,7 @@ export default function CategoryDetailScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['left', 'right']}>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={colors.primary} />
         </View>
@@ -505,7 +505,7 @@ export default function CategoryDetailScreen() {
 
   if (!categoryConfig) {
     return (
-      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['left', 'right']}>
         <Text style={[styles.errorText, { color: colors.text }]}>Nie znaleziono kategorii</Text>
       </SafeAreaView>
     );

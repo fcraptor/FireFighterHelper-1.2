@@ -97,6 +97,16 @@ export default function BiuroScreen() {
   };
   const isBazaWiedzyFavorite = isFavorite('biuro-baza-wiedzy');
 
+  const handleMojeMaterialyFavorite = () => {
+    toggleFavorite({
+      id: 'biuro-moje-materialy',
+      type: 'biuro-moje-materialy',
+      title: 'Moje materiały',
+      route: '/biuro/moje-materialy',
+    });
+  };
+  const isMojeMaterialyFavorite = isFavorite('biuro-moje-materialy');
+
   const hasDynamicTestyKpp = Boolean(
     data &&
       Object.entries(data).some(
@@ -229,6 +239,36 @@ export default function BiuroScreen() {
                   name={isBazaWiedzyFavorite ? 'star' : 'star-outline'}
                   size={24}
                   color={isBazaWiedzyFavorite ? colors.accent : colors.textSecondary}
+                />
+              </TouchableOpacity>
+            </TouchableOpacity>
+
+            {/* Stały kafel: Moje materiały */}
+            <TouchableOpacity
+              style={[styles.tile, { backgroundColor: colors.card, borderColor: colors.border }]}
+              onPress={() => router.push('/biuro/moje-materialy' as any)}
+              activeOpacity={0.8}
+              testID="biuro-moje-materialy-tile"
+            >
+              <View style={[styles.tileIcon, { backgroundColor: '#00897B' }]}>
+                <Ionicons name="folder-open" size={36} color="#FFFFFF" />
+              </View>
+              <Text style={[styles.tileTitle, { color: colors.text }]}>Moje materiały</Text>
+              <Text style={[styles.tileDescription, { color: colors.textSecondary }]}>
+                Własne notatki, zdjęcia, pliki PDF oraz eksport/import
+              </Text>
+              <TouchableOpacity
+                style={styles.favoriteButton}
+                onPress={(e) => {
+                  e.stopPropagation();
+                  handleMojeMaterialyFavorite();
+                }}
+                testID="biuro-moje-materialy-favorite-btn"
+              >
+                <Ionicons
+                  name={isMojeMaterialyFavorite ? 'star' : 'star-outline'}
+                  size={24}
+                  color={isMojeMaterialyFavorite ? colors.accent : colors.textSecondary}
                 />
               </TouchableOpacity>
             </TouchableOpacity>
