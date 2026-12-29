@@ -1,13 +1,13 @@
 {
-  "version": "202612281847",
-  "updated_at": "2026-12-28T18:47:53.310740",
+  "version": "202612291621",
+  "updated_at": "2026-12-29T16:21:35.989147",
   "source": "https://www.gov.pl/web/kgpsp/baza-wiedzy",
   "stats": {
     "folders": 82,
     "sections": 48,
-    "files": 671,
+    "files": 674,
     "links": 166,
-    "total": 967
+    "total": 970
   },
   "nodes": [
     {
@@ -418,50 +418,6 @@
       "sort_order": 4
     },
     {
-      "id": "53dec81c9257",
-      "parent_id": "e81e16a2acd8",
-      "title": "Zasady i inne dokumenty",
-      "type": "folder",
-      "path": "Działania poszukiwawczo-ratownicze > Zasady i inne dokumenty",
-      "url": null,
-      "extension": null,
-      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-dpr",
-      "sort_order": 1
-    },
-    {
-      "id": "f0c67356fb63",
-      "parent_id": "e81e16a2acd8",
-      "title": "Artykuły",
-      "type": "folder",
-      "path": "Działania poszukiwawczo-ratownicze > Artykuły",
-      "url": null,
-      "extension": null,
-      "source": "https://www.gov.pl/web/kgpsp/artykuly-dpr",
-      "sort_order": 2
-    },
-    {
-      "id": "57b345371144",
-      "parent_id": "e81e16a2acd8",
-      "title": "Materiały dydaktyczne",
-      "type": "folder",
-      "path": "Działania poszukiwawczo-ratownicze > Materiały dydaktyczne",
-      "url": null,
-      "extension": null,
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-dpr",
-      "sort_order": 3
-    },
-    {
-      "id": "5af1945a52cc",
-      "parent_id": "e81e16a2acd8",
-      "title": "Programy szkolenia",
-      "type": "folder",
-      "path": "Działania poszukiwawczo-ratownicze > Programy szkolenia",
-      "url": null,
-      "extension": null,
-      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-gpr",
-      "sort_order": 4
-    },
-    {
       "id": "c42fc9b89c1d",
       "parent_id": "0398f26de142",
       "title": "Zasady i inne dokumenty",
@@ -517,6 +473,50 @@
       "sort_order": 5
     },
     {
+      "id": "53dec81c9257",
+      "parent_id": "e81e16a2acd8",
+      "title": "Zasady i inne dokumenty",
+      "type": "folder",
+      "path": "Działania poszukiwawczo-ratownicze > Zasady i inne dokumenty",
+      "url": null,
+      "extension": null,
+      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-dpr",
+      "sort_order": 1
+    },
+    {
+      "id": "f0c67356fb63",
+      "parent_id": "e81e16a2acd8",
+      "title": "Artykuły",
+      "type": "folder",
+      "path": "Działania poszukiwawczo-ratownicze > Artykuły",
+      "url": null,
+      "extension": null,
+      "source": "https://www.gov.pl/web/kgpsp/artykuly-dpr",
+      "sort_order": 2
+    },
+    {
+      "id": "57b345371144",
+      "parent_id": "e81e16a2acd8",
+      "title": "Materiały dydaktyczne",
+      "type": "folder",
+      "path": "Działania poszukiwawczo-ratownicze > Materiały dydaktyczne",
+      "url": null,
+      "extension": null,
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-dpr",
+      "sort_order": 3
+    },
+    {
+      "id": "5af1945a52cc",
+      "parent_id": "e81e16a2acd8",
+      "title": "Programy szkolenia",
+      "type": "folder",
+      "path": "Działania poszukiwawczo-ratownicze > Programy szkolenia",
+      "url": null,
+      "extension": null,
+      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-gpr",
+      "sort_order": 4
+    },
+    {
       "id": "c7d6f748c1e1",
       "parent_id": "16208bfc1be4",
       "title": "Dokumenty",
@@ -548,61 +548,6 @@
       "extension": null,
       "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-lpr",
       "sort_order": 3
-    },
-    {
-      "id": "1382ff4be5a5",
-      "parent_id": "3669278a99f8",
-      "title": "Dokumenty",
-      "type": "folder",
-      "path": "Gaszenie pożarów > Dokumenty",
-      "url": null,
-      "extension": null,
-      "source": "https://www.gov.pl/web/kgpsp/dokumenty-gp",
-      "sort_order": 1
-    },
-    {
-      "id": "6e0dc3e1aeaf",
-      "parent_id": "3669278a99f8",
-      "title": "Artykuły",
-      "type": "folder",
-      "path": "Gaszenie pożarów > Artykuły",
-      "url": null,
-      "extension": null,
-      "source": "https://www.gov.pl/web/kgpsp/artykuly-gp",
-      "sort_order": 2
-    },
-    {
-      "id": "658bb48d25a2",
-      "parent_id": "3669278a99f8",
-      "title": "Materiały dydaktyczne",
-      "type": "folder",
-      "path": "Gaszenie pożarów > Materiały dydaktyczne",
-      "url": null,
-      "extension": null,
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-gaszenie",
-      "sort_order": 3
-    },
-    {
-      "id": "bf5673dd19ce",
-      "parent_id": "3669278a99f8",
-      "title": "Programy szkolenia",
-      "type": "folder",
-      "path": "Gaszenie pożarów > Programy szkolenia",
-      "url": null,
-      "extension": null,
-      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-gaszenie",
-      "sort_order": 4
-    },
-    {
-      "id": "9f49310e49c4",
-      "parent_id": "3669278a99f8",
-      "title": "Dobre praktyki",
-      "type": "folder",
-      "path": "Gaszenie pożarów > Dobre praktyki",
-      "url": null,
-      "extension": null,
-      "source": "https://www.gov.pl/web/kgpsp/dobre-praktyki",
-      "sort_order": 5
     },
     {
       "id": "104a02c0a40c",
@@ -1122,6 +1067,61 @@
       "sort_order": 2
     },
     {
+      "id": "1382ff4be5a5",
+      "parent_id": "3669278a99f8",
+      "title": "Dokumenty",
+      "type": "folder",
+      "path": "Gaszenie pożarów > Dokumenty",
+      "url": null,
+      "extension": null,
+      "source": "https://www.gov.pl/web/kgpsp/dokumenty-gp",
+      "sort_order": 1
+    },
+    {
+      "id": "6e0dc3e1aeaf",
+      "parent_id": "3669278a99f8",
+      "title": "Artykuły",
+      "type": "folder",
+      "path": "Gaszenie pożarów > Artykuły",
+      "url": null,
+      "extension": null,
+      "source": "https://www.gov.pl/web/kgpsp/artykuly-gp",
+      "sort_order": 2
+    },
+    {
+      "id": "658bb48d25a2",
+      "parent_id": "3669278a99f8",
+      "title": "Materiały dydaktyczne",
+      "type": "folder",
+      "path": "Gaszenie pożarów > Materiały dydaktyczne",
+      "url": null,
+      "extension": null,
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-gaszenie",
+      "sort_order": 3
+    },
+    {
+      "id": "bf5673dd19ce",
+      "parent_id": "3669278a99f8",
+      "title": "Programy szkolenia",
+      "type": "folder",
+      "path": "Gaszenie pożarów > Programy szkolenia",
+      "url": null,
+      "extension": null,
+      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-gaszenie",
+      "sort_order": 4
+    },
+    {
+      "id": "9f49310e49c4",
+      "parent_id": "3669278a99f8",
+      "title": "Dobre praktyki",
+      "type": "folder",
+      "path": "Gaszenie pożarów > Dobre praktyki",
+      "url": null,
+      "extension": null,
+      "source": "https://www.gov.pl/web/kgpsp/dobre-praktyki",
+      "sort_order": 5
+    },
+    {
       "id": "891d37e83196",
       "parent_id": "883cfda76710",
       "title": "Zasady poruszania się na terenie zakładu pracy",
@@ -1474,6 +1474,28 @@
       "sort_order": 7
     },
     {
+      "id": "1d28987f7075",
+      "parent_id": "9a0312a59652",
+      "title": "Zasady organizacji doskonalenia zawodowego w Państwowej Straży Pożarnej",
+      "type": "file",
+      "path": "Doskonalenie zawodowe > Zasady organizacji doskonalenia zawodowego w Państwowej Straży Pożarnej",
+      "url": "https://www.gov.pl/attachment/cfda74d7-0ed1-4ec3-8ecc-fc7c624bd096",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/doskonalenie-zawodowe",
+      "sort_order": 1
+    },
+    {
+      "id": "32d5b5f0fbff",
+      "parent_id": "9a0312a59652",
+      "title": "Zasady organizacji doskonalenia zawodowego w Państwowej Straży Pożarnej​_wersja edytowalna",
+      "type": "file",
+      "path": "Doskonalenie zawodowe > Zasady organizacji doskonalenia zawodowego w Państwowej Straży Pożarnej​_wersja edytowalna",
+      "url": "https://www.gov.pl/attachment/930f1ec7-6205-4a55-ab38-c0d22ff07e99",
+      "extension": "docx",
+      "source": "https://www.gov.pl/web/kgpsp/doskonalenie-zawodowe",
+      "sort_order": 2
+    },
+    {
       "id": "60f811edea01",
       "parent_id": "f20b580c09fb",
       "title": "Moduł GFFFV",
@@ -1505,28 +1527,6 @@
       "extension": null,
       "source": "https://www.gov.pl/web/kgpsp/modul-hcp",
       "sort_order": 3
-    },
-    {
-      "id": "1d28987f7075",
-      "parent_id": "9a0312a59652",
-      "title": "Zasady organizacji doskonalenia zawodowego w Państwowej Straży Pożarnej",
-      "type": "file",
-      "path": "Doskonalenie zawodowe > Zasady organizacji doskonalenia zawodowego w Państwowej Straży Pożarnej",
-      "url": "https://www.gov.pl/attachment/cfda74d7-0ed1-4ec3-8ecc-fc7c624bd096",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/doskonalenie-zawodowe",
-      "sort_order": 1
-    },
-    {
-      "id": "32d5b5f0fbff",
-      "parent_id": "9a0312a59652",
-      "title": "Zasady organizacji doskonalenia zawodowego w Państwowej Straży Pożarnej​_wersja edytowalna",
-      "type": "file",
-      "path": "Doskonalenie zawodowe > Zasady organizacji doskonalenia zawodowego w Państwowej Straży Pożarnej​_wersja edytowalna",
-      "url": "https://www.gov.pl/attachment/930f1ec7-6205-4a55-ab38-c0d22ff07e99",
-      "extension": "docx",
-      "source": "https://www.gov.pl/web/kgpsp/doskonalenie-zawodowe",
-      "sort_order": 2
     },
     {
       "id": "883bc9271b1f",
@@ -1680,28 +1680,6 @@
       "url": "https://www.cnbop.pl/pl/wydawnictwa/podreczniki",
       "extension": null,
       "source": "https://www.gov.pl/web/kgpsp/ochotnicze-straze-pozarne",
-      "sort_order": 2
-    },
-    {
-      "id": "f6cca0f60cae",
-      "parent_id": "26b8693ea8b2",
-      "title": "Dokumenty",
-      "type": "folder",
-      "path": "Ochotnicze Straże Pożarne > Dokumenty",
-      "url": null,
-      "extension": null,
-      "source": "https://www.gov.pl/web/kgpsp/dokumenty-osp",
-      "sort_order": 1
-    },
-    {
-      "id": "199458d0e55f",
-      "parent_id": "26b8693ea8b2",
-      "title": "Programy",
-      "type": "folder",
-      "path": "Ochotnicze Straże Pożarne > Programy",
-      "url": null,
-      "extension": null,
-      "source": "https://www.gov.pl/web/kgpsp/programy-osp",
       "sort_order": 2
     },
     {
@@ -1991,6 +1969,28 @@
       "sort_order": 26
     },
     {
+      "id": "f6cca0f60cae",
+      "parent_id": "26b8693ea8b2",
+      "title": "Dokumenty",
+      "type": "folder",
+      "path": "Ochotnicze Straże Pożarne > Dokumenty",
+      "url": null,
+      "extension": null,
+      "source": "https://www.gov.pl/web/kgpsp/dokumenty-osp",
+      "sort_order": 1
+    },
+    {
+      "id": "199458d0e55f",
+      "parent_id": "26b8693ea8b2",
+      "title": "Programy",
+      "type": "folder",
+      "path": "Ochotnicze Straże Pożarne > Programy",
+      "url": null,
+      "extension": null,
+      "source": "https://www.gov.pl/web/kgpsp/programy-osp",
+      "sort_order": 2
+    },
+    {
       "id": "587e55b054e8",
       "parent_id": "0439a0fe1d6f",
       "title": "Instrukcja do wydania opinii o imprezach masowych przez Państwową Straż Pożarną",
@@ -2011,94 +2011,6 @@
       "extension": "pdf",
       "source": "https://www.gov.pl/web/kgpsp/czynnosci-kontrolno-rozpoznawcze",
       "sort_order": 2
-    },
-    {
-      "id": "20c2d19806e3",
-      "parent_id": "672117351d3b",
-      "title": "Światowa emisja gazów cieplarnianych",
-      "type": "file",
-      "path": "F-Gazy > Światowa emisja gazów cieplarnianych",
-      "url": "https://www.gov.pl/attachment/3f359643-2950-4ee9-8da2-e92ebe5ee63f",
-      "extension": "png",
-      "source": "https://www.gov.pl/web/kgpsp/f-gazy",
-      "sort_order": 1
-    },
-    {
-      "id": "a728b258c150",
-      "parent_id": "672117351d3b",
-      "title": "Rozporządzenie ustanawiające standardowe wymogi w zakresie kontroli szczelności w odniesieniu do stacjonarnych systemów ochrony przeciwpożarowej",
-      "type": "file",
-      "path": "F-Gazy > Rozporządzenie ustanawiające standardowe wymogi w zakresie kontroli szczelności w odniesieniu do stacjonarnych systemów ochrony przeciwpożarowej",
-      "url": "https://www.gov.pl/attachment/479a23e9-4b49-43b5-bc80-f60cedc8730e",
-      "extension": "docx",
-      "source": "https://www.gov.pl/web/kgpsp/f-gazy",
-      "sort_order": 2
-    },
-    {
-      "id": "72595cd95134",
-      "parent_id": "672117351d3b",
-      "title": "Rozporządzenie w sprawie substancji zubożających warstwę ozonową",
-      "type": "file",
-      "path": "F-Gazy > Rozporządzenie w sprawie substancji zubożających warstwę ozonową",
-      "url": "https://www.gov.pl/attachment/0ef350c6-e45a-4909-8df8-f19b0d8b9dfa",
-      "extension": "docx",
-      "source": "https://www.gov.pl/web/kgpsp/f-gazy",
-      "sort_order": 3
-    },
-    {
-      "id": "e0226f856ec4",
-      "parent_id": "672117351d3b",
-      "title": "Rozporządzenie dotyczące wzajemnego uznawania certyfikacji przedsiębiorstw i personelu",
-      "type": "file",
-      "path": "F-Gazy > Rozporządzenie dotyczące wzajemnego uznawania certyfikacji przedsiębiorstw i personelu",
-      "url": "https://www.gov.pl/attachment/79b11d94-8f0b-4c66-8992-789ecb88909e",
-      "extension": "docx",
-      "source": "https://www.gov.pl/web/kgpsp/f-gazy",
-      "sort_order": 4
-    },
-    {
-      "id": "8e9b51690fe2",
-      "parent_id": "672117351d3b",
-      "title": "Rozporządzenie dotyczące formy etykiet dla produktów i urządzeń",
-      "type": "file",
-      "path": "F-Gazy > Rozporządzenie dotyczące formy etykiet dla produktów i urządzeń",
-      "url": "https://www.gov.pl/attachment/2adad806-a141-4fbc-ac7b-483c1652cc45",
-      "extension": "docx",
-      "source": "https://www.gov.pl/web/kgpsp/f-gazy",
-      "sort_order": 5
-    },
-    {
-      "id": "1f540e76a8a6",
-      "parent_id": "672117351d3b",
-      "title": "Rozporządzenie w sprawie fluorowanych gazów cieplarnianych",
-      "type": "file",
-      "path": "F-Gazy > Rozporządzenie w sprawie fluorowanych gazów cieplarnianych",
-      "url": "https://www.gov.pl/attachment/fd3ab347-1448-42b3-86ef-9c3da9d8c7a1",
-      "extension": "docx",
-      "source": "https://www.gov.pl/web/kgpsp/f-gazy",
-      "sort_order": 6
-    },
-    {
-      "id": "bb31799d6c80",
-      "parent_id": "672117351d3b",
-      "title": "Rozporządzenie określające format i sposób składania sprawozdania w sprawie fluorowanych gazów cieplarnianych",
-      "type": "file",
-      "path": "F-Gazy > Rozporządzenie określające format i sposób składania sprawozdania w sprawie fluorowanych gazów cieplarnianych",
-      "url": "https://www.gov.pl/attachment/a8ce025f-6ec3-4294-a69f-b78aa6998cfe",
-      "extension": "docx",
-      "source": "https://www.gov.pl/web/kgpsp/f-gazy",
-      "sort_order": 7
-    },
-    {
-      "id": "e945e8c61514",
-      "parent_id": "672117351d3b",
-      "title": "Ustawa o substancjach zubożających warstwę ozonową oraz o niektórych fluorowanych gazach cieplarnianych",
-      "type": "file",
-      "path": "F-Gazy > Ustawa o substancjach zubożających warstwę ozonową oraz o niektórych fluorowanych gazach cieplarnianych",
-      "url": "https://www.gov.pl/attachment/d2d8cf7b-0df5-41a7-9498-39bd058e929d",
-      "extension": "docx",
-      "source": "https://www.gov.pl/web/kgpsp/f-gazy",
-      "sort_order": 8
     },
     {
       "id": "5de946ff8523",
@@ -2310,6 +2222,94 @@
       "sort_order": 19
     },
     {
+      "id": "20c2d19806e3",
+      "parent_id": "672117351d3b",
+      "title": "Światowa emisja gazów cieplarnianych",
+      "type": "file",
+      "path": "F-Gazy > Światowa emisja gazów cieplarnianych",
+      "url": "https://www.gov.pl/attachment/3f359643-2950-4ee9-8da2-e92ebe5ee63f",
+      "extension": "png",
+      "source": "https://www.gov.pl/web/kgpsp/f-gazy",
+      "sort_order": 1
+    },
+    {
+      "id": "a728b258c150",
+      "parent_id": "672117351d3b",
+      "title": "Rozporządzenie ustanawiające standardowe wymogi w zakresie kontroli szczelności w odniesieniu do stacjonarnych systemów ochrony przeciwpożarowej",
+      "type": "file",
+      "path": "F-Gazy > Rozporządzenie ustanawiające standardowe wymogi w zakresie kontroli szczelności w odniesieniu do stacjonarnych systemów ochrony przeciwpożarowej",
+      "url": "https://www.gov.pl/attachment/479a23e9-4b49-43b5-bc80-f60cedc8730e",
+      "extension": "docx",
+      "source": "https://www.gov.pl/web/kgpsp/f-gazy",
+      "sort_order": 2
+    },
+    {
+      "id": "72595cd95134",
+      "parent_id": "672117351d3b",
+      "title": "Rozporządzenie w sprawie substancji zubożających warstwę ozonową",
+      "type": "file",
+      "path": "F-Gazy > Rozporządzenie w sprawie substancji zubożających warstwę ozonową",
+      "url": "https://www.gov.pl/attachment/0ef350c6-e45a-4909-8df8-f19b0d8b9dfa",
+      "extension": "docx",
+      "source": "https://www.gov.pl/web/kgpsp/f-gazy",
+      "sort_order": 3
+    },
+    {
+      "id": "e0226f856ec4",
+      "parent_id": "672117351d3b",
+      "title": "Rozporządzenie dotyczące wzajemnego uznawania certyfikacji przedsiębiorstw i personelu",
+      "type": "file",
+      "path": "F-Gazy > Rozporządzenie dotyczące wzajemnego uznawania certyfikacji przedsiębiorstw i personelu",
+      "url": "https://www.gov.pl/attachment/79b11d94-8f0b-4c66-8992-789ecb88909e",
+      "extension": "docx",
+      "source": "https://www.gov.pl/web/kgpsp/f-gazy",
+      "sort_order": 4
+    },
+    {
+      "id": "8e9b51690fe2",
+      "parent_id": "672117351d3b",
+      "title": "Rozporządzenie dotyczące formy etykiet dla produktów i urządzeń",
+      "type": "file",
+      "path": "F-Gazy > Rozporządzenie dotyczące formy etykiet dla produktów i urządzeń",
+      "url": "https://www.gov.pl/attachment/2adad806-a141-4fbc-ac7b-483c1652cc45",
+      "extension": "docx",
+      "source": "https://www.gov.pl/web/kgpsp/f-gazy",
+      "sort_order": 5
+    },
+    {
+      "id": "1f540e76a8a6",
+      "parent_id": "672117351d3b",
+      "title": "Rozporządzenie w sprawie fluorowanych gazów cieplarnianych",
+      "type": "file",
+      "path": "F-Gazy > Rozporządzenie w sprawie fluorowanych gazów cieplarnianych",
+      "url": "https://www.gov.pl/attachment/fd3ab347-1448-42b3-86ef-9c3da9d8c7a1",
+      "extension": "docx",
+      "source": "https://www.gov.pl/web/kgpsp/f-gazy",
+      "sort_order": 6
+    },
+    {
+      "id": "bb31799d6c80",
+      "parent_id": "672117351d3b",
+      "title": "Rozporządzenie określające format i sposób składania sprawozdania w sprawie fluorowanych gazów cieplarnianych",
+      "type": "file",
+      "path": "F-Gazy > Rozporządzenie określające format i sposób składania sprawozdania w sprawie fluorowanych gazów cieplarnianych",
+      "url": "https://www.gov.pl/attachment/a8ce025f-6ec3-4294-a69f-b78aa6998cfe",
+      "extension": "docx",
+      "source": "https://www.gov.pl/web/kgpsp/f-gazy",
+      "sort_order": 7
+    },
+    {
+      "id": "e945e8c61514",
+      "parent_id": "672117351d3b",
+      "title": "Ustawa o substancjach zubożających warstwę ozonową oraz o niektórych fluorowanych gazach cieplarnianych",
+      "type": "file",
+      "path": "F-Gazy > Ustawa o substancjach zubożających warstwę ozonową oraz o niektórych fluorowanych gazach cieplarnianych",
+      "url": "https://www.gov.pl/attachment/d2d8cf7b-0df5-41a7-9498-39bd058e929d",
+      "extension": "docx",
+      "source": "https://www.gov.pl/web/kgpsp/f-gazy",
+      "sort_order": 8
+    },
+    {
       "id": "070ca9dc0928",
       "parent_id": "47f9bd687e76",
       "title": "Publikacje naukowe",
@@ -2352,6 +2352,28 @@
       "extension": null,
       "source": "https://www.gov.pl/web/kgpsp/dobre-praktyki-zdrowotne",
       "sort_order": 4
+    },
+    {
+      "id": "7f7dd1da4383",
+      "parent_id": "644ab89a715c",
+      "title": "Zarządzenie w sprawie sposobu przeprowadzania inspekcji gotowości operacyjnej podmiotów ksrg",
+      "type": "file",
+      "path": "Inspekcje gotowości operacyjnej > Zarządzenie w sprawie sposobu przeprowadzania inspekcji gotowości operacyjnej podmiotów ksrg",
+      "url": "https://www.gov.pl/attachment/ab28c56a-d6c6-4dcf-bc36-f1a9974c6bf5",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/inspekcje-gotowosci-operacyjnej",
+      "sort_order": 1
+    },
+    {
+      "id": "0db8ac195dfa",
+      "parent_id": "644ab89a715c",
+      "title": "Zestaw pytań testowych IGO",
+      "type": "file",
+      "path": "Inspekcje gotowości operacyjnej > Zestaw pytań testowych IGO",
+      "url": "https://www.gov.pl/attachment/1dc9e871-0b5f-414a-bde9-c5fdc4b0360e",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/inspekcje-gotowosci-operacyjnej",
+      "sort_order": 2
     },
     {
       "id": "90614615a98f",
@@ -2979,28 +3001,6 @@
       "extension": "docx",
       "source": "https://www.gov.pl/web/kgpsp/nadzor-dydaktyczny",
       "sort_order": 57
-    },
-    {
-      "id": "7f7dd1da4383",
-      "parent_id": "644ab89a715c",
-      "title": "Zarządzenie w sprawie sposobu przeprowadzania inspekcji gotowości operacyjnej podmiotów ksrg",
-      "type": "file",
-      "path": "Inspekcje gotowości operacyjnej > Zarządzenie w sprawie sposobu przeprowadzania inspekcji gotowości operacyjnej podmiotów ksrg",
-      "url": "https://www.gov.pl/attachment/ab28c56a-d6c6-4dcf-bc36-f1a9974c6bf5",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/inspekcje-gotowosci-operacyjnej",
-      "sort_order": 1
-    },
-    {
-      "id": "0db8ac195dfa",
-      "parent_id": "644ab89a715c",
-      "title": "Zestaw pytań testowych IGO",
-      "type": "file",
-      "path": "Inspekcje gotowości operacyjnej > Zestaw pytań testowych IGO",
-      "url": "https://www.gov.pl/attachment/1dc9e871-0b5f-414a-bde9-c5fdc4b0360e",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/inspekcje-gotowosci-operacyjnej",
-      "sort_order": 2
     },
     {
       "id": "56af762a5732",
@@ -4070,149 +4070,6 @@
       "sort_order": 15
     },
     {
-      "id": "2c77ada297f7",
-      "parent_id": "999018a82fa1",
-      "title": "Zasady organizacji ratownictwa technicznego w krajowym systemie ratowniczo-gaśniczym​_2026",
-      "type": "file",
-      "path": "Ratownictwo techniczne > Zasady i inne dokumenty > Zasady organizacji ratownictwa technicznego w krajowym systemie ratowniczo-gaśniczym​_2026",
-      "url": "https://www.gov.pl/attachment/73a0419f-c51c-4b12-8570-4cd5a7989413",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-tech",
-      "sort_order": 1
-    },
-    {
-      "id": "a621f9cb2c27",
-      "parent_id": "999018a82fa1",
-      "title": "Załącznik nr 1 do Zasad...​_2026",
-      "type": "file",
-      "path": "Ratownictwo techniczne > Zasady i inne dokumenty > Załącznik nr 1 do Zasad...​_2026",
-      "url": "https://www.gov.pl/attachment/15f329b1-f3b4-4068-a437-2d721d49463b",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-tech",
-      "sort_order": 2
-    },
-    {
-      "id": "de29a7835cce",
-      "parent_id": "999018a82fa1",
-      "title": "Załącznik nr 2 do Zasad...​_2026",
-      "type": "file",
-      "path": "Ratownictwo techniczne > Zasady i inne dokumenty > Załącznik nr 2 do Zasad...​_2026",
-      "url": "https://www.gov.pl/attachment/585e7f67-2d87-44e2-ac71-ed129c686698",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-tech",
-      "sort_order": 3
-    },
-    {
-      "id": "a308e95e7bfd",
-      "parent_id": "999018a82fa1",
-      "title": "Załącznik nr 3 do Zasad...​_2026",
-      "type": "file",
-      "path": "Ratownictwo techniczne > Zasady i inne dokumenty > Załącznik nr 3 do Zasad...​_2026",
-      "url": "https://www.gov.pl/attachment/905b30ec-ecb7-4eaf-a41a-09c440081d8b",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-tech",
-      "sort_order": 4
-    },
-    {
-      "id": "559e5bb9c116",
-      "parent_id": "999018a82fa1",
-      "title": "Załącznik nr 4 do Zasad...​_2026",
-      "type": "file",
-      "path": "Ratownictwo techniczne > Zasady i inne dokumenty > Załącznik nr 4 do Zasad...​_2026",
-      "url": "https://www.gov.pl/attachment/2d0d1f97-1774-4fa2-a32c-9a9da7a79bad",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-tech",
-      "sort_order": 5
-    },
-    {
-      "id": "0ee7a551adfa",
-      "parent_id": "999018a82fa1",
-      "title": "Załącznik nr 5 do Zasad...​_2026",
-      "type": "file",
-      "path": "Ratownictwo techniczne > Zasady i inne dokumenty > Załącznik nr 5 do Zasad...​_2026",
-      "url": "https://www.gov.pl/attachment/da70ad85-ce1f-4ef6-8689-7a5a9033df1e",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-tech",
-      "sort_order": 6
-    },
-    {
-      "id": "94e9ce5b0036",
-      "parent_id": "999018a82fa1",
-      "title": "Załącznik nr 6 do Zasad...​_2026",
-      "type": "file",
-      "path": "Ratownictwo techniczne > Zasady i inne dokumenty > Załącznik nr 6 do Zasad...​_2026",
-      "url": "https://www.gov.pl/attachment/12c0bf6c-1501-4ad3-8fac-468e35b90565",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-tech",
-      "sort_order": 7
-    },
-    {
-      "id": "21af5c869faf",
-      "parent_id": "999018a82fa1",
-      "title": "Standardowe zasady postępowania podczas zdarzeń z samochodami z napędem elektrycznym oraz hybrydowym",
-      "type": "file",
-      "path": "Ratownictwo techniczne > Zasady i inne dokumenty > Standardowe zasady postępowania podczas zdarzeń z samochodami z napędem elektrycznym oraz hybrydowym",
-      "url": "https://www.gov.pl/attachment/7f492caf-686e-4df7-aec8-909ee86ecd4a",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-tech",
-      "sort_order": 8
-    },
-    {
-      "id": "fe349fe43d5d",
-      "parent_id": "999018a82fa1",
-      "title": "Standardowe zasady postępowania podczas zdarzeń z udziałem butli z acetylenem",
-      "type": "file",
-      "path": "Ratownictwo techniczne > Zasady i inne dokumenty > Standardowe zasady postępowania podczas zdarzeń z udziałem butli z acetylenem",
-      "url": "https://www.gov.pl/attachment/3be2a59d-654b-4ae0-9ab1-735f17028dd0",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-tech",
-      "sort_order": 9
-    },
-    {
-      "id": "d0779c62ba09",
-      "parent_id": "999018a82fa1",
-      "title": "Porozumienie z Generalną Dyrekcją Dróg Krajowych i Autostrad",
-      "type": "file",
-      "path": "Ratownictwo techniczne > Zasady i inne dokumenty > Porozumienie z Generalną Dyrekcją Dróg Krajowych i Autostrad",
-      "url": "https://www.gov.pl/attachment/8877d5f6-2911-432e-8ca5-72596a8712a1",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-tech",
-      "sort_order": 10
-    },
-    {
-      "id": "68780f640899",
-      "parent_id": "999018a82fa1",
-      "title": "Załącznik do Porozumienia - Schemat współpracy - część opisowa",
-      "type": "file",
-      "path": "Ratownictwo techniczne > Zasady i inne dokumenty > Załącznik do Porozumienia - Schemat współpracy - część opisowa",
-      "url": "https://www.gov.pl/attachment/6d46af7e-58b8-4c8d-bf7a-8f7460c92d47",
-      "extension": "docx",
-      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-tech",
-      "sort_order": 11
-    },
-    {
-      "id": "21e10ba125d3",
-      "parent_id": "999018a82fa1",
-      "title": "Załącznik do Porozumienia - Współpraca na miejscu zdarzenia",
-      "type": "file",
-      "path": "Ratownictwo techniczne > Zasady i inne dokumenty > Załącznik do Porozumienia - Współpraca na miejscu zdarzenia",
-      "url": "https://www.gov.pl/attachment/8d6b710f-295c-426f-93f7-ad4150921e18",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-tech",
-      "sort_order": 12
-    },
-    {
-      "id": "7a90bb3b26bf",
-      "parent_id": "999018a82fa1",
-      "title": "Zasady postępowania jednostek w związku ze zdarzeniami na drogach",
-      "type": "file",
-      "path": "Ratownictwo techniczne > Zasady i inne dokumenty > Zasady postępowania jednostek w związku ze zdarzeniami na drogach",
-      "url": "https://www.gov.pl/attachment/34e03b76-dd35-47e1-a905-cda114d39eb4",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-tech",
-      "sort_order": 13
-    },
-    {
       "id": "9e0fe7b55a9b",
       "parent_id": "eedd91a08133",
       "title": "z Przeglądu Pożarniczego:",
@@ -4409,6 +4266,149 @@
       "extension": "pdf",
       "source": "https://www.gov.pl/web/kgpsp/artykuly-rt",
       "sort_order": 18
+    },
+    {
+      "id": "2c77ada297f7",
+      "parent_id": "999018a82fa1",
+      "title": "Zasady organizacji ratownictwa technicznego w krajowym systemie ratowniczo-gaśniczym​_2026",
+      "type": "file",
+      "path": "Ratownictwo techniczne > Zasady i inne dokumenty > Zasady organizacji ratownictwa technicznego w krajowym systemie ratowniczo-gaśniczym​_2026",
+      "url": "https://www.gov.pl/attachment/73a0419f-c51c-4b12-8570-4cd5a7989413",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-tech",
+      "sort_order": 1
+    },
+    {
+      "id": "a621f9cb2c27",
+      "parent_id": "999018a82fa1",
+      "title": "Załącznik nr 1 do Zasad...​_2026",
+      "type": "file",
+      "path": "Ratownictwo techniczne > Zasady i inne dokumenty > Załącznik nr 1 do Zasad...​_2026",
+      "url": "https://www.gov.pl/attachment/15f329b1-f3b4-4068-a437-2d721d49463b",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-tech",
+      "sort_order": 2
+    },
+    {
+      "id": "de29a7835cce",
+      "parent_id": "999018a82fa1",
+      "title": "Załącznik nr 2 do Zasad...​_2026",
+      "type": "file",
+      "path": "Ratownictwo techniczne > Zasady i inne dokumenty > Załącznik nr 2 do Zasad...​_2026",
+      "url": "https://www.gov.pl/attachment/585e7f67-2d87-44e2-ac71-ed129c686698",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-tech",
+      "sort_order": 3
+    },
+    {
+      "id": "a308e95e7bfd",
+      "parent_id": "999018a82fa1",
+      "title": "Załącznik nr 3 do Zasad...​_2026",
+      "type": "file",
+      "path": "Ratownictwo techniczne > Zasady i inne dokumenty > Załącznik nr 3 do Zasad...​_2026",
+      "url": "https://www.gov.pl/attachment/905b30ec-ecb7-4eaf-a41a-09c440081d8b",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-tech",
+      "sort_order": 4
+    },
+    {
+      "id": "559e5bb9c116",
+      "parent_id": "999018a82fa1",
+      "title": "Załącznik nr 4 do Zasad...​_2026",
+      "type": "file",
+      "path": "Ratownictwo techniczne > Zasady i inne dokumenty > Załącznik nr 4 do Zasad...​_2026",
+      "url": "https://www.gov.pl/attachment/2d0d1f97-1774-4fa2-a32c-9a9da7a79bad",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-tech",
+      "sort_order": 5
+    },
+    {
+      "id": "0ee7a551adfa",
+      "parent_id": "999018a82fa1",
+      "title": "Załącznik nr 5 do Zasad...​_2026",
+      "type": "file",
+      "path": "Ratownictwo techniczne > Zasady i inne dokumenty > Załącznik nr 5 do Zasad...​_2026",
+      "url": "https://www.gov.pl/attachment/da70ad85-ce1f-4ef6-8689-7a5a9033df1e",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-tech",
+      "sort_order": 6
+    },
+    {
+      "id": "94e9ce5b0036",
+      "parent_id": "999018a82fa1",
+      "title": "Załącznik nr 6 do Zasad...​_2026",
+      "type": "file",
+      "path": "Ratownictwo techniczne > Zasady i inne dokumenty > Załącznik nr 6 do Zasad...​_2026",
+      "url": "https://www.gov.pl/attachment/12c0bf6c-1501-4ad3-8fac-468e35b90565",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-tech",
+      "sort_order": 7
+    },
+    {
+      "id": "21af5c869faf",
+      "parent_id": "999018a82fa1",
+      "title": "Standardowe zasady postępowania podczas zdarzeń z samochodami z napędem elektrycznym oraz hybrydowym",
+      "type": "file",
+      "path": "Ratownictwo techniczne > Zasady i inne dokumenty > Standardowe zasady postępowania podczas zdarzeń z samochodami z napędem elektrycznym oraz hybrydowym",
+      "url": "https://www.gov.pl/attachment/7f492caf-686e-4df7-aec8-909ee86ecd4a",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-tech",
+      "sort_order": 8
+    },
+    {
+      "id": "fe349fe43d5d",
+      "parent_id": "999018a82fa1",
+      "title": "Standardowe zasady postępowania podczas zdarzeń z udziałem butli z acetylenem",
+      "type": "file",
+      "path": "Ratownictwo techniczne > Zasady i inne dokumenty > Standardowe zasady postępowania podczas zdarzeń z udziałem butli z acetylenem",
+      "url": "https://www.gov.pl/attachment/3be2a59d-654b-4ae0-9ab1-735f17028dd0",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-tech",
+      "sort_order": 9
+    },
+    {
+      "id": "d0779c62ba09",
+      "parent_id": "999018a82fa1",
+      "title": "Porozumienie z Generalną Dyrekcją Dróg Krajowych i Autostrad",
+      "type": "file",
+      "path": "Ratownictwo techniczne > Zasady i inne dokumenty > Porozumienie z Generalną Dyrekcją Dróg Krajowych i Autostrad",
+      "url": "https://www.gov.pl/attachment/8877d5f6-2911-432e-8ca5-72596a8712a1",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-tech",
+      "sort_order": 10
+    },
+    {
+      "id": "68780f640899",
+      "parent_id": "999018a82fa1",
+      "title": "Załącznik do Porozumienia - Schemat współpracy - część opisowa",
+      "type": "file",
+      "path": "Ratownictwo techniczne > Zasady i inne dokumenty > Załącznik do Porozumienia - Schemat współpracy - część opisowa",
+      "url": "https://www.gov.pl/attachment/6d46af7e-58b8-4c8d-bf7a-8f7460c92d47",
+      "extension": "docx",
+      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-tech",
+      "sort_order": 11
+    },
+    {
+      "id": "21e10ba125d3",
+      "parent_id": "999018a82fa1",
+      "title": "Załącznik do Porozumienia - Współpraca na miejscu zdarzenia",
+      "type": "file",
+      "path": "Ratownictwo techniczne > Zasady i inne dokumenty > Załącznik do Porozumienia - Współpraca na miejscu zdarzenia",
+      "url": "https://www.gov.pl/attachment/8d6b710f-295c-426f-93f7-ad4150921e18",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-tech",
+      "sort_order": 12
+    },
+    {
+      "id": "7a90bb3b26bf",
+      "parent_id": "999018a82fa1",
+      "title": "Zasady postępowania jednostek w związku ze zdarzeniami na drogach",
+      "type": "file",
+      "path": "Ratownictwo techniczne > Zasady i inne dokumenty > Zasady postępowania jednostek w związku ze zdarzeniami na drogach",
+      "url": "https://www.gov.pl/attachment/34e03b76-dd35-47e1-a905-cda114d39eb4",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-tech",
+      "sort_order": 13
     },
     {
       "id": "301975c866b5",
@@ -4697,17 +4697,6 @@
       "sort_order": 22
     },
     {
-      "id": "1731554a37dc",
-      "parent_id": "c5a13a2f2418",
-      "title": "Karty ratownicze pojazdów",
-      "type": "folder",
-      "path": "Ratownictwo techniczne > Materiały dydaktyczne > Karty ratownicze pojazdów",
-      "url": null,
-      "extension": null,
-      "source": "https://www.gov.pl/web/kgpsp/karty-ratownicze-pojazdow",
-      "sort_order": 1
-    },
-    {
       "id": "35067749237b",
       "parent_id": "6347b0b83c3c",
       "title": "Zasady organizacji ratownictwa wysokościowego w ksrg​_2024",
@@ -4739,6 +4728,17 @@
       "extension": "pdf",
       "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-wys",
       "sort_order": 3
+    },
+    {
+      "id": "1731554a37dc",
+      "parent_id": "c5a13a2f2418",
+      "title": "Karty ratownicze pojazdów",
+      "type": "folder",
+      "path": "Ratownictwo techniczne > Materiały dydaktyczne > Karty ratownicze pojazdów",
+      "url": null,
+      "extension": null,
+      "source": "https://www.gov.pl/web/kgpsp/karty-ratownicze-pojazdow",
+      "sort_order": 1
     },
     {
       "id": "504311bf2469",
@@ -4818,6 +4818,94 @@
       "sort_order": 2
     },
     {
+      "id": "ac101812873e",
+      "parent_id": "252df47adb42",
+      "title": "Prezentacja do skryptu RWZP - temat I i II",
+      "type": "file",
+      "path": "Ratownictwo wysokościowe > Materiały dydaktyczne > Prezentacja do skryptu RWZP - temat I i II",
+      "url": "https://www.gov.pl/attachment/03fe891f-f002-4422-aa86-8989b887da94",
+      "extension": "pptx",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rw",
+      "sort_order": 3
+    },
+    {
+      "id": "a735cd501033",
+      "parent_id": "252df47adb42",
+      "title": "Prezentacja do skryptu RWZP - temat III, V i VI",
+      "type": "file",
+      "path": "Ratownictwo wysokościowe > Materiały dydaktyczne > Prezentacja do skryptu RWZP - temat III, V i VI",
+      "url": "https://www.gov.pl/attachment/4bd25991-5d84-497d-a2cf-e0b8d68390ac",
+      "extension": "pptx",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rw",
+      "sort_order": 4
+    },
+    {
+      "id": "443fab673315",
+      "parent_id": "252df47adb42",
+      "title": "Prezentacja do skryptu RWZP - temat IV",
+      "type": "file",
+      "path": "Ratownictwo wysokościowe > Materiały dydaktyczne > Prezentacja do skryptu RWZP - temat IV",
+      "url": "https://www.gov.pl/attachment/2e136e15-339e-4ab0-a865-1cf992798ad8",
+      "extension": "pptx",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rw",
+      "sort_order": 5
+    },
+    {
+      "id": "ffc181112145",
+      "parent_id": "252df47adb42",
+      "title": "Prezentacja do skryptu RWZP - temat VII",
+      "type": "file",
+      "path": "Ratownictwo wysokościowe > Materiały dydaktyczne > Prezentacja do skryptu RWZP - temat VII",
+      "url": "https://www.gov.pl/attachment/042c7efd-b309-4b39-83e5-beb32d5cb3ae",
+      "extension": "pptx",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rw",
+      "sort_order": 6
+    },
+    {
+      "id": "091a6b64adf9",
+      "parent_id": "252df47adb42",
+      "title": "Prezentacja do skryptu RWZP - temat VIII",
+      "type": "file",
+      "path": "Ratownictwo wysokościowe > Materiały dydaktyczne > Prezentacja do skryptu RWZP - temat VIII",
+      "url": "https://www.gov.pl/attachment/e471326b-7a62-4f01-827a-4becbd1a9530",
+      "extension": "pptx",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rw",
+      "sort_order": 7
+    },
+    {
+      "id": "b9dfdeaea33f",
+      "parent_id": "252df47adb42",
+      "title": "Prezentacja do skryptu RWZP - temat IX",
+      "type": "file",
+      "path": "Ratownictwo wysokościowe > Materiały dydaktyczne > Prezentacja do skryptu RWZP - temat IX",
+      "url": "https://www.gov.pl/attachment/120260c3-d823-4111-9488-820b6d63f045",
+      "extension": "pptx",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rw",
+      "sort_order": 8
+    },
+    {
+      "id": "a65562dba350",
+      "parent_id": "252df47adb42",
+      "title": "Prezentacja do skryptu RWZP - temat X",
+      "type": "file",
+      "path": "Ratownictwo wysokościowe > Materiały dydaktyczne > Prezentacja do skryptu RWZP - temat X",
+      "url": "https://www.gov.pl/attachment/8e3fac29-40f6-4e9a-940c-a09828c29acf",
+      "extension": "pptx",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rw",
+      "sort_order": 9
+    },
+    {
+      "id": "6398cb211b54",
+      "parent_id": "252df47adb42",
+      "title": "Prezentacja do skryptu RWZP - temat XI",
+      "type": "file",
+      "path": "Ratownictwo wysokościowe > Materiały dydaktyczne > Prezentacja do skryptu RWZP - temat XI",
+      "url": "https://www.gov.pl/attachment/0864e191-caf2-4838-a082-a0136f627748",
+      "extension": "pptx",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rw",
+      "sort_order": 10
+    },
+    {
       "id": "18279d66a7f8",
       "parent_id": "252df47adb42",
       "title": "Skrypt do szkoleń doskonalących z zakresu ewakuacji z drzew i konstrukcji",
@@ -4826,7 +4914,7 @@
       "url": "https://www.gov.pl/attachment/4b054484-46db-44f6-ab80-92ce64f450e3",
       "extension": "pdf",
       "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rw",
-      "sort_order": 3
+      "sort_order": 11
     },
     {
       "id": "0c9b19ff2941",
@@ -4837,62 +4925,7 @@
       "url": "https://www.gov.pl/attachment/8ea0d2c3-d8a3-448f-b6e1-90f7e20a7895",
       "extension": "pdf",
       "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rw",
-      "sort_order": 4
-    },
-    {
-      "id": "0d42d45d3041",
-      "parent_id": "252df47adb42",
-      "title": "Zasady organizacji ratownictwa wysokościowego. Zakres działań podstawowych...",
-      "type": "file",
-      "path": "Ratownictwo wysokościowe > Materiały dydaktyczne > Zasady organizacji ratownictwa wysokościowego. Zakres działań podstawowych...",
-      "url": "https://www.gov.pl/attachment/c0c5ad56-159e-4501-96ec-3f3095566e70",
-      "extension": "pptx",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rw",
-      "sort_order": 5
-    },
-    {
-      "id": "9dccc0c7cbfd",
-      "parent_id": "252df47adb42",
-      "title": "Sprzęt pożarniczy i środki techniczne do ratownictwa wysokościowego w zakresie podstawowym",
-      "type": "file",
-      "path": "Ratownictwo wysokościowe > Materiały dydaktyczne > Sprzęt pożarniczy i środki techniczne do ratownictwa wysokościowego w zakresie podstawowym",
-      "url": "https://www.gov.pl/attachment/c9cf23df-24a8-4d44-a8ce-1a179faebffe",
-      "extension": "pptx",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rw",
-      "sort_order": 6
-    },
-    {
-      "id": "7a6fced1ed45",
-      "parent_id": "252df47adb42",
-      "title": "Węzły i stanowiska w ratownictwie wysokościowym",
-      "type": "file",
-      "path": "Ratownictwo wysokościowe > Materiały dydaktyczne > Węzły i stanowiska w ratownictwie wysokościowym",
-      "url": "https://www.gov.pl/attachment/85fc52bf-1b86-40d4-918f-5c745432ddf7",
-      "extension": "pptx",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rw",
-      "sort_order": 7
-    },
-    {
-      "id": "6b29eecb863d",
-      "parent_id": "252df47adb42",
-      "title": "Techniki dotarcia do miejsca zdarzenia/poszkodowanego oraz asekuracja i autoasekuracja...",
-      "type": "file",
-      "path": "Ratownictwo wysokościowe > Materiały dydaktyczne > Techniki dotarcia do miejsca zdarzenia/poszkodowanego oraz asekuracja i autoasekuracja...",
-      "url": "https://www.gov.pl/attachment/3e20ff4d-b485-4030-8dd0-76d92678695a",
-      "extension": "pptx",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rw",
-      "sort_order": 8
-    },
-    {
-      "id": "0167e0b4d325",
-      "parent_id": "252df47adb42",
-      "title": "Techniki ratownicze i ewakuacyjne",
-      "type": "file",
-      "path": "Ratownictwo wysokościowe > Materiały dydaktyczne > Techniki ratownicze i ewakuacyjne",
-      "url": "https://www.gov.pl/attachment/0307571b-aa9d-4239-9806-a314b6d07b58",
-      "extension": "pptx",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rw",
-      "sort_order": 9
+      "sort_order": 12
     },
     {
       "id": "f2ad688327c5",
@@ -4903,7 +4936,7 @@
       "url": "https://www.gov.pl/attachment/9ee0eaa2-0d20-49a0-b8de-93abbbb36abe",
       "extension": "pdf",
       "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rw",
-      "sort_order": 10
+      "sort_order": 13
     },
     {
       "id": "d53888a48125",
@@ -4914,7 +4947,7 @@
       "url": null,
       "extension": null,
       "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rw",
-      "sort_order": 11
+      "sort_order": 14
     },
     {
       "id": "f3be57a11894",
@@ -4925,7 +4958,7 @@
       "url": "https://www.gov.pl/attachment/507773be-dbd6-4323-b1a3-34a94e16b88f",
       "extension": "pdf",
       "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rw",
-      "sort_order": 12
+      "sort_order": 15
     },
     {
       "id": "9ad965535e01",
@@ -4936,7 +4969,7 @@
       "url": "https://www.gov.pl/attachment/bf4a2ef0-3be0-4668-9671-70051492aa1b",
       "extension": "pdf",
       "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rw",
-      "sort_order": 13
+      "sort_order": 16
     },
     {
       "id": "631bc51d45cb",
@@ -4947,7 +4980,7 @@
       "url": "https://www.gov.pl/attachment/54fcaa5d-7245-4c93-b408-999935335fec",
       "extension": "pdf",
       "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rw",
-      "sort_order": 14
+      "sort_order": 17
     },
     {
       "id": "beaa0ad0ae9e",
@@ -4958,7 +4991,7 @@
       "url": "https://www.gov.pl/attachment/7c0f0663-a668-48ac-abfc-ecdb10eac7c5",
       "extension": "pdf",
       "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rw",
-      "sort_order": 15
+      "sort_order": 18
     },
     {
       "id": "908f73e0ca99",
@@ -4969,7 +5002,7 @@
       "url": "https://www.gov.pl/attachment/d5adf3d3-e740-4649-a94b-c2430af00495",
       "extension": "pdf",
       "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rw",
-      "sort_order": 16
+      "sort_order": 19
     },
     {
       "id": "bb80311ecdd6",
@@ -4980,7 +5013,7 @@
       "url": "https://www.gov.pl/attachment/7a5be488-1eaf-4cad-b329-581d390a98de",
       "extension": "pdf",
       "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rw",
-      "sort_order": 17
+      "sort_order": 20
     },
     {
       "id": "a62450c468f2",
@@ -4991,7 +5024,7 @@
       "url": "https://www.gov.pl/attachment/5bd62a2f-f323-400b-b650-e154cde907d3",
       "extension": "pdf",
       "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rw",
-      "sort_order": 18
+      "sort_order": 21
     },
     {
       "id": "0b5f2b93a5f4",
@@ -5002,7 +5035,7 @@
       "url": "https://www.gov.pl/attachment/cb226575-9610-428e-9169-b21be4165655",
       "extension": "pdf",
       "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rw",
-      "sort_order": 19
+      "sort_order": 22
     },
     {
       "id": "74342a4e99c1",
@@ -5013,150 +5046,7 @@
       "url": "https://www.gov.pl/attachment/97e412e9-e58d-4966-89ea-7885b01f7102",
       "extension": "pdf",
       "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rw",
-      "sort_order": 20
-    },
-    {
-      "id": "4a087843ec66",
-      "parent_id": "0cdff91d8efd",
-      "title": "Zasady organizacji ratownictwa medycznego w krajowym systemie ratowniczo-gaśniczym",
-      "type": "file",
-      "path": "Ratownictwo medyczne > Zasady i inne dokumenty > Zasady organizacji ratownictwa medycznego w krajowym systemie ratowniczo-gaśniczym",
-      "url": "https://www.gov.pl/attachment/7eab7cb1-e1c5-49a9-84d9-6eb13eb56052",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-med",
-      "sort_order": 1
-    },
-    {
-      "id": "da69cbe613bf",
-      "parent_id": "0cdff91d8efd",
-      "title": "Załącznik 1",
-      "type": "file",
-      "path": "Ratownictwo medyczne > Zasady i inne dokumenty > Załącznik 1",
-      "url": "https://www.gov.pl/attachment/8c81ac4f-1723-4d5a-b9fa-7a4e1dbe2847",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-med",
-      "sort_order": 2
-    },
-    {
-      "id": "ec2d615a5286",
-      "parent_id": "0cdff91d8efd",
-      "title": "Załącznik 2",
-      "type": "file",
-      "path": "Ratownictwo medyczne > Zasady i inne dokumenty > Załącznik 2",
-      "url": "https://www.gov.pl/attachment/ee0300b9-4adc-444b-b924-375572ed303e",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-med",
-      "sort_order": 3
-    },
-    {
-      "id": "7ed36a1ea5eb",
-      "parent_id": "0cdff91d8efd",
-      "title": "Załącznik 3",
-      "type": "file",
-      "path": "Ratownictwo medyczne > Zasady i inne dokumenty > Załącznik 3",
-      "url": "https://www.gov.pl/attachment/fe579338-fdee-4579-8844-905b94a5b75f",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-med",
-      "sort_order": 4
-    },
-    {
-      "id": "47b97d4564ba",
-      "parent_id": "0cdff91d8efd",
-      "title": "Załącznik 4",
-      "type": "file",
-      "path": "Ratownictwo medyczne > Zasady i inne dokumenty > Załącznik 4",
-      "url": "https://www.gov.pl/attachment/c0555d7b-7797-422e-9c6f-903e4e8aacae",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-med",
-      "sort_order": 5
-    },
-    {
-      "id": "daf4ecbe2c91",
-      "parent_id": "0cdff91d8efd",
-      "title": "Załącznik 5",
-      "type": "file",
-      "path": "Ratownictwo medyczne > Zasady i inne dokumenty > Załącznik 5",
-      "url": "https://www.gov.pl/attachment/f87b9218-eba9-428a-9dad-2aea7552bbaa",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-med",
-      "sort_order": 6
-    },
-    {
-      "id": "4dd2fade3896",
-      "parent_id": "0cdff91d8efd",
-      "title": "Załącznik 6",
-      "type": "file",
-      "path": "Ratownictwo medyczne > Zasady i inne dokumenty > Załącznik 6",
-      "url": "https://www.gov.pl/attachment/a4d3d91a-f845-4f79-a18a-30c9884e613c",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-med",
-      "sort_order": 7
-    },
-    {
-      "id": "635856064524",
-      "parent_id": "0cdff91d8efd",
-      "title": "Załącznik 7",
-      "type": "file",
-      "path": "Ratownictwo medyczne > Zasady i inne dokumenty > Załącznik 7",
-      "url": "https://www.gov.pl/attachment/5c676a2d-bf0f-4fce-88cb-0006342146af",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-med",
-      "sort_order": 8
-    },
-    {
-      "id": "cf1fcd9d572a",
-      "parent_id": "0cdff91d8efd",
-      "title": "Załącznik 8",
-      "type": "file",
-      "path": "Ratownictwo medyczne > Zasady i inne dokumenty > Załącznik 8",
-      "url": "https://www.gov.pl/attachment/06269d35-0bfd-4f49-899e-c04e8f93d4f8",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-med",
-      "sort_order": 9
-    },
-    {
-      "id": "402698efc896",
-      "parent_id": "0cdff91d8efd",
-      "title": "Załącznik 9",
-      "type": "file",
-      "path": "Ratownictwo medyczne > Zasady i inne dokumenty > Załącznik 9",
-      "url": "https://www.gov.pl/attachment/74bbae5f-67fd-4518-aa12-c76a52850971",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-med",
-      "sort_order": 10
-    },
-    {
-      "id": "269f758cec76",
-      "parent_id": "0cdff91d8efd",
-      "title": "Załącznik 9 - schemat",
-      "type": "file",
-      "path": "Ratownictwo medyczne > Zasady i inne dokumenty > Załącznik 9 - schemat",
-      "url": "https://www.gov.pl/attachment/c2791f16-bae4-42fd-b6ef-a21fc308e7b3",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-med",
-      "sort_order": 11
-    },
-    {
-      "id": "9d1865d187e5",
-      "parent_id": "0cdff91d8efd",
-      "title": "Załącznik 10",
-      "type": "file",
-      "path": "Ratownictwo medyczne > Zasady i inne dokumenty > Załącznik 10",
-      "url": "https://www.gov.pl/attachment/0c905c57-9b86-4c70-bcce-7ca172f2e99a",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-med",
-      "sort_order": 12
-    },
-    {
-      "id": "c81863026fb8",
-      "parent_id": "0cdff91d8efd",
-      "title": "Załącznik 11",
-      "type": "file",
-      "path": "Ratownictwo medyczne > Zasady i inne dokumenty > Załącznik 11",
-      "url": "https://www.gov.pl/attachment/d2c37318-6d6a-46f4-a5fe-a98128bdb1dd",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-med",
-      "sort_order": 13
+      "sort_order": 23
     },
     {
       "id": "7e3a46602679",
@@ -5388,6 +5278,149 @@
       "extension": "pdf",
       "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rw",
       "sort_order": 21
+    },
+    {
+      "id": "4a087843ec66",
+      "parent_id": "0cdff91d8efd",
+      "title": "Zasady organizacji ratownictwa medycznego w krajowym systemie ratowniczo-gaśniczym",
+      "type": "file",
+      "path": "Ratownictwo medyczne > Zasady i inne dokumenty > Zasady organizacji ratownictwa medycznego w krajowym systemie ratowniczo-gaśniczym",
+      "url": "https://www.gov.pl/attachment/7eab7cb1-e1c5-49a9-84d9-6eb13eb56052",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-med",
+      "sort_order": 1
+    },
+    {
+      "id": "da69cbe613bf",
+      "parent_id": "0cdff91d8efd",
+      "title": "Załącznik 1",
+      "type": "file",
+      "path": "Ratownictwo medyczne > Zasady i inne dokumenty > Załącznik 1",
+      "url": "https://www.gov.pl/attachment/8c81ac4f-1723-4d5a-b9fa-7a4e1dbe2847",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-med",
+      "sort_order": 2
+    },
+    {
+      "id": "ec2d615a5286",
+      "parent_id": "0cdff91d8efd",
+      "title": "Załącznik 2",
+      "type": "file",
+      "path": "Ratownictwo medyczne > Zasady i inne dokumenty > Załącznik 2",
+      "url": "https://www.gov.pl/attachment/ee0300b9-4adc-444b-b924-375572ed303e",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-med",
+      "sort_order": 3
+    },
+    {
+      "id": "7ed36a1ea5eb",
+      "parent_id": "0cdff91d8efd",
+      "title": "Załącznik 3",
+      "type": "file",
+      "path": "Ratownictwo medyczne > Zasady i inne dokumenty > Załącznik 3",
+      "url": "https://www.gov.pl/attachment/fe579338-fdee-4579-8844-905b94a5b75f",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-med",
+      "sort_order": 4
+    },
+    {
+      "id": "47b97d4564ba",
+      "parent_id": "0cdff91d8efd",
+      "title": "Załącznik 4",
+      "type": "file",
+      "path": "Ratownictwo medyczne > Zasady i inne dokumenty > Załącznik 4",
+      "url": "https://www.gov.pl/attachment/c0555d7b-7797-422e-9c6f-903e4e8aacae",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-med",
+      "sort_order": 5
+    },
+    {
+      "id": "daf4ecbe2c91",
+      "parent_id": "0cdff91d8efd",
+      "title": "Załącznik 5",
+      "type": "file",
+      "path": "Ratownictwo medyczne > Zasady i inne dokumenty > Załącznik 5",
+      "url": "https://www.gov.pl/attachment/f87b9218-eba9-428a-9dad-2aea7552bbaa",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-med",
+      "sort_order": 6
+    },
+    {
+      "id": "4dd2fade3896",
+      "parent_id": "0cdff91d8efd",
+      "title": "Załącznik 6",
+      "type": "file",
+      "path": "Ratownictwo medyczne > Zasady i inne dokumenty > Załącznik 6",
+      "url": "https://www.gov.pl/attachment/a4d3d91a-f845-4f79-a18a-30c9884e613c",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-med",
+      "sort_order": 7
+    },
+    {
+      "id": "635856064524",
+      "parent_id": "0cdff91d8efd",
+      "title": "Załącznik 7",
+      "type": "file",
+      "path": "Ratownictwo medyczne > Zasady i inne dokumenty > Załącznik 7",
+      "url": "https://www.gov.pl/attachment/5c676a2d-bf0f-4fce-88cb-0006342146af",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-med",
+      "sort_order": 8
+    },
+    {
+      "id": "cf1fcd9d572a",
+      "parent_id": "0cdff91d8efd",
+      "title": "Załącznik 8",
+      "type": "file",
+      "path": "Ratownictwo medyczne > Zasady i inne dokumenty > Załącznik 8",
+      "url": "https://www.gov.pl/attachment/06269d35-0bfd-4f49-899e-c04e8f93d4f8",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-med",
+      "sort_order": 9
+    },
+    {
+      "id": "402698efc896",
+      "parent_id": "0cdff91d8efd",
+      "title": "Załącznik 9",
+      "type": "file",
+      "path": "Ratownictwo medyczne > Zasady i inne dokumenty > Załącznik 9",
+      "url": "https://www.gov.pl/attachment/74bbae5f-67fd-4518-aa12-c76a52850971",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-med",
+      "sort_order": 10
+    },
+    {
+      "id": "269f758cec76",
+      "parent_id": "0cdff91d8efd",
+      "title": "Załącznik 9 - schemat",
+      "type": "file",
+      "path": "Ratownictwo medyczne > Zasady i inne dokumenty > Załącznik 9 - schemat",
+      "url": "https://www.gov.pl/attachment/c2791f16-bae4-42fd-b6ef-a21fc308e7b3",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-med",
+      "sort_order": 11
+    },
+    {
+      "id": "9d1865d187e5",
+      "parent_id": "0cdff91d8efd",
+      "title": "Załącznik 10",
+      "type": "file",
+      "path": "Ratownictwo medyczne > Zasady i inne dokumenty > Załącznik 10",
+      "url": "https://www.gov.pl/attachment/0c905c57-9b86-4c70-bcce-7ca172f2e99a",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-med",
+      "sort_order": 12
+    },
+    {
+      "id": "c81863026fb8",
+      "parent_id": "0cdff91d8efd",
+      "title": "Załącznik 11",
+      "type": "file",
+      "path": "Ratownictwo medyczne > Zasady i inne dokumenty > Załącznik 11",
+      "url": "https://www.gov.pl/attachment/d2c37318-6d6a-46f4-a5fe-a98128bdb1dd",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-med",
+      "sort_order": 13
     },
     {
       "id": "2af5958e3811",
@@ -5927,6 +5960,842 @@
       "extension": null,
       "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rat-med",
       "sort_order": 26
+    },
+    {
+      "id": "ec3acca2036e",
+      "parent_id": "0a7724a3be03",
+      "title": "z Przeglądu Pożarniczego:",
+      "type": "section",
+      "path": "Ratownictwo wodne > Artykuły > z Przeglądu Pożarniczego:",
+      "url": null,
+      "extension": null,
+      "source": "https://www.gov.pl/web/kgpsp/artykuly-rat-wodne",
+      "sort_order": 1
+    },
+    {
+      "id": "1afe525e9c3f",
+      "parent_id": "0a7724a3be03",
+      "title": "Na wodzie i pod wodą",
+      "type": "link",
+      "path": "Ratownictwo wodne > Artykuły > Na wodzie i pod wodą",
+      "url": "https://www.ppoz.pl/roznosci/index/Na-wodzie-i-pod-woda/idn:1184",
+      "extension": null,
+      "source": "https://www.gov.pl/web/kgpsp/artykuly-rat-wodne",
+      "sort_order": 2
+    },
+    {
+      "id": "e9332f526e1d",
+      "parent_id": "0a7724a3be03",
+      "title": "Na lodzie",
+      "type": "link",
+      "path": "Ratownictwo wodne > Artykuły > Na lodzie",
+      "url": "https://www.ppoz.pl/roznosci/index/Na-lodzie/idn:1494",
+      "extension": null,
+      "source": "https://www.gov.pl/web/kgpsp/artykuly-rat-wodne",
+      "sort_order": 3
+    },
+    {
+      "id": "548274e34c61",
+      "parent_id": "0a7724a3be03",
+      "title": "Na lodzie",
+      "type": "link",
+      "path": "Ratownictwo wodne > Artykuły > Na lodzie",
+      "url": "https://www.ppoz.pl/czytelnia/warsztat-ratownika/-Na-lodzie-cz.-2/idn:1822",
+      "extension": null,
+      "source": "https://www.gov.pl/web/kgpsp/artykuly-rat-wodne",
+      "sort_order": 4
+    },
+    {
+      "id": "a1bbd598fa90",
+      "parent_id": "0a7724a3be03",
+      "title": "Cienka niebieska linia",
+      "type": "link",
+      "path": "Ratownictwo wodne > Artykuły > Cienka niebieska linia",
+      "url": "https://www.ppoz.pl/czytelnia/ratownictwo-i-ochrona-ludnosci/Cienka-niebieska-linia/idn:648",
+      "extension": null,
+      "source": "https://www.gov.pl/web/kgpsp/artykuly-rat-wodne",
+      "sort_order": 5
+    },
+    {
+      "id": "a3a038475d44",
+      "parent_id": "0a7724a3be03",
+      "title": "Szybki nurek",
+      "type": "link",
+      "path": "Ratownictwo wodne > Artykuły > Szybki nurek",
+      "url": "https://www.ppoz.pl/czytelnia/ratownictwo-i-ochrona-ludnosci/Szybki-nurek-/idn:535",
+      "extension": null,
+      "source": "https://www.gov.pl/web/kgpsp/artykuly-rat-wodne",
+      "sort_order": 6
+    },
+    {
+      "id": "6d3fcbebcbc0",
+      "parent_id": "0a7724a3be03",
+      "title": "Sonary w akcji",
+      "type": "file",
+      "path": "Ratownictwo wodne > Artykuły > Sonary w akcji",
+      "url": "https://www.gov.pl/attachment/d4d74f42-066d-4f60-8b99-29a866373c48",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/artykuly-rat-wodne",
+      "sort_order": 7
+    },
+    {
+      "id": "3701f7d07213",
+      "parent_id": "0a7724a3be03",
+      "title": "Hipotermia",
+      "type": "file",
+      "path": "Ratownictwo wodne > Artykuły > Hipotermia",
+      "url": "https://www.gov.pl/attachment/65d7406a-a794-43b1-8ad4-77f8e0c48278",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/artykuly-rat-wodne",
+      "sort_order": 8
+    },
+    {
+      "id": "2246d3dfcd05",
+      "parent_id": "0a7724a3be03",
+      "title": "Na cienkim lodzie",
+      "type": "file",
+      "path": "Ratownictwo wodne > Artykuły > Na cienkim lodzie",
+      "url": "https://www.gov.pl/attachment/ca4a22b3-fed7-475b-80a3-a9612bfe8a56",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/artykuly-rat-wodne",
+      "sort_order": 9
+    },
+    {
+      "id": "354d0a75376c",
+      "parent_id": "0a7724a3be03",
+      "title": "Podwodne roboty",
+      "type": "file",
+      "path": "Ratownictwo wodne > Artykuły > Podwodne roboty",
+      "url": "https://www.gov.pl/attachment/e84a8ba9-f766-4d64-aa1a-fa37f26f624c",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/artykuly-rat-wodne",
+      "sort_order": 10
+    },
+    {
+      "id": "b985fc462ca5",
+      "parent_id": "0a7724a3be03",
+      "title": "Nie tylko dla nurków",
+      "type": "file",
+      "path": "Ratownictwo wodne > Artykuły > Nie tylko dla nurków",
+      "url": "https://www.gov.pl/attachment/678fa2e6-967e-4ffc-9998-0df9c03dc390",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/artykuly-rat-wodne",
+      "sort_order": 11
+    },
+    {
+      "id": "fbd8b351071e",
+      "parent_id": "c42fc9b89c1d",
+      "title": "Zasad organizacji ratownictwa wodno-nurkowego w ksrg​_2026",
+      "type": "file",
+      "path": "Ratownictwo wodne > Zasady i inne dokumenty > Zasad organizacji ratownictwa wodno-nurkowego w ksrg​_2026",
+      "url": "https://www.gov.pl/attachment/3e623c2c-c0bb-44e5-8e18-4e50f373339b",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-wodne",
+      "sort_order": 1
+    },
+    {
+      "id": "b78fb27d186e",
+      "parent_id": "c42fc9b89c1d",
+      "title": "Zasady organizacji ratownictwa wodnego w krajowym systemie ratowniczo-gaśniczym​_2020 - archiwalne",
+      "type": "file",
+      "path": "Ratownictwo wodne > Zasady i inne dokumenty > Zasady organizacji ratownictwa wodnego w krajowym systemie ratowniczo-gaśniczym​_2020 - archiwalne",
+      "url": "https://www.gov.pl/attachment/69c3487f-b8e8-44f1-a380-a9221fd57198",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-wodne",
+      "sort_order": 2
+    },
+    {
+      "id": "6f0cdde3f87f",
+      "parent_id": "c42fc9b89c1d",
+      "title": "Zasady konfiguracji sprzętu nurka SGRW-N",
+      "type": "file",
+      "path": "Ratownictwo wodne > Zasady i inne dokumenty > Zasady konfiguracji sprzętu nurka SGRW-N",
+      "url": "https://www.gov.pl/attachment/d5eac985-0c29-4de7-8056-ebab6eb9ee49",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-wodne",
+      "sort_order": 3
+    },
+    {
+      "id": "82a93d65148b",
+      "parent_id": "c42fc9b89c1d",
+      "title": "WNIOSEK - nadanie kwalifikacji młodszego nurka uprawniających do wykonywania prac podwodnych",
+      "type": "file",
+      "path": "Ratownictwo wodne > Zasady i inne dokumenty > WNIOSEK - nadanie kwalifikacji młodszego nurka uprawniających do wykonywania prac podwodnych",
+      "url": "https://www.gov.pl/attachment/7434f656-3f9e-4fb5-ba67-70bc12dda658",
+      "extension": "doc",
+      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-wodne",
+      "sort_order": 4
+    },
+    {
+      "id": "3842f7dcd90d",
+      "parent_id": "c42fc9b89c1d",
+      "title": "WNIOSEK - nadanie kwalifikacji nurka uprawniających do wykonywania prac podwodnych",
+      "type": "file",
+      "path": "Ratownictwo wodne > Zasady i inne dokumenty > WNIOSEK - nadanie kwalifikacji nurka uprawniających do wykonywania prac podwodnych",
+      "url": "https://www.gov.pl/attachment/112cd705-4e6d-4151-bd9b-33011ec8ff36",
+      "extension": "doc",
+      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-wodne",
+      "sort_order": 5
+    },
+    {
+      "id": "42cf52f8d626",
+      "parent_id": "c42fc9b89c1d",
+      "title": "WNIOSEK - nadanie kwalifikacji nurka instruktora uprawniających do wykonywania prac podwodnych",
+      "type": "file",
+      "path": "Ratownictwo wodne > Zasady i inne dokumenty > WNIOSEK - nadanie kwalifikacji nurka instruktora uprawniających do wykonywania prac podwodnych",
+      "url": "https://www.gov.pl/attachment/1157f906-054c-4c9b-9873-062eed62ebc0",
+      "extension": "docx",
+      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-wodne",
+      "sort_order": 6
+    },
+    {
+      "id": "d8ac05ab27b8",
+      "parent_id": "c42fc9b89c1d",
+      "title": "WNIOSEK - przedłużenie ważności nadanych kwalifikacji uprawniających do wykonywania prac podwodnych​_2026",
+      "type": "file",
+      "path": "Ratownictwo wodne > Zasady i inne dokumenty > WNIOSEK - przedłużenie ważności nadanych kwalifikacji uprawniających do wykonywania prac podwodnych​_2026",
+      "url": "https://www.gov.pl/attachment/510f3f7f-59c9-4684-9584-eadce1c740f9",
+      "extension": "doc",
+      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-wodne",
+      "sort_order": 7
+    },
+    {
+      "id": "982ec2391c22",
+      "parent_id": "c42fc9b89c1d",
+      "title": "Rozkaz Komendanta Głównego PSP w sprawie wyznaczenia nurków instruktorów PSP do kierowania szkoleniami w 2026 r.",
+      "type": "file",
+      "path": "Ratownictwo wodne > Zasady i inne dokumenty > Rozkaz Komendanta Głównego PSP w sprawie wyznaczenia nurków instruktorów PSP do kierowania szkoleniami w 2026 r.",
+      "url": "https://www.gov.pl/attachment/184e3a59-893e-43f7-affa-15a6e8937067",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-wodne",
+      "sort_order": 8
+    },
+    {
+      "id": "d570f07263f1",
+      "parent_id": "25e74c291db0",
+      "title": "Zakres podstawowy:",
+      "type": "section",
+      "path": "Ratownictwo wodne > Programy szkolenia > Zakres podstawowy:",
+      "url": null,
+      "extension": null,
+      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rat-wodnego",
+      "sort_order": 1
+    },
+    {
+      "id": "ea1ea1794e27",
+      "parent_id": "25e74c291db0",
+      "title": "Program szkolenia doskonalącego z ratownictwa na obszarach wodnych realizowanego przez ksrg w zakresie podstawowym",
+      "type": "file",
+      "path": "Ratownictwo wodne > Programy szkolenia > Program szkolenia doskonalącego z ratownictwa na obszarach wodnych realizowanego przez ksrg w zakresie podstawowym",
+      "url": "https://www.gov.pl/attachment/9b1b2467-dd64-4bea-a42b-49c32bfde966",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rat-wodnego",
+      "sort_order": 2
+    },
+    {
+      "id": "7b84b0b4287b",
+      "parent_id": "25e74c291db0",
+      "title": "Program szkolenia doskonalącego z ratownictwa na obszarach wodnych realizowanego przez ksrg w zakresie podstawowym​_ujednolicony",
+      "type": "file",
+      "path": "Ratownictwo wodne > Programy szkolenia > Program szkolenia doskonalącego z ratownictwa na obszarach wodnych realizowanego przez ksrg w zakresie podstawowym​_ujednolicony",
+      "url": "https://www.gov.pl/attachment/ad99de61-5a1b-4bd1-94af-be224fd6099b",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rat-wodnego",
+      "sort_order": 3
+    },
+    {
+      "id": "3f399bd12966",
+      "parent_id": "25e74c291db0",
+      "title": "Program szkolenia doskonalącego w zakresie ratownictwa lodowego",
+      "type": "file",
+      "path": "Ratownictwo wodne > Programy szkolenia > Program szkolenia doskonalącego w zakresie ratownictwa lodowego",
+      "url": "https://www.gov.pl/attachment/0c2ed88d-df79-4a36-a350-0754299a3c88",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rat-wodnego",
+      "sort_order": 4
+    },
+    {
+      "id": "919c09e2f084",
+      "parent_id": "25e74c291db0",
+      "title": "Program szkolenia doskonalącego w zakresie ratownictwa lodowego​_ujednolicony",
+      "type": "file",
+      "path": "Ratownictwo wodne > Programy szkolenia > Program szkolenia doskonalącego w zakresie ratownictwa lodowego​_ujednolicony",
+      "url": "https://www.gov.pl/attachment/69691cac-3330-4a3a-859b-0a3d7b170895",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rat-wodnego",
+      "sort_order": 5
+    },
+    {
+      "id": "ce73e5551a23",
+      "parent_id": "25e74c291db0",
+      "title": "Program szkolenia z zakresu ratownictwa na wodach szybkopłynących",
+      "type": "file",
+      "path": "Ratownictwo wodne > Programy szkolenia > Program szkolenia z zakresu ratownictwa na wodach szybkopłynących",
+      "url": "https://www.gov.pl/attachment/67da65ad-82f6-4088-b603-d558a0ed6bc4",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rat-wodnego",
+      "sort_order": 6
+    },
+    {
+      "id": "dc5ee798df37",
+      "parent_id": "25e74c291db0",
+      "title": "Program szkolenia z zakresu ratownictwa na wodach szybkopłynących​_ujednolicenie",
+      "type": "file",
+      "path": "Ratownictwo wodne > Programy szkolenia > Program szkolenia z zakresu ratownictwa na wodach szybkopłynących​_ujednolicenie",
+      "url": "https://www.gov.pl/attachment/b6f7237c-836f-4a99-b9e2-44f163e923f5",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rat-wodnego",
+      "sort_order": 7
+    },
+    {
+      "id": "32e17601d14f",
+      "parent_id": "25e74c291db0",
+      "title": "Zakres specjalistyczny:",
+      "type": "section",
+      "path": "Ratownictwo wodne > Programy szkolenia > Zakres specjalistyczny:",
+      "url": null,
+      "extension": null,
+      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rat-wodnego",
+      "sort_order": 8
+    },
+    {
+      "id": "5313f8d82f38",
+      "parent_id": "25e74c291db0",
+      "title": "Program szkolenia specjalistycznego w zakresie młodszego nurka",
+      "type": "file",
+      "path": "Ratownictwo wodne > Programy szkolenia > Program szkolenia specjalistycznego w zakresie młodszego nurka",
+      "url": "https://www.gov.pl/attachment/eba04aad-19dd-45e9-b420-a44668b024bd",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rat-wodnego",
+      "sort_order": 9
+    },
+    {
+      "id": "5bc8962dc126",
+      "parent_id": "25e74c291db0",
+      "title": "Program szkolenia specjalistycznego w zakresie młodszego nurka​_ujednolicenie",
+      "type": "file",
+      "path": "Ratownictwo wodne > Programy szkolenia > Program szkolenia specjalistycznego w zakresie młodszego nurka​_ujednolicenie",
+      "url": "https://www.gov.pl/attachment/d75d8945-4ac4-467f-9a4b-6b146d367c78",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rat-wodnego",
+      "sort_order": 10
+    },
+    {
+      "id": "ce74ad0dc76f",
+      "parent_id": "25e74c291db0",
+      "title": "Program szkolenia specjalistycznego w zakresie nurka",
+      "type": "file",
+      "path": "Ratownictwo wodne > Programy szkolenia > Program szkolenia specjalistycznego w zakresie nurka",
+      "url": "https://www.gov.pl/attachment/d9b23eb0-5b38-4290-8098-7de94eb728dc",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rat-wodnego",
+      "sort_order": 11
+    },
+    {
+      "id": "88273fbed1fd",
+      "parent_id": "25e74c291db0",
+      "title": "Program szkolenia specjalistycznego w zakresie nurka​_ujednolicenie",
+      "type": "file",
+      "path": "Ratownictwo wodne > Programy szkolenia > Program szkolenia specjalistycznego w zakresie nurka​_ujednolicenie",
+      "url": "https://www.gov.pl/attachment/a7d9cd43-d617-4b8e-a487-75a730c22bd9",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rat-wodnego",
+      "sort_order": 12
+    },
+    {
+      "id": "5af6d4617bfd",
+      "parent_id": "25e74c291db0",
+      "title": "Program szkolenia specjalistycznego dla nurków kierujących pracami podwodnymi",
+      "type": "file",
+      "path": "Ratownictwo wodne > Programy szkolenia > Program szkolenia specjalistycznego dla nurków kierujących pracami podwodnymi",
+      "url": "https://www.gov.pl/attachment/d91dc10a-727f-4449-b360-0d7358a9cbb8",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rat-wodnego",
+      "sort_order": 13
+    },
+    {
+      "id": "0123a45462bc",
+      "parent_id": "25e74c291db0",
+      "title": "Program szkolenia specjalistycznego dla nurków kierujących pracami podwodnymi​_ujednolicenie",
+      "type": "file",
+      "path": "Ratownictwo wodne > Programy szkolenia > Program szkolenia specjalistycznego dla nurków kierujących pracami podwodnymi​_ujednolicenie",
+      "url": "https://www.gov.pl/attachment/363900e8-8959-432b-b4c1-cc033e426ce4",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rat-wodnego",
+      "sort_order": 14
+    },
+    {
+      "id": "eeaa67cc2109",
+      "parent_id": "25e74c291db0",
+      "title": "Program szkolenia z zakresu obsługi sonarów do celów poszukiwawczych",
+      "type": "file",
+      "path": "Ratownictwo wodne > Programy szkolenia > Program szkolenia z zakresu obsługi sonarów do celów poszukiwawczych",
+      "url": "https://www.gov.pl/attachment/7862acb1-b413-431f-ac7e-d50c87adab72",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rat-wodnego",
+      "sort_order": 15
+    },
+    {
+      "id": "53af9420e923",
+      "parent_id": "25e74c291db0",
+      "title": "Program szkolenia z zakresu obsługi sonarów do celów poszukiwawczych​_ujednolicenie",
+      "type": "file",
+      "path": "Ratownictwo wodne > Programy szkolenia > Program szkolenia z zakresu obsługi sonarów do celów poszukiwawczych​_ujednolicenie",
+      "url": "https://www.gov.pl/attachment/eb698a2a-cb5b-4737-a330-a3c0e425ddeb",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rat-wodnego",
+      "sort_order": 16
+    },
+    {
+      "id": "56e535af14c0",
+      "parent_id": "25e74c291db0",
+      "title": "Program szkolenia specjalistycznego z zakresu nurkowania podlodowego",
+      "type": "file",
+      "path": "Ratownictwo wodne > Programy szkolenia > Program szkolenia specjalistycznego z zakresu nurkowania podlodowego",
+      "url": "https://www.gov.pl/attachment/bab31d26-d6c5-45ce-8869-e87fac29c6f4",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rat-wodnego",
+      "sort_order": 17
+    },
+    {
+      "id": "bc62afe8162e",
+      "parent_id": "25e74c291db0",
+      "title": "Program szkolenia specjalistycznego w zakresie nurkowania podlodowego​_ujednolicenie",
+      "type": "file",
+      "path": "Ratownictwo wodne > Programy szkolenia > Program szkolenia specjalistycznego w zakresie nurkowania podlodowego​_ujednolicenie",
+      "url": "https://www.gov.pl/attachment/65d4b41c-a1dc-44ee-b19f-420875373978",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rat-wodnego",
+      "sort_order": 18
+    },
+    {
+      "id": "fb4930675a4a",
+      "parent_id": "6050056137a3",
+      "title": "Wstęp do skryptu do szkolenia młodszego nurka",
+      "type": "file",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Wstęp do skryptu do szkolenia młodszego nurka",
+      "url": "https://www.gov.pl/attachment/ac8ab8de-532b-4391-bc97-391b052ec1bb",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
+      "sort_order": 1
+    },
+    {
+      "id": "d5efdf6c7d75",
+      "parent_id": "6050056137a3",
+      "title": "Uregulowania prawne w zakresie prac podwodnych",
+      "type": "file",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Uregulowania prawne w zakresie prac podwodnych",
+      "url": "https://www.gov.pl/attachment/1d6797f2-d5bd-4be7-85bd-956dc3fc7221",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
+      "sort_order": 2
+    },
+    {
+      "id": "77e699a5f958",
+      "parent_id": "6050056137a3",
+      "title": "Organizacja SGRWW-N",
+      "type": "file",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Organizacja SGRWW-N",
+      "url": "https://www.gov.pl/attachment/7a1a7044-d1a6-4fec-8f5f-8c4ef288e196",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
+      "sort_order": 3
+    },
+    {
+      "id": "87d09ecd140d",
+      "parent_id": "6050056137a3",
+      "title": "Bezpieczeństwo i higiena pracy w zakresie prac podwodnych",
+      "type": "file",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Bezpieczeństwo i higiena pracy w zakresie prac podwodnych",
+      "url": "https://www.gov.pl/attachment/2a3da802-ca43-486d-829b-19caba5498cd",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
+      "sort_order": 4
+    },
+    {
+      "id": "3db25a08c6ae",
+      "parent_id": "6050056137a3",
+      "title": "Medyczne aspekty nurkowania",
+      "type": "file",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Medyczne aspekty nurkowania",
+      "url": "https://www.gov.pl/attachment/8c403665-32ad-46ff-ba30-4cf216ba571e",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
+      "sort_order": 5
+    },
+    {
+      "id": "c55ba804cf14",
+      "parent_id": "6050056137a3",
+      "title": "Podstawy fizyki i hydrologii",
+      "type": "file",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Podstawy fizyki i hydrologii",
+      "url": "https://www.gov.pl/attachment/d0e57bd8-5d1d-47ea-ab2c-cd90e61e9d88",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
+      "sort_order": 6
+    },
+    {
+      "id": "719daa0eedde",
+      "parent_id": "6050056137a3",
+      "title": "Sprzęt nurkowy i urządzenia techniczne",
+      "type": "file",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Sprzęt nurkowy i urządzenia techniczne",
+      "url": "https://www.gov.pl/attachment/f6c97967-d037-4c6b-8400-6858d842bc3d",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
+      "sort_order": 7
+    },
+    {
+      "id": "e5853afc9cd2",
+      "parent_id": "6050056137a3",
+      "title": "Techniki nurkowania",
+      "type": "file",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Techniki nurkowania",
+      "url": "https://www.gov.pl/attachment/217e8b0e-a6a6-4204-837c-1b97bb52f553",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
+      "sort_order": 8
+    },
+    {
+      "id": "16581e10a19f",
+      "parent_id": "6050056137a3",
+      "title": "Ratowanie życia, zdrowia, mienia na obszarach wodnych",
+      "type": "file",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Ratowanie życia, zdrowia, mienia na obszarach wodnych",
+      "url": "https://www.gov.pl/attachment/4e3a356e-2bb3-400e-b7a3-8716f1dbbd04",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
+      "sort_order": 9
+    },
+    {
+      "id": "1a4386867965",
+      "parent_id": "6050056137a3",
+      "title": "Technologia wykonywania prac podwodnych",
+      "type": "file",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Technologia wykonywania prac podwodnych",
+      "url": "https://www.gov.pl/attachment/232c6e1e-d1de-4880-a5ef-beb2376d1dab",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
+      "sort_order": 10
+    },
+    {
+      "id": "221f289263c4",
+      "parent_id": "6050056137a3",
+      "title": "Prace bosmańskie",
+      "type": "file",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Prace bosmańskie",
+      "url": "https://www.gov.pl/attachment/69b38ee5-fc1f-4d30-8631-4c6314a5c27c",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
+      "sort_order": 11
+    },
+    {
+      "id": "2e247623b285",
+      "parent_id": "6050056137a3",
+      "title": "Planowanie nurkowania i zabezpieczenie logistyczne prac podwodnych",
+      "type": "file",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Planowanie nurkowania i zabezpieczenie logistyczne prac podwodnych",
+      "url": "https://www.gov.pl/attachment/a51881dd-7383-4b3f-8767-b88f1a88c747",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
+      "sort_order": 12
+    },
+    {
+      "id": "b00280694b0e",
+      "parent_id": "6050056137a3",
+      "title": "Literatura. Akty prawne. Strony www",
+      "type": "file",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Literatura. Akty prawne. Strony www",
+      "url": "https://www.gov.pl/attachment/49ff0128-7e51-4049-87ff-071800376eab",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
+      "sort_order": 13
+    },
+    {
+      "id": "e0814b6bd845",
+      "parent_id": "6050056137a3",
+      "title": "Uregulowania prawne w zakresie prac podwodnych",
+      "type": "file",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Uregulowania prawne w zakresie prac podwodnych",
+      "url": "https://www.gov.pl/attachment/9dd1c1a5-ae6d-45ba-90a5-34dff41dfa0c",
+      "extension": "pptx",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
+      "sort_order": 14
+    },
+    {
+      "id": "2f9ff24c05e3",
+      "parent_id": "6050056137a3",
+      "title": "Bezpieczeństwo i higiena pracy",
+      "type": "file",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Bezpieczeństwo i higiena pracy",
+      "url": "https://www.gov.pl/attachment/4ff2c229-2ebe-4d91-beb6-9a03dee74c19",
+      "extension": "pptx",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
+      "sort_order": 15
+    },
+    {
+      "id": "f99f2fcb2ae8",
+      "parent_id": "6050056137a3",
+      "title": "Medyczne aspekty w nurkowaniu",
+      "type": "file",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Medyczne aspekty w nurkowaniu",
+      "url": "https://www.gov.pl/attachment/940d9d16-0b16-4a8a-b1b2-0d3fb2d4e783",
+      "extension": "pptx",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
+      "sort_order": 16
+    },
+    {
+      "id": "6d00ae89f967",
+      "parent_id": "6050056137a3",
+      "title": "Podstawy fizyki i hydrologii",
+      "type": "file",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Podstawy fizyki i hydrologii",
+      "url": "https://www.gov.pl/attachment/128cc8d3-99a1-4596-a74b-074041394fdc",
+      "extension": "pptx",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
+      "sort_order": 17
+    },
+    {
+      "id": "5229ff2ba657",
+      "parent_id": "6050056137a3",
+      "title": "Sprzęt nurkowy i urządzenia techniczne",
+      "type": "file",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Sprzęt nurkowy i urządzenia techniczne",
+      "url": "https://www.gov.pl/attachment/112008c7-1474-465d-b6ea-920a24df0f0b",
+      "extension": "pptx",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
+      "sort_order": 18
+    },
+    {
+      "id": "b6567b304d2c",
+      "parent_id": "6050056137a3",
+      "title": "Techniki nurkowania",
+      "type": "file",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Techniki nurkowania",
+      "url": "https://www.gov.pl/attachment/2f1963d8-401c-45d5-ba0b-335082e62997",
+      "extension": "pptx",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
+      "sort_order": 19
+    },
+    {
+      "id": "bd333a9596f1",
+      "parent_id": "6050056137a3",
+      "title": "Ratowanie życia, zdrowia i mienia na obszarach wodnych",
+      "type": "file",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Ratowanie życia, zdrowia i mienia na obszarach wodnych",
+      "url": "https://www.gov.pl/attachment/8b6411f7-096a-42df-a73b-24a15ef32b9b",
+      "extension": "pptx",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
+      "sort_order": 20
+    },
+    {
+      "id": "3090fa14f30b",
+      "parent_id": "6050056137a3",
+      "title": "Technologia wykonywania prac podwodnych",
+      "type": "file",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Technologia wykonywania prac podwodnych",
+      "url": "https://www.gov.pl/attachment/d1351b95-c60d-4b75-9eba-34f4c94dfbcd",
+      "extension": "pptx",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
+      "sort_order": 21
+    },
+    {
+      "id": "639139559d02",
+      "parent_id": "6050056137a3",
+      "title": "Prace bosmańskie",
+      "type": "file",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Prace bosmańskie",
+      "url": "https://www.gov.pl/attachment/4c9b351d-9d27-4c18-9736-5298aca77b4c",
+      "extension": "pptx",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
+      "sort_order": 22
+    },
+    {
+      "id": "6f95010fcd9a",
+      "parent_id": "6050056137a3",
+      "title": "Planowanie nurkowania i zabezpieczenie logistyczne prac nurkowych",
+      "type": "file",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Planowanie nurkowania i zabezpieczenie logistyczne prac nurkowych",
+      "url": "https://www.gov.pl/attachment/28fc055f-1319-4030-b5b6-a9eecf17293a",
+      "extension": "pptx",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
+      "sort_order": 23
+    },
+    {
+      "id": "59cf44356f55",
+      "parent_id": "6f4f55ff0ac0",
+      "title": "Skrypty",
+      "type": "section",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres podstawowy > Skrypty",
+      "url": null,
+      "extension": null,
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rat-wodnego",
+      "sort_order": 1
+    },
+    {
+      "id": "0ce92e9b6d79",
+      "parent_id": "6f4f55ff0ac0",
+      "title": "Skrypt do szkolenia z zakresu ratownictwa na obszarach wodnych realizowanego przez ksrg w zakresie podstawowym",
+      "type": "file",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres podstawowy > Skrypt do szkolenia z zakresu ratownictwa na obszarach wodnych realizowanego przez ksrg w zakresie podstawowym",
+      "url": "https://www.gov.pl/attachment/bc493a49-cfce-4795-b1da-815e0a5a6f03",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rat-wodnego",
+      "sort_order": 2
+    },
+    {
+      "id": "70d69f96e73e",
+      "parent_id": "6f4f55ff0ac0",
+      "title": "Skrypt do szkolenia z zakresu ratownictwa na obszarach wodnych realizowanego przez ksrg w zakresie podstawowym. Działania na lodzie",
+      "type": "file",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres podstawowy > Skrypt do szkolenia z zakresu ratownictwa na obszarach wodnych realizowanego przez ksrg w zakresie podstawowym. Działania na lodzie",
+      "url": "https://www.gov.pl/attachment/4e75ed5a-8e32-40a1-92a8-e933d06f7658",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rat-wodnego",
+      "sort_order": 3
+    },
+    {
+      "id": "0df2aea0d264",
+      "parent_id": "6f4f55ff0ac0",
+      "title": "Zintegrowana Platforma Edukacyjna MEN",
+      "type": "section",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres podstawowy > Zintegrowana Platforma Edukacyjna MEN",
+      "url": null,
+      "extension": null,
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rat-wodnego",
+      "sort_order": 4
+    },
+    {
+      "id": "dd5e1815a715",
+      "parent_id": "6f4f55ff0ac0",
+      "title": "https://zpe.gov.pl/b/usuwanie-rozlewow-olejowych-na-wodach-powierzchniowych/PymgGvU6C",
+      "type": "link",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres podstawowy > https://zpe.gov.pl/b/usuwanie-rozlewow-olejowych-na-wodach-powierzchniowych/PymgGvU6C",
+      "url": "https://zpe.gov.pl/b/usuwanie-rozlewow-olejowych-na-wodach-powierzchniowych/PymgGvU6C",
+      "extension": null,
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rat-wodnego",
+      "sort_order": 5
+    },
+    {
+      "id": "1a094e7c8953",
+      "parent_id": "6f4f55ff0ac0",
+      "title": "Filmy",
+      "type": "section",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres podstawowy > Filmy",
+      "url": null,
+      "extension": null,
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rat-wodnego",
+      "sort_order": 6
+    },
+    {
+      "id": "c9f38ba00965",
+      "parent_id": "6f4f55ff0ac0",
+      "title": "Zakładanie suchego skafandra",
+      "type": "file",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres podstawowy > Zakładanie suchego skafandra",
+      "url": "https://www.gov.pl/attachment/42db26ab-6206-4cbe-9c0a-2f8143405357",
+      "extension": "mp4",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rat-wodnego",
+      "sort_order": 7
+    },
+    {
+      "id": "833ab8be1541",
+      "parent_id": "6f4f55ff0ac0",
+      "title": "Skoki",
+      "type": "file",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres podstawowy > Skoki",
+      "url": "https://www.gov.pl/attachment/81d233a0-1832-4105-9c2f-41cc0d8ce8a3",
+      "extension": "mp4",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rat-wodnego",
+      "sort_order": 8
+    },
+    {
+      "id": "e55bd9895c0a",
+      "parent_id": "6f4f55ff0ac0",
+      "title": "Akcja - przytomny agresywny i nieprzytomny - węgorz",
+      "type": "file",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres podstawowy > Akcja - przytomny agresywny i nieprzytomny - węgorz",
+      "url": "https://www.gov.pl/attachment/e6b9dcc7-428f-407b-a9cc-d7120fb03382",
+      "extension": "mp4",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rat-wodnego",
+      "sort_order": 9
+    },
+    {
+      "id": "bf5bff778894",
+      "parent_id": "6f4f55ff0ac0",
+      "title": "Akcja - przytomny i nieprzytomny - sanie lodowe",
+      "type": "file",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres podstawowy > Akcja - przytomny i nieprzytomny - sanie lodowe",
+      "url": "https://www.gov.pl/attachment/600beecd-e701-4eee-8b5e-fcaee4c9859c",
+      "extension": "mp4",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rat-wodnego",
+      "sort_order": 10
+    },
+    {
+      "id": "d3cc7e1581d4",
+      "parent_id": "6f4f55ff0ac0",
+      "title": "Akcja - wywrócona łódka",
+      "type": "file",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres podstawowy > Akcja - wywrócona łódka",
+      "url": "https://www.gov.pl/attachment/a0177771-d538-45a5-a892-dd7ed15c9a08",
+      "extension": "mp4",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rat-wodnego",
+      "sort_order": 11
+    },
+    {
+      "id": "663ac646c6c9",
+      "parent_id": "6f4f55ff0ac0",
+      "title": "Rzuty - rzutką i kołem ratunkowym",
+      "type": "file",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres podstawowy > Rzuty - rzutką i kołem ratunkowym",
+      "url": "https://www.gov.pl/attachment/bf86450a-36b1-4179-97eb-43e2ecd99128",
+      "extension": "mp4",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rat-wodnego",
+      "sort_order": 12
+    },
+    {
+      "id": "1de24b6e0f3b",
+      "parent_id": "6f4f55ff0ac0",
+      "title": "Akcja - trap z węgprzem - przytomny z przodu i boku",
+      "type": "file",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres podstawowy > Akcja - trap z węgprzem - przytomny z przodu i boku",
+      "url": "https://www.gov.pl/attachment/e8b3afcb-50ea-4097-adf5-c3fd6b389fcf",
+      "extension": "mp4",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rat-wodnego",
+      "sort_order": 13
+    },
+    {
+      "id": "cab64e05cee7",
+      "parent_id": "6f4f55ff0ac0",
+      "title": "Holowanie",
+      "type": "file",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres podstawowy > Holowanie",
+      "url": "https://www.gov.pl/attachment/a7f4973f-3712-4937-8e32-152d0286b90e",
+      "extension": "mp4",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rat-wodnego",
+      "sort_order": 14
+    },
+    {
+      "id": "727d88c5a250",
+      "parent_id": "6f4f55ff0ac0",
+      "title": "Klarowanie i buchtowanie liny",
+      "type": "file",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres podstawowy > Klarowanie i buchtowanie liny",
+      "url": "https://www.gov.pl/attachment/ff4e37bd-45fb-4d61-86e8-11420e56bc5b",
+      "extension": "mp4",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rat-wodnego",
+      "sort_order": 15
+    },
+    {
+      "id": "1d6544ec3e27",
+      "parent_id": "6f4f55ff0ac0",
+      "title": "KPP",
+      "type": "file",
+      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres podstawowy > KPP",
+      "url": "https://www.gov.pl/attachment/e5988aa6-9937-44ea-bfb6-430d4fd368a8",
+      "extension": "mp4",
+      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rat-wodnego",
+      "sort_order": 16
     },
     {
       "id": "c080fba77ecd",
@@ -6644,853 +7513,6 @@
       "sort_order": 26
     },
     {
-      "id": "fbd8b351071e",
-      "parent_id": "c42fc9b89c1d",
-      "title": "Zasad organizacji ratownictwa wodno-nurkowego w ksrg​_2026",
-      "type": "file",
-      "path": "Ratownictwo wodne > Zasady i inne dokumenty > Zasad organizacji ratownictwa wodno-nurkowego w ksrg​_2026",
-      "url": "https://www.gov.pl/attachment/3e623c2c-c0bb-44e5-8e18-4e50f373339b",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-wodne",
-      "sort_order": 1
-    },
-    {
-      "id": "b78fb27d186e",
-      "parent_id": "c42fc9b89c1d",
-      "title": "Zasady organizacji ratownictwa wodnego w krajowym systemie ratowniczo-gaśniczym​_2020 - archiwalne",
-      "type": "file",
-      "path": "Ratownictwo wodne > Zasady i inne dokumenty > Zasady organizacji ratownictwa wodnego w krajowym systemie ratowniczo-gaśniczym​_2020 - archiwalne",
-      "url": "https://www.gov.pl/attachment/69c3487f-b8e8-44f1-a380-a9221fd57198",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-wodne",
-      "sort_order": 2
-    },
-    {
-      "id": "6f0cdde3f87f",
-      "parent_id": "c42fc9b89c1d",
-      "title": "Zasady konfiguracji sprzętu nurka SGRW-N",
-      "type": "file",
-      "path": "Ratownictwo wodne > Zasady i inne dokumenty > Zasady konfiguracji sprzętu nurka SGRW-N",
-      "url": "https://www.gov.pl/attachment/d5eac985-0c29-4de7-8056-ebab6eb9ee49",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-wodne",
-      "sort_order": 3
-    },
-    {
-      "id": "82a93d65148b",
-      "parent_id": "c42fc9b89c1d",
-      "title": "WNIOSEK - nadanie kwalifikacji młodszego nurka uprawniających do wykonywania prac podwodnych",
-      "type": "file",
-      "path": "Ratownictwo wodne > Zasady i inne dokumenty > WNIOSEK - nadanie kwalifikacji młodszego nurka uprawniających do wykonywania prac podwodnych",
-      "url": "https://www.gov.pl/attachment/7434f656-3f9e-4fb5-ba67-70bc12dda658",
-      "extension": "doc",
-      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-wodne",
-      "sort_order": 4
-    },
-    {
-      "id": "3842f7dcd90d",
-      "parent_id": "c42fc9b89c1d",
-      "title": "WNIOSEK - nadanie kwalifikacji nurka uprawniających do wykonywania prac podwodnych",
-      "type": "file",
-      "path": "Ratownictwo wodne > Zasady i inne dokumenty > WNIOSEK - nadanie kwalifikacji nurka uprawniających do wykonywania prac podwodnych",
-      "url": "https://www.gov.pl/attachment/112cd705-4e6d-4151-bd9b-33011ec8ff36",
-      "extension": "doc",
-      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-wodne",
-      "sort_order": 5
-    },
-    {
-      "id": "42cf52f8d626",
-      "parent_id": "c42fc9b89c1d",
-      "title": "WNIOSEK - nadanie kwalifikacji nurka instruktora uprawniających do wykonywania prac podwodnych",
-      "type": "file",
-      "path": "Ratownictwo wodne > Zasady i inne dokumenty > WNIOSEK - nadanie kwalifikacji nurka instruktora uprawniających do wykonywania prac podwodnych",
-      "url": "https://www.gov.pl/attachment/1157f906-054c-4c9b-9873-062eed62ebc0",
-      "extension": "docx",
-      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-wodne",
-      "sort_order": 6
-    },
-    {
-      "id": "d8ac05ab27b8",
-      "parent_id": "c42fc9b89c1d",
-      "title": "WNIOSEK - przedłużenie ważności nadanych kwalifikacji uprawniających do wykonywania prac podwodnych​_2026",
-      "type": "file",
-      "path": "Ratownictwo wodne > Zasady i inne dokumenty > WNIOSEK - przedłużenie ważności nadanych kwalifikacji uprawniających do wykonywania prac podwodnych​_2026",
-      "url": "https://www.gov.pl/attachment/510f3f7f-59c9-4684-9584-eadce1c740f9",
-      "extension": "doc",
-      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-wodne",
-      "sort_order": 7
-    },
-    {
-      "id": "982ec2391c22",
-      "parent_id": "c42fc9b89c1d",
-      "title": "Rozkaz Komendanta Głównego PSP w sprawie wyznaczenia nurków instruktorów PSP do kierowania szkoleniami w 2026 r.",
-      "type": "file",
-      "path": "Ratownictwo wodne > Zasady i inne dokumenty > Rozkaz Komendanta Głównego PSP w sprawie wyznaczenia nurków instruktorów PSP do kierowania szkoleniami w 2026 r.",
-      "url": "https://www.gov.pl/attachment/184e3a59-893e-43f7-affa-15a6e8937067",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/zasady-organizacji-rat-wodne",
-      "sort_order": 8
-    },
-    {
-      "id": "ec3acca2036e",
-      "parent_id": "0a7724a3be03",
-      "title": "z Przeglądu Pożarniczego:",
-      "type": "section",
-      "path": "Ratownictwo wodne > Artykuły > z Przeglądu Pożarniczego:",
-      "url": null,
-      "extension": null,
-      "source": "https://www.gov.pl/web/kgpsp/artykuly-rat-wodne",
-      "sort_order": 1
-    },
-    {
-      "id": "1afe525e9c3f",
-      "parent_id": "0a7724a3be03",
-      "title": "Na wodzie i pod wodą",
-      "type": "link",
-      "path": "Ratownictwo wodne > Artykuły > Na wodzie i pod wodą",
-      "url": "https://www.ppoz.pl/roznosci/index/Na-wodzie-i-pod-woda/idn:1184",
-      "extension": null,
-      "source": "https://www.gov.pl/web/kgpsp/artykuly-rat-wodne",
-      "sort_order": 2
-    },
-    {
-      "id": "e9332f526e1d",
-      "parent_id": "0a7724a3be03",
-      "title": "Na lodzie",
-      "type": "link",
-      "path": "Ratownictwo wodne > Artykuły > Na lodzie",
-      "url": "https://www.ppoz.pl/roznosci/index/Na-lodzie/idn:1494",
-      "extension": null,
-      "source": "https://www.gov.pl/web/kgpsp/artykuly-rat-wodne",
-      "sort_order": 3
-    },
-    {
-      "id": "548274e34c61",
-      "parent_id": "0a7724a3be03",
-      "title": "Na lodzie",
-      "type": "link",
-      "path": "Ratownictwo wodne > Artykuły > Na lodzie",
-      "url": "https://www.ppoz.pl/czytelnia/warsztat-ratownika/-Na-lodzie-cz.-2/idn:1822",
-      "extension": null,
-      "source": "https://www.gov.pl/web/kgpsp/artykuly-rat-wodne",
-      "sort_order": 4
-    },
-    {
-      "id": "a1bbd598fa90",
-      "parent_id": "0a7724a3be03",
-      "title": "Cienka niebieska linia",
-      "type": "link",
-      "path": "Ratownictwo wodne > Artykuły > Cienka niebieska linia",
-      "url": "https://www.ppoz.pl/czytelnia/ratownictwo-i-ochrona-ludnosci/Cienka-niebieska-linia/idn:648",
-      "extension": null,
-      "source": "https://www.gov.pl/web/kgpsp/artykuly-rat-wodne",
-      "sort_order": 5
-    },
-    {
-      "id": "a3a038475d44",
-      "parent_id": "0a7724a3be03",
-      "title": "Szybki nurek",
-      "type": "link",
-      "path": "Ratownictwo wodne > Artykuły > Szybki nurek",
-      "url": "https://www.ppoz.pl/czytelnia/ratownictwo-i-ochrona-ludnosci/Szybki-nurek-/idn:535",
-      "extension": null,
-      "source": "https://www.gov.pl/web/kgpsp/artykuly-rat-wodne",
-      "sort_order": 6
-    },
-    {
-      "id": "6d3fcbebcbc0",
-      "parent_id": "0a7724a3be03",
-      "title": "Sonary w akcji",
-      "type": "file",
-      "path": "Ratownictwo wodne > Artykuły > Sonary w akcji",
-      "url": "https://www.gov.pl/attachment/d4d74f42-066d-4f60-8b99-29a866373c48",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/artykuly-rat-wodne",
-      "sort_order": 7
-    },
-    {
-      "id": "3701f7d07213",
-      "parent_id": "0a7724a3be03",
-      "title": "Hipotermia",
-      "type": "file",
-      "path": "Ratownictwo wodne > Artykuły > Hipotermia",
-      "url": "https://www.gov.pl/attachment/65d7406a-a794-43b1-8ad4-77f8e0c48278",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/artykuly-rat-wodne",
-      "sort_order": 8
-    },
-    {
-      "id": "2246d3dfcd05",
-      "parent_id": "0a7724a3be03",
-      "title": "Na cienkim lodzie",
-      "type": "file",
-      "path": "Ratownictwo wodne > Artykuły > Na cienkim lodzie",
-      "url": "https://www.gov.pl/attachment/ca4a22b3-fed7-475b-80a3-a9612bfe8a56",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/artykuly-rat-wodne",
-      "sort_order": 9
-    },
-    {
-      "id": "354d0a75376c",
-      "parent_id": "0a7724a3be03",
-      "title": "Podwodne roboty",
-      "type": "file",
-      "path": "Ratownictwo wodne > Artykuły > Podwodne roboty",
-      "url": "https://www.gov.pl/attachment/e84a8ba9-f766-4d64-aa1a-fa37f26f624c",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/artykuly-rat-wodne",
-      "sort_order": 10
-    },
-    {
-      "id": "b985fc462ca5",
-      "parent_id": "0a7724a3be03",
-      "title": "Nie tylko dla nurków",
-      "type": "file",
-      "path": "Ratownictwo wodne > Artykuły > Nie tylko dla nurków",
-      "url": "https://www.gov.pl/attachment/678fa2e6-967e-4ffc-9998-0df9c03dc390",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/artykuly-rat-wodne",
-      "sort_order": 11
-    },
-    {
-      "id": "d570f07263f1",
-      "parent_id": "25e74c291db0",
-      "title": "Zakres podstawowy:",
-      "type": "section",
-      "path": "Ratownictwo wodne > Programy szkolenia > Zakres podstawowy:",
-      "url": null,
-      "extension": null,
-      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rat-wodnego",
-      "sort_order": 1
-    },
-    {
-      "id": "ea1ea1794e27",
-      "parent_id": "25e74c291db0",
-      "title": "Program szkolenia doskonalącego z ratownictwa na obszarach wodnych realizowanego przez ksrg w zakresie podstawowym",
-      "type": "file",
-      "path": "Ratownictwo wodne > Programy szkolenia > Program szkolenia doskonalącego z ratownictwa na obszarach wodnych realizowanego przez ksrg w zakresie podstawowym",
-      "url": "https://www.gov.pl/attachment/9b1b2467-dd64-4bea-a42b-49c32bfde966",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rat-wodnego",
-      "sort_order": 2
-    },
-    {
-      "id": "7b84b0b4287b",
-      "parent_id": "25e74c291db0",
-      "title": "Program szkolenia doskonalącego z ratownictwa na obszarach wodnych realizowanego przez ksrg w zakresie podstawowym​_ujednolicony",
-      "type": "file",
-      "path": "Ratownictwo wodne > Programy szkolenia > Program szkolenia doskonalącego z ratownictwa na obszarach wodnych realizowanego przez ksrg w zakresie podstawowym​_ujednolicony",
-      "url": "https://www.gov.pl/attachment/ad99de61-5a1b-4bd1-94af-be224fd6099b",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rat-wodnego",
-      "sort_order": 3
-    },
-    {
-      "id": "3f399bd12966",
-      "parent_id": "25e74c291db0",
-      "title": "Program szkolenia doskonalącego w zakresie ratownictwa lodowego",
-      "type": "file",
-      "path": "Ratownictwo wodne > Programy szkolenia > Program szkolenia doskonalącego w zakresie ratownictwa lodowego",
-      "url": "https://www.gov.pl/attachment/0c2ed88d-df79-4a36-a350-0754299a3c88",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rat-wodnego",
-      "sort_order": 4
-    },
-    {
-      "id": "919c09e2f084",
-      "parent_id": "25e74c291db0",
-      "title": "Program szkolenia doskonalącego w zakresie ratownictwa lodowego​_ujednolicony",
-      "type": "file",
-      "path": "Ratownictwo wodne > Programy szkolenia > Program szkolenia doskonalącego w zakresie ratownictwa lodowego​_ujednolicony",
-      "url": "https://www.gov.pl/attachment/69691cac-3330-4a3a-859b-0a3d7b170895",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rat-wodnego",
-      "sort_order": 5
-    },
-    {
-      "id": "ce73e5551a23",
-      "parent_id": "25e74c291db0",
-      "title": "Program szkolenia z zakresu ratownictwa na wodach szybkopłynących",
-      "type": "file",
-      "path": "Ratownictwo wodne > Programy szkolenia > Program szkolenia z zakresu ratownictwa na wodach szybkopłynących",
-      "url": "https://www.gov.pl/attachment/67da65ad-82f6-4088-b603-d558a0ed6bc4",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rat-wodnego",
-      "sort_order": 6
-    },
-    {
-      "id": "dc5ee798df37",
-      "parent_id": "25e74c291db0",
-      "title": "Program szkolenia z zakresu ratownictwa na wodach szybkopłynących​_ujednolicenie",
-      "type": "file",
-      "path": "Ratownictwo wodne > Programy szkolenia > Program szkolenia z zakresu ratownictwa na wodach szybkopłynących​_ujednolicenie",
-      "url": "https://www.gov.pl/attachment/b6f7237c-836f-4a99-b9e2-44f163e923f5",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rat-wodnego",
-      "sort_order": 7
-    },
-    {
-      "id": "32e17601d14f",
-      "parent_id": "25e74c291db0",
-      "title": "Zakres specjalistyczny:",
-      "type": "section",
-      "path": "Ratownictwo wodne > Programy szkolenia > Zakres specjalistyczny:",
-      "url": null,
-      "extension": null,
-      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rat-wodnego",
-      "sort_order": 8
-    },
-    {
-      "id": "5313f8d82f38",
-      "parent_id": "25e74c291db0",
-      "title": "Program szkolenia specjalistycznego w zakresie młodszego nurka",
-      "type": "file",
-      "path": "Ratownictwo wodne > Programy szkolenia > Program szkolenia specjalistycznego w zakresie młodszego nurka",
-      "url": "https://www.gov.pl/attachment/eba04aad-19dd-45e9-b420-a44668b024bd",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rat-wodnego",
-      "sort_order": 9
-    },
-    {
-      "id": "5bc8962dc126",
-      "parent_id": "25e74c291db0",
-      "title": "Program szkolenia specjalistycznego w zakresie młodszego nurka​_ujednolicenie",
-      "type": "file",
-      "path": "Ratownictwo wodne > Programy szkolenia > Program szkolenia specjalistycznego w zakresie młodszego nurka​_ujednolicenie",
-      "url": "https://www.gov.pl/attachment/d75d8945-4ac4-467f-9a4b-6b146d367c78",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rat-wodnego",
-      "sort_order": 10
-    },
-    {
-      "id": "ce74ad0dc76f",
-      "parent_id": "25e74c291db0",
-      "title": "Program szkolenia specjalistycznego w zakresie nurka",
-      "type": "file",
-      "path": "Ratownictwo wodne > Programy szkolenia > Program szkolenia specjalistycznego w zakresie nurka",
-      "url": "https://www.gov.pl/attachment/d9b23eb0-5b38-4290-8098-7de94eb728dc",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rat-wodnego",
-      "sort_order": 11
-    },
-    {
-      "id": "88273fbed1fd",
-      "parent_id": "25e74c291db0",
-      "title": "Program szkolenia specjalistycznego w zakresie nurka​_ujednolicenie",
-      "type": "file",
-      "path": "Ratownictwo wodne > Programy szkolenia > Program szkolenia specjalistycznego w zakresie nurka​_ujednolicenie",
-      "url": "https://www.gov.pl/attachment/a7d9cd43-d617-4b8e-a487-75a730c22bd9",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rat-wodnego",
-      "sort_order": 12
-    },
-    {
-      "id": "5af6d4617bfd",
-      "parent_id": "25e74c291db0",
-      "title": "Program szkolenia specjalistycznego dla nurków kierujących pracami podwodnymi",
-      "type": "file",
-      "path": "Ratownictwo wodne > Programy szkolenia > Program szkolenia specjalistycznego dla nurków kierujących pracami podwodnymi",
-      "url": "https://www.gov.pl/attachment/d91dc10a-727f-4449-b360-0d7358a9cbb8",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rat-wodnego",
-      "sort_order": 13
-    },
-    {
-      "id": "0123a45462bc",
-      "parent_id": "25e74c291db0",
-      "title": "Program szkolenia specjalistycznego dla nurków kierujących pracami podwodnymi​_ujednolicenie",
-      "type": "file",
-      "path": "Ratownictwo wodne > Programy szkolenia > Program szkolenia specjalistycznego dla nurków kierujących pracami podwodnymi​_ujednolicenie",
-      "url": "https://www.gov.pl/attachment/363900e8-8959-432b-b4c1-cc033e426ce4",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rat-wodnego",
-      "sort_order": 14
-    },
-    {
-      "id": "eeaa67cc2109",
-      "parent_id": "25e74c291db0",
-      "title": "Program szkolenia z zakresu obsługi sonarów do celów poszukiwawczych",
-      "type": "file",
-      "path": "Ratownictwo wodne > Programy szkolenia > Program szkolenia z zakresu obsługi sonarów do celów poszukiwawczych",
-      "url": "https://www.gov.pl/attachment/7862acb1-b413-431f-ac7e-d50c87adab72",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rat-wodnego",
-      "sort_order": 15
-    },
-    {
-      "id": "53af9420e923",
-      "parent_id": "25e74c291db0",
-      "title": "Program szkolenia z zakresu obsługi sonarów do celów poszukiwawczych​_ujednolicenie",
-      "type": "file",
-      "path": "Ratownictwo wodne > Programy szkolenia > Program szkolenia z zakresu obsługi sonarów do celów poszukiwawczych​_ujednolicenie",
-      "url": "https://www.gov.pl/attachment/eb698a2a-cb5b-4737-a330-a3c0e425ddeb",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rat-wodnego",
-      "sort_order": 16
-    },
-    {
-      "id": "56e535af14c0",
-      "parent_id": "25e74c291db0",
-      "title": "Program szkolenia specjalistycznego z zakresu nurkowania podlodowego",
-      "type": "file",
-      "path": "Ratownictwo wodne > Programy szkolenia > Program szkolenia specjalistycznego z zakresu nurkowania podlodowego",
-      "url": "https://www.gov.pl/attachment/bab31d26-d6c5-45ce-8869-e87fac29c6f4",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rat-wodnego",
-      "sort_order": 17
-    },
-    {
-      "id": "bc62afe8162e",
-      "parent_id": "25e74c291db0",
-      "title": "Program szkolenia specjalistycznego w zakresie nurkowania podlodowego​_ujednolicenie",
-      "type": "file",
-      "path": "Ratownictwo wodne > Programy szkolenia > Program szkolenia specjalistycznego w zakresie nurkowania podlodowego​_ujednolicenie",
-      "url": "https://www.gov.pl/attachment/65d4b41c-a1dc-44ee-b19f-420875373978",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/programy-szkolenia-rat-wodnego",
-      "sort_order": 18
-    },
-    {
-      "id": "59cf44356f55",
-      "parent_id": "6f4f55ff0ac0",
-      "title": "Skrypty",
-      "type": "section",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres podstawowy > Skrypty",
-      "url": null,
-      "extension": null,
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rat-wodnego",
-      "sort_order": 1
-    },
-    {
-      "id": "0ce92e9b6d79",
-      "parent_id": "6f4f55ff0ac0",
-      "title": "Skrypt do szkolenia z zakresu ratownictwa na obszarach wodnych realizowanego przez ksrg w zakresie podstawowym",
-      "type": "file",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres podstawowy > Skrypt do szkolenia z zakresu ratownictwa na obszarach wodnych realizowanego przez ksrg w zakresie podstawowym",
-      "url": "https://www.gov.pl/attachment/bc493a49-cfce-4795-b1da-815e0a5a6f03",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rat-wodnego",
-      "sort_order": 2
-    },
-    {
-      "id": "70d69f96e73e",
-      "parent_id": "6f4f55ff0ac0",
-      "title": "Skrypt do szkolenia z zakresu ratownictwa na obszarach wodnych realizowanego przez ksrg w zakresie podstawowym. Działania na lodzie",
-      "type": "file",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres podstawowy > Skrypt do szkolenia z zakresu ratownictwa na obszarach wodnych realizowanego przez ksrg w zakresie podstawowym. Działania na lodzie",
-      "url": "https://www.gov.pl/attachment/4e75ed5a-8e32-40a1-92a8-e933d06f7658",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rat-wodnego",
-      "sort_order": 3
-    },
-    {
-      "id": "0df2aea0d264",
-      "parent_id": "6f4f55ff0ac0",
-      "title": "Zintegrowana Platforma Edukacyjna MEN",
-      "type": "section",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres podstawowy > Zintegrowana Platforma Edukacyjna MEN",
-      "url": null,
-      "extension": null,
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rat-wodnego",
-      "sort_order": 4
-    },
-    {
-      "id": "dd5e1815a715",
-      "parent_id": "6f4f55ff0ac0",
-      "title": "https://zpe.gov.pl/b/usuwanie-rozlewow-olejowych-na-wodach-powierzchniowych/PymgGvU6C",
-      "type": "link",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres podstawowy > https://zpe.gov.pl/b/usuwanie-rozlewow-olejowych-na-wodach-powierzchniowych/PymgGvU6C",
-      "url": "https://zpe.gov.pl/b/usuwanie-rozlewow-olejowych-na-wodach-powierzchniowych/PymgGvU6C",
-      "extension": null,
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rat-wodnego",
-      "sort_order": 5
-    },
-    {
-      "id": "1a094e7c8953",
-      "parent_id": "6f4f55ff0ac0",
-      "title": "Filmy",
-      "type": "section",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres podstawowy > Filmy",
-      "url": null,
-      "extension": null,
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rat-wodnego",
-      "sort_order": 6
-    },
-    {
-      "id": "c9f38ba00965",
-      "parent_id": "6f4f55ff0ac0",
-      "title": "Zakładanie suchego skafandra",
-      "type": "file",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres podstawowy > Zakładanie suchego skafandra",
-      "url": "https://www.gov.pl/attachment/42db26ab-6206-4cbe-9c0a-2f8143405357",
-      "extension": "mp4",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rat-wodnego",
-      "sort_order": 7
-    },
-    {
-      "id": "833ab8be1541",
-      "parent_id": "6f4f55ff0ac0",
-      "title": "Skoki",
-      "type": "file",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres podstawowy > Skoki",
-      "url": "https://www.gov.pl/attachment/81d233a0-1832-4105-9c2f-41cc0d8ce8a3",
-      "extension": "mp4",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rat-wodnego",
-      "sort_order": 8
-    },
-    {
-      "id": "e55bd9895c0a",
-      "parent_id": "6f4f55ff0ac0",
-      "title": "Akcja - przytomny agresywny i nieprzytomny - węgorz",
-      "type": "file",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres podstawowy > Akcja - przytomny agresywny i nieprzytomny - węgorz",
-      "url": "https://www.gov.pl/attachment/e6b9dcc7-428f-407b-a9cc-d7120fb03382",
-      "extension": "mp4",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rat-wodnego",
-      "sort_order": 9
-    },
-    {
-      "id": "bf5bff778894",
-      "parent_id": "6f4f55ff0ac0",
-      "title": "Akcja - przytomny i nieprzytomny - sanie lodowe",
-      "type": "file",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres podstawowy > Akcja - przytomny i nieprzytomny - sanie lodowe",
-      "url": "https://www.gov.pl/attachment/600beecd-e701-4eee-8b5e-fcaee4c9859c",
-      "extension": "mp4",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rat-wodnego",
-      "sort_order": 10
-    },
-    {
-      "id": "d3cc7e1581d4",
-      "parent_id": "6f4f55ff0ac0",
-      "title": "Akcja - wywrócona łódka",
-      "type": "file",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres podstawowy > Akcja - wywrócona łódka",
-      "url": "https://www.gov.pl/attachment/a0177771-d538-45a5-a892-dd7ed15c9a08",
-      "extension": "mp4",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rat-wodnego",
-      "sort_order": 11
-    },
-    {
-      "id": "663ac646c6c9",
-      "parent_id": "6f4f55ff0ac0",
-      "title": "Rzuty - rzutką i kołem ratunkowym",
-      "type": "file",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres podstawowy > Rzuty - rzutką i kołem ratunkowym",
-      "url": "https://www.gov.pl/attachment/bf86450a-36b1-4179-97eb-43e2ecd99128",
-      "extension": "mp4",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rat-wodnego",
-      "sort_order": 12
-    },
-    {
-      "id": "1de24b6e0f3b",
-      "parent_id": "6f4f55ff0ac0",
-      "title": "Akcja - trap z węgprzem - przytomny z przodu i boku",
-      "type": "file",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres podstawowy > Akcja - trap z węgprzem - przytomny z przodu i boku",
-      "url": "https://www.gov.pl/attachment/e8b3afcb-50ea-4097-adf5-c3fd6b389fcf",
-      "extension": "mp4",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rat-wodnego",
-      "sort_order": 13
-    },
-    {
-      "id": "cab64e05cee7",
-      "parent_id": "6f4f55ff0ac0",
-      "title": "Holowanie",
-      "type": "file",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres podstawowy > Holowanie",
-      "url": "https://www.gov.pl/attachment/a7f4973f-3712-4937-8e32-152d0286b90e",
-      "extension": "mp4",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rat-wodnego",
-      "sort_order": 14
-    },
-    {
-      "id": "727d88c5a250",
-      "parent_id": "6f4f55ff0ac0",
-      "title": "Klarowanie i buchtowanie liny",
-      "type": "file",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres podstawowy > Klarowanie i buchtowanie liny",
-      "url": "https://www.gov.pl/attachment/ff4e37bd-45fb-4d61-86e8-11420e56bc5b",
-      "extension": "mp4",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rat-wodnego",
-      "sort_order": 15
-    },
-    {
-      "id": "1d6544ec3e27",
-      "parent_id": "6f4f55ff0ac0",
-      "title": "KPP",
-      "type": "file",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres podstawowy > KPP",
-      "url": "https://www.gov.pl/attachment/e5988aa6-9937-44ea-bfb6-430d4fd368a8",
-      "extension": "mp4",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-rat-wodnego",
-      "sort_order": 16
-    },
-    {
-      "id": "fb4930675a4a",
-      "parent_id": "6050056137a3",
-      "title": "Wstęp do skryptu do szkolenia młodszego nurka",
-      "type": "file",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Wstęp do skryptu do szkolenia młodszego nurka",
-      "url": "https://www.gov.pl/attachment/ac8ab8de-532b-4391-bc97-391b052ec1bb",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
-      "sort_order": 1
-    },
-    {
-      "id": "d5efdf6c7d75",
-      "parent_id": "6050056137a3",
-      "title": "Uregulowania prawne w zakresie prac podwodnych",
-      "type": "file",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Uregulowania prawne w zakresie prac podwodnych",
-      "url": "https://www.gov.pl/attachment/1d6797f2-d5bd-4be7-85bd-956dc3fc7221",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
-      "sort_order": 2
-    },
-    {
-      "id": "77e699a5f958",
-      "parent_id": "6050056137a3",
-      "title": "Organizacja SGRWW-N",
-      "type": "file",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Organizacja SGRWW-N",
-      "url": "https://www.gov.pl/attachment/7a1a7044-d1a6-4fec-8f5f-8c4ef288e196",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
-      "sort_order": 3
-    },
-    {
-      "id": "87d09ecd140d",
-      "parent_id": "6050056137a3",
-      "title": "Bezpieczeństwo i higiena pracy w zakresie prac podwodnych",
-      "type": "file",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Bezpieczeństwo i higiena pracy w zakresie prac podwodnych",
-      "url": "https://www.gov.pl/attachment/2a3da802-ca43-486d-829b-19caba5498cd",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
-      "sort_order": 4
-    },
-    {
-      "id": "3db25a08c6ae",
-      "parent_id": "6050056137a3",
-      "title": "Medyczne aspekty nurkowania",
-      "type": "file",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Medyczne aspekty nurkowania",
-      "url": "https://www.gov.pl/attachment/8c403665-32ad-46ff-ba30-4cf216ba571e",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
-      "sort_order": 5
-    },
-    {
-      "id": "c55ba804cf14",
-      "parent_id": "6050056137a3",
-      "title": "Podstawy fizyki i hydrologii",
-      "type": "file",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Podstawy fizyki i hydrologii",
-      "url": "https://www.gov.pl/attachment/d0e57bd8-5d1d-47ea-ab2c-cd90e61e9d88",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
-      "sort_order": 6
-    },
-    {
-      "id": "719daa0eedde",
-      "parent_id": "6050056137a3",
-      "title": "Sprzęt nurkowy i urządzenia techniczne",
-      "type": "file",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Sprzęt nurkowy i urządzenia techniczne",
-      "url": "https://www.gov.pl/attachment/f6c97967-d037-4c6b-8400-6858d842bc3d",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
-      "sort_order": 7
-    },
-    {
-      "id": "e5853afc9cd2",
-      "parent_id": "6050056137a3",
-      "title": "Techniki nurkowania",
-      "type": "file",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Techniki nurkowania",
-      "url": "https://www.gov.pl/attachment/217e8b0e-a6a6-4204-837c-1b97bb52f553",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
-      "sort_order": 8
-    },
-    {
-      "id": "16581e10a19f",
-      "parent_id": "6050056137a3",
-      "title": "Ratowanie życia, zdrowia, mienia na obszarach wodnych",
-      "type": "file",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Ratowanie życia, zdrowia, mienia na obszarach wodnych",
-      "url": "https://www.gov.pl/attachment/4e3a356e-2bb3-400e-b7a3-8716f1dbbd04",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
-      "sort_order": 9
-    },
-    {
-      "id": "1a4386867965",
-      "parent_id": "6050056137a3",
-      "title": "Technologia wykonywania prac podwodnych",
-      "type": "file",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Technologia wykonywania prac podwodnych",
-      "url": "https://www.gov.pl/attachment/232c6e1e-d1de-4880-a5ef-beb2376d1dab",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
-      "sort_order": 10
-    },
-    {
-      "id": "221f289263c4",
-      "parent_id": "6050056137a3",
-      "title": "Prace bosmańskie",
-      "type": "file",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Prace bosmańskie",
-      "url": "https://www.gov.pl/attachment/69b38ee5-fc1f-4d30-8631-4c6314a5c27c",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
-      "sort_order": 11
-    },
-    {
-      "id": "2e247623b285",
-      "parent_id": "6050056137a3",
-      "title": "Planowanie nurkowania i zabezpieczenie logistyczne prac podwodnych",
-      "type": "file",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Planowanie nurkowania i zabezpieczenie logistyczne prac podwodnych",
-      "url": "https://www.gov.pl/attachment/a51881dd-7383-4b3f-8767-b88f1a88c747",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
-      "sort_order": 12
-    },
-    {
-      "id": "b00280694b0e",
-      "parent_id": "6050056137a3",
-      "title": "Literatura. Akty prawne. Strony www",
-      "type": "file",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Literatura. Akty prawne. Strony www",
-      "url": "https://www.gov.pl/attachment/49ff0128-7e51-4049-87ff-071800376eab",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
-      "sort_order": 13
-    },
-    {
-      "id": "e0814b6bd845",
-      "parent_id": "6050056137a3",
-      "title": "Uregulowania prawne w zakresie prac podwodnych",
-      "type": "file",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Uregulowania prawne w zakresie prac podwodnych",
-      "url": "https://www.gov.pl/attachment/9dd1c1a5-ae6d-45ba-90a5-34dff41dfa0c",
-      "extension": "pptx",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
-      "sort_order": 14
-    },
-    {
-      "id": "2f9ff24c05e3",
-      "parent_id": "6050056137a3",
-      "title": "Bezpieczeństwo i higiena pracy",
-      "type": "file",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Bezpieczeństwo i higiena pracy",
-      "url": "https://www.gov.pl/attachment/4ff2c229-2ebe-4d91-beb6-9a03dee74c19",
-      "extension": "pptx",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
-      "sort_order": 15
-    },
-    {
-      "id": "f99f2fcb2ae8",
-      "parent_id": "6050056137a3",
-      "title": "Medyczne aspekty w nurkowaniu",
-      "type": "file",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Medyczne aspekty w nurkowaniu",
-      "url": "https://www.gov.pl/attachment/940d9d16-0b16-4a8a-b1b2-0d3fb2d4e783",
-      "extension": "pptx",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
-      "sort_order": 16
-    },
-    {
-      "id": "6d00ae89f967",
-      "parent_id": "6050056137a3",
-      "title": "Podstawy fizyki i hydrologii",
-      "type": "file",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Podstawy fizyki i hydrologii",
-      "url": "https://www.gov.pl/attachment/128cc8d3-99a1-4596-a74b-074041394fdc",
-      "extension": "pptx",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
-      "sort_order": 17
-    },
-    {
-      "id": "5229ff2ba657",
-      "parent_id": "6050056137a3",
-      "title": "Sprzęt nurkowy i urządzenia techniczne",
-      "type": "file",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Sprzęt nurkowy i urządzenia techniczne",
-      "url": "https://www.gov.pl/attachment/112008c7-1474-465d-b6ea-920a24df0f0b",
-      "extension": "pptx",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
-      "sort_order": 18
-    },
-    {
-      "id": "b6567b304d2c",
-      "parent_id": "6050056137a3",
-      "title": "Techniki nurkowania",
-      "type": "file",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Techniki nurkowania",
-      "url": "https://www.gov.pl/attachment/2f1963d8-401c-45d5-ba0b-335082e62997",
-      "extension": "pptx",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
-      "sort_order": 19
-    },
-    {
-      "id": "bd333a9596f1",
-      "parent_id": "6050056137a3",
-      "title": "Ratowanie życia, zdrowia i mienia na obszarach wodnych",
-      "type": "file",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Ratowanie życia, zdrowia i mienia na obszarach wodnych",
-      "url": "https://www.gov.pl/attachment/8b6411f7-096a-42df-a73b-24a15ef32b9b",
-      "extension": "pptx",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
-      "sort_order": 20
-    },
-    {
-      "id": "3090fa14f30b",
-      "parent_id": "6050056137a3",
-      "title": "Technologia wykonywania prac podwodnych",
-      "type": "file",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Technologia wykonywania prac podwodnych",
-      "url": "https://www.gov.pl/attachment/d1351b95-c60d-4b75-9eba-34f4c94dfbcd",
-      "extension": "pptx",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
-      "sort_order": 21
-    },
-    {
-      "id": "639139559d02",
-      "parent_id": "6050056137a3",
-      "title": "Prace bosmańskie",
-      "type": "file",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Prace bosmańskie",
-      "url": "https://www.gov.pl/attachment/4c9b351d-9d27-4c18-9736-5298aca77b4c",
-      "extension": "pptx",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
-      "sort_order": 22
-    },
-    {
-      "id": "6f95010fcd9a",
-      "parent_id": "6050056137a3",
-      "title": "Planowanie nurkowania i zabezpieczenie logistyczne prac nurkowych",
-      "type": "file",
-      "path": "Ratownictwo wodne > Materiały dydaktyczne - zakres specjalistyczny > Planowanie nurkowania i zabezpieczenie logistyczne prac nurkowych",
-      "url": "https://www.gov.pl/attachment/28fc055f-1319-4030-b5b6-a9eecf17293a",
-      "extension": "pptx",
-      "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne---zakres-specjalistyczny",
-      "sort_order": 23
-    },
-    {
-      "id": "bf270cde14c7",
-      "parent_id": "c7d6f748c1e1",
-      "title": "Porozumienie w sprawie zasad współdziałania Lotniczego Pogotowia Ratunkowego z jednostkami ochrony przeciwpożarowej krajowego systemu ratowniczo-gaśniczego",
-      "type": "file",
-      "path": "Lotnicze Pogotowie Ratunkowe > Dokumenty > Porozumienie w sprawie zasad współdziałania Lotniczego Pogotowia Ratunkowego z jednostkami ochrony przeciwpożarowej krajowego systemu ratowniczo-gaśniczego",
-      "url": "https://www.gov.pl/attachment/9825dac9-75d0-4c0a-adf5-fd359db50b49",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/dokumenty-lpr",
-      "sort_order": 1
-    },
-    {
       "id": "83080b8da157",
       "parent_id": "f83fd5f52ed5",
       "title": "Program szkolenia instruktorów PSP z zakresu współdziałania z Lotniczym Pogotowiem Ratunkowym",
@@ -7513,6 +7535,17 @@
       "sort_order": 2
     },
     {
+      "id": "bf270cde14c7",
+      "parent_id": "c7d6f748c1e1",
+      "title": "Porozumienie w sprawie zasad współdziałania Lotniczego Pogotowia Ratunkowego z jednostkami ochrony przeciwpożarowej krajowego systemu ratowniczo-gaśniczego",
+      "type": "file",
+      "path": "Lotnicze Pogotowie Ratunkowe > Dokumenty > Porozumienie w sprawie zasad współdziałania Lotniczego Pogotowia Ratunkowego z jednostkami ochrony przeciwpożarowej krajowego systemu ratowniczo-gaśniczego",
+      "url": "https://www.gov.pl/attachment/9825dac9-75d0-4c0a-adf5-fd359db50b49",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/dokumenty-lpr",
+      "sort_order": 1
+    },
+    {
       "id": "6a2aa68b135c",
       "parent_id": "7fb8da125c87",
       "title": "Baza zadań",
@@ -7533,6 +7566,204 @@
       "extension": null,
       "source": "https://www.gov.pl/web/kgpsp/materialy-dydaktyczne-lpr",
       "sort_order": 2
+    },
+    {
+      "id": "e2321a537c91",
+      "parent_id": "7b1d60b95685",
+      "title": "Rola mediów w promocji zdrowia psychicznego i w zapobieganiu samobójstwom:",
+      "type": "section",
+      "path": "Psychoedukacja > Profilaktyka samobójstw - pomoc w kryzysie samobójczym > Rola mediów w promocji zdrowia psychicznego i w zapobieganiu samobójstwom:",
+      "url": null,
+      "extension": null,
+      "source": "https://www.gov.pl/web/kgpsp/profilaktyka",
+      "sort_order": 1
+    },
+    {
+      "id": "80be774c07a0",
+      "parent_id": "7b1d60b95685",
+      "title": "Poradnik dla pracowników mediów",
+      "type": "link",
+      "path": "Psychoedukacja > Profilaktyka samobójstw - pomoc w kryzysie samobójczym > Poradnik dla pracowników mediów",
+      "url": "http://suicydologia.org/wp-content/uploads/2016/09/Guidelines-People-talking-to-media-about-suicide-PL-1.pdf",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/profilaktyka",
+      "sort_order": 2
+    },
+    {
+      "id": "0972cc92b192",
+      "parent_id": "7b1d60b95685",
+      "title": "Poradnik dla osób wypowiadających się dla mediów",
+      "type": "link",
+      "path": "Psychoedukacja > Profilaktyka samobójstw - pomoc w kryzysie samobójczym > Poradnik dla osób wypowiadających się dla mediów",
+      "url": "http://suicydologia.org/wp-content/uploads/2016/09/Guidelines-for-media-professionals-on-suicide-PL-2.pdf",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/profilaktyka",
+      "sort_order": 3
+    },
+    {
+      "id": "3a0220b2e872",
+      "parent_id": "7b1d60b95685",
+      "title": "Kontakt z osobą podejmującą próbę samobójczą​_standard postępowania",
+      "type": "file",
+      "path": "Psychoedukacja > Profilaktyka samobójstw - pomoc w kryzysie samobójczym > Kontakt z osobą podejmującą próbę samobójczą​_standard postępowania",
+      "url": "https://www.gov.pl/attachment/32ad5a95-6b88-4c42-8920-81c5a067fa4c",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/profilaktyka",
+      "sort_order": 4
+    },
+    {
+      "id": "d4491afad4bb",
+      "parent_id": "7b1d60b95685",
+      "title": "Kontakt z osobami w kryzysie​_standardy postępowania",
+      "type": "file",
+      "path": "Psychoedukacja > Profilaktyka samobójstw - pomoc w kryzysie samobójczym > Kontakt z osobami w kryzysie​_standardy postępowania",
+      "url": "https://www.gov.pl/attachment/7fd0d439-d4ec-456c-8574-ac9ad1449a0c",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/profilaktyka",
+      "sort_order": 5
+    },
+    {
+      "id": "3ea20265edc8",
+      "parent_id": "7b1d60b95685",
+      "title": "Kontakt z osobami w kryzysie​_materiał szkoleniowy",
+      "type": "file",
+      "path": "Psychoedukacja > Profilaktyka samobójstw - pomoc w kryzysie samobójczym > Kontakt z osobami w kryzysie​_materiał szkoleniowy",
+      "url": "https://www.gov.pl/attachment/3ad4731b-be94-403e-96c7-d63c92fb9c88",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/profilaktyka",
+      "sort_order": 6
+    },
+    {
+      "id": "6aec602c2c9b",
+      "parent_id": "51cf9d74b185",
+      "title": "Moduł - Wysłużeni. Przyczynu, objawy, konsekwencje i profilaktyka wypalenia zawodowego",
+      "type": "file",
+      "path": "Psychoedukacja > Moduły szkoleniowe > Moduł - Wysłużeni. Przyczynu, objawy, konsekwencje i profilaktyka wypalenia zawodowego",
+      "url": "https://www.gov.pl/attachment/d86354e8-fb0b-4a7f-a237-9a4a3bf8654a",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/programy-psyche",
+      "sort_order": 1
+    },
+    {
+      "id": "dea41abcc745",
+      "parent_id": "51cf9d74b185",
+      "title": "Moduł - Udzielanie wsparcia psychicznego na miejscu zdarzenia",
+      "type": "file",
+      "path": "Psychoedukacja > Moduły szkoleniowe > Moduł - Udzielanie wsparcia psychicznego na miejscu zdarzenia",
+      "url": "https://www.gov.pl/attachment/5eb79982-7706-4e50-bb53-d54b67bc9b26",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/programy-psyche",
+      "sort_order": 2
+    },
+    {
+      "id": "12cfdb048a44",
+      "parent_id": "51cf9d74b185",
+      "title": "Moduł - Stres: efektywne sposoby radzenie sobie ze stresem",
+      "type": "file",
+      "path": "Psychoedukacja > Moduły szkoleniowe > Moduł - Stres: efektywne sposoby radzenie sobie ze stresem",
+      "url": "https://www.gov.pl/attachment/617f86a7-4883-416e-91f9-bd4b212a4845",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/programy-psyche",
+      "sort_order": 3
+    },
+    {
+      "id": "35da70eadb18",
+      "parent_id": "51cf9d74b185",
+      "title": "Moduł - Stres traumatyczny w zawodzie strażaka PSP",
+      "type": "file",
+      "path": "Psychoedukacja > Moduły szkoleniowe > Moduł - Stres traumatyczny w zawodzie strażaka PSP",
+      "url": "https://www.gov.pl/attachment/6a3466ab-63f9-4858-be8e-2fba8f6c6102",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/programy-psyche",
+      "sort_order": 4
+    },
+    {
+      "id": "96016504f91e",
+      "parent_id": "51cf9d74b185",
+      "title": "Moduł - Przemoc w rodzinie",
+      "type": "file",
+      "path": "Psychoedukacja > Moduły szkoleniowe > Moduł - Przemoc w rodzinie",
+      "url": "https://www.gov.pl/attachment/24a105b9-74d2-485b-a97f-25a3f9cb64d6",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/programy-psyche",
+      "sort_order": 5
+    },
+    {
+      "id": "032d7ca88402",
+      "parent_id": "51cf9d74b185",
+      "title": "Moduł - Profilaktyka uzależnień",
+      "type": "file",
+      "path": "Psychoedukacja > Moduły szkoleniowe > Moduł - Profilaktyka uzależnień",
+      "url": "https://www.gov.pl/attachment/0537f98b-50fc-400a-8dd2-d7cb6ff3ce94",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/programy-psyche",
+      "sort_order": 6
+    },
+    {
+      "id": "84de73c5a33c",
+      "parent_id": "51cf9d74b185",
+      "title": "Moduł - Pomoc osobom w kryzysie samobójczym",
+      "type": "file",
+      "path": "Psychoedukacja > Moduły szkoleniowe > Moduł - Pomoc osobom w kryzysie samobójczym",
+      "url": "https://www.gov.pl/attachment/142787e2-b674-4f29-b1d1-6f28d29ca999",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/programy-psyche",
+      "sort_order": 7
+    },
+    {
+      "id": "6c12f5a4b1f0",
+      "parent_id": "51cf9d74b185",
+      "title": "Moduł - Kształtowanie motywacji do pracy funkcjonariuszy i pracowników cywilnych PSP",
+      "type": "file",
+      "path": "Psychoedukacja > Moduły szkoleniowe > Moduł - Kształtowanie motywacji do pracy funkcjonariuszy i pracowników cywilnych PSP",
+      "url": "https://www.gov.pl/attachment/915f5cac-9106-4907-bfd6-44af1f6f6838",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/programy-psyche",
+      "sort_order": 8
+    },
+    {
+      "id": "8db766969515",
+      "parent_id": "51cf9d74b185",
+      "title": "Moduł - Konflikt w środowisku pracy (służby)",
+      "type": "file",
+      "path": "Psychoedukacja > Moduły szkoleniowe > Moduł - Konflikt w środowisku pracy (służby)",
+      "url": "https://www.gov.pl/attachment/eddbefca-561d-4498-9c1c-96cdda8acdef",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/programy-psyche",
+      "sort_order": 9
+    },
+    {
+      "id": "34e129f35581",
+      "parent_id": "51cf9d74b185",
+      "title": "Moduł - Kryzys psychiczny, depresja, zachowania suicydalne: profilaktyka i interwencja",
+      "type": "file",
+      "path": "Psychoedukacja > Moduły szkoleniowe > Moduł - Kryzys psychiczny, depresja, zachowania suicydalne: profilaktyka i interwencja",
+      "url": "https://www.gov.pl/attachment/051bdca9-66a0-4879-a362-b0552c5855a0",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/programy-psyche",
+      "sort_order": 10
+    },
+    {
+      "id": "515901b2c2a0",
+      "parent_id": "51cf9d74b185",
+      "title": "Moduł - Komunikacja w procesie budowania zespołu",
+      "type": "file",
+      "path": "Psychoedukacja > Moduły szkoleniowe > Moduł - Komunikacja w procesie budowania zespołu",
+      "url": "https://www.gov.pl/attachment/04b4e39b-87e7-4921-aba2-ad034d956328",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/programy-psyche",
+      "sort_order": 11
+    },
+    {
+      "id": "3da231ed9ad2",
+      "parent_id": "51cf9d74b185",
+      "title": "Moduł - Efektywna komunikacja",
+      "type": "file",
+      "path": "Psychoedukacja > Moduły szkoleniowe > Moduł - Efektywna komunikacja",
+      "url": "https://www.gov.pl/attachment/bbbc67bc-5b66-445a-94a6-190be8c85184",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/programy-psyche",
+      "sort_order": 12
     },
     {
       "id": "64cc9b8203f4",
@@ -8217,202 +8448,59 @@
       "sort_order": 5
     },
     {
-      "id": "6aec602c2c9b",
-      "parent_id": "51cf9d74b185",
-      "title": "Moduł - Wysłużeni. Przyczynu, objawy, konsekwencje i profilaktyka wypalenia zawodowego",
+      "id": "34ad3052d076",
+      "parent_id": "5ff0bb6cf395",
+      "title": "Program szkolenia wstępnego w dziedzinie BHS dla PSP",
       "type": "file",
-      "path": "Psychoedukacja > Moduły szkoleniowe > Moduł - Wysłużeni. Przyczynu, objawy, konsekwencje i profilaktyka wypalenia zawodowego",
-      "url": "https://www.gov.pl/attachment/d86354e8-fb0b-4a7f-a237-9a4a3bf8654a",
+      "path": "Bezpieczeństwo i higiena pracy/służby > Programy BHP > Program szkolenia wstępnego w dziedzinie BHS dla PSP",
+      "url": "https://www.gov.pl/attachment/4fa23a52-2dab-4e18-91f0-00605d81ecbf",
       "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/programy-psyche",
+      "source": "https://www.gov.pl/web/kgpsp/programy-bhp",
       "sort_order": 1
     },
     {
-      "id": "dea41abcc745",
-      "parent_id": "51cf9d74b185",
-      "title": "Moduł - Udzielanie wsparcia psychicznego na miejscu zdarzenia",
+      "id": "535a3d5683c4",
+      "parent_id": "5ff0bb6cf395",
+      "title": "Program szkolenia okresowego w dziedzinie BHS dla PSP",
       "type": "file",
-      "path": "Psychoedukacja > Moduły szkoleniowe > Moduł - Udzielanie wsparcia psychicznego na miejscu zdarzenia",
-      "url": "https://www.gov.pl/attachment/5eb79982-7706-4e50-bb53-d54b67bc9b26",
+      "path": "Bezpieczeństwo i higiena pracy/służby > Programy BHP > Program szkolenia okresowego w dziedzinie BHS dla PSP",
+      "url": "https://www.gov.pl/attachment/bdb25343-de93-49e4-96c4-dc82650f540e",
       "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/programy-psyche",
+      "source": "https://www.gov.pl/web/kgpsp/programy-bhp",
       "sort_order": 2
     },
     {
-      "id": "12cfdb048a44",
-      "parent_id": "51cf9d74b185",
-      "title": "Moduł - Stres: efektywne sposoby radzenie sobie ze stresem",
+      "id": "ab9d3da849c4",
+      "parent_id": "5ff0bb6cf395",
+      "title": "Szkolenie wstępne​_załącznik w wersji edytowalnej",
       "type": "file",
-      "path": "Psychoedukacja > Moduły szkoleniowe > Moduł - Stres: efektywne sposoby radzenie sobie ze stresem",
-      "url": "https://www.gov.pl/attachment/617f86a7-4883-416e-91f9-bd4b212a4845",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/programy-psyche",
+      "path": "Bezpieczeństwo i higiena pracy/służby > Programy BHP > Szkolenie wstępne​_załącznik w wersji edytowalnej",
+      "url": "https://www.gov.pl/attachment/edcc9e9b-1fb9-4f3d-a838-5b45e7d9dfbe",
+      "extension": "docx",
+      "source": "https://www.gov.pl/web/kgpsp/programy-bhp",
       "sort_order": 3
     },
     {
-      "id": "35da70eadb18",
-      "parent_id": "51cf9d74b185",
-      "title": "Moduł - Stres traumatyczny w zawodzie strażaka PSP",
+      "id": "de129aa9a2bf",
+      "parent_id": "5ff0bb6cf395",
+      "title": "Szkolenie okresowe​_załącznik w wersji edytowanej",
       "type": "file",
-      "path": "Psychoedukacja > Moduły szkoleniowe > Moduł - Stres traumatyczny w zawodzie strażaka PSP",
-      "url": "https://www.gov.pl/attachment/6a3466ab-63f9-4858-be8e-2fba8f6c6102",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/programy-psyche",
+      "path": "Bezpieczeństwo i higiena pracy/służby > Programy BHP > Szkolenie okresowe​_załącznik w wersji edytowanej",
+      "url": "https://www.gov.pl/attachment/f6cbd72c-1ed3-4073-a278-058c1ac9d9ff",
+      "extension": "docx",
+      "source": "https://www.gov.pl/web/kgpsp/programy-bhp",
       "sort_order": 4
     },
     {
-      "id": "96016504f91e",
-      "parent_id": "51cf9d74b185",
-      "title": "Moduł - Przemoc w rodzinie",
+      "id": "7a84c4642368",
+      "parent_id": "5ff0bb6cf395",
+      "title": "Program szkolenia z zakresu Bezpieczeństwa i Higieny Pracy. Metodyka przeprowadzania instruktażu stanowiskowego",
       "type": "file",
-      "path": "Psychoedukacja > Moduły szkoleniowe > Moduł - Przemoc w rodzinie",
-      "url": "https://www.gov.pl/attachment/24a105b9-74d2-485b-a97f-25a3f9cb64d6",
+      "path": "Bezpieczeństwo i higiena pracy/służby > Programy BHP > Program szkolenia z zakresu Bezpieczeństwa i Higieny Pracy. Metodyka przeprowadzania instruktażu stanowiskowego",
+      "url": "https://www.gov.pl/attachment/a5e96f3a-0aa9-47c8-b497-bcc526fa5c92",
       "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/programy-psyche",
+      "source": "https://www.gov.pl/web/kgpsp/programy-bhp",
       "sort_order": 5
-    },
-    {
-      "id": "032d7ca88402",
-      "parent_id": "51cf9d74b185",
-      "title": "Moduł - Profilaktyka uzależnień",
-      "type": "file",
-      "path": "Psychoedukacja > Moduły szkoleniowe > Moduł - Profilaktyka uzależnień",
-      "url": "https://www.gov.pl/attachment/0537f98b-50fc-400a-8dd2-d7cb6ff3ce94",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/programy-psyche",
-      "sort_order": 6
-    },
-    {
-      "id": "84de73c5a33c",
-      "parent_id": "51cf9d74b185",
-      "title": "Moduł - Pomoc osobom w kryzysie samobójczym",
-      "type": "file",
-      "path": "Psychoedukacja > Moduły szkoleniowe > Moduł - Pomoc osobom w kryzysie samobójczym",
-      "url": "https://www.gov.pl/attachment/142787e2-b674-4f29-b1d1-6f28d29ca999",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/programy-psyche",
-      "sort_order": 7
-    },
-    {
-      "id": "6c12f5a4b1f0",
-      "parent_id": "51cf9d74b185",
-      "title": "Moduł - Kształtowanie motywacji do pracy funkcjonariuszy i pracowników cywilnych PSP",
-      "type": "file",
-      "path": "Psychoedukacja > Moduły szkoleniowe > Moduł - Kształtowanie motywacji do pracy funkcjonariuszy i pracowników cywilnych PSP",
-      "url": "https://www.gov.pl/attachment/915f5cac-9106-4907-bfd6-44af1f6f6838",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/programy-psyche",
-      "sort_order": 8
-    },
-    {
-      "id": "8db766969515",
-      "parent_id": "51cf9d74b185",
-      "title": "Moduł - Konflikt w środowisku pracy (służby)",
-      "type": "file",
-      "path": "Psychoedukacja > Moduły szkoleniowe > Moduł - Konflikt w środowisku pracy (służby)",
-      "url": "https://www.gov.pl/attachment/eddbefca-561d-4498-9c1c-96cdda8acdef",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/programy-psyche",
-      "sort_order": 9
-    },
-    {
-      "id": "34e129f35581",
-      "parent_id": "51cf9d74b185",
-      "title": "Moduł - Kryzys psychiczny, depresja, zachowania suicydalne: profilaktyka i interwencja",
-      "type": "file",
-      "path": "Psychoedukacja > Moduły szkoleniowe > Moduł - Kryzys psychiczny, depresja, zachowania suicydalne: profilaktyka i interwencja",
-      "url": "https://www.gov.pl/attachment/051bdca9-66a0-4879-a362-b0552c5855a0",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/programy-psyche",
-      "sort_order": 10
-    },
-    {
-      "id": "515901b2c2a0",
-      "parent_id": "51cf9d74b185",
-      "title": "Moduł - Komunikacja w procesie budowania zespołu",
-      "type": "file",
-      "path": "Psychoedukacja > Moduły szkoleniowe > Moduł - Komunikacja w procesie budowania zespołu",
-      "url": "https://www.gov.pl/attachment/04b4e39b-87e7-4921-aba2-ad034d956328",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/programy-psyche",
-      "sort_order": 11
-    },
-    {
-      "id": "3da231ed9ad2",
-      "parent_id": "51cf9d74b185",
-      "title": "Moduł - Efektywna komunikacja",
-      "type": "file",
-      "path": "Psychoedukacja > Moduły szkoleniowe > Moduł - Efektywna komunikacja",
-      "url": "https://www.gov.pl/attachment/bbbc67bc-5b66-445a-94a6-190be8c85184",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/programy-psyche",
-      "sort_order": 12
-    },
-    {
-      "id": "e2321a537c91",
-      "parent_id": "7b1d60b95685",
-      "title": "Rola mediów w promocji zdrowia psychicznego i w zapobieganiu samobójstwom:",
-      "type": "section",
-      "path": "Psychoedukacja > Profilaktyka samobójstw - pomoc w kryzysie samobójczym > Rola mediów w promocji zdrowia psychicznego i w zapobieganiu samobójstwom:",
-      "url": null,
-      "extension": null,
-      "source": "https://www.gov.pl/web/kgpsp/profilaktyka",
-      "sort_order": 1
-    },
-    {
-      "id": "80be774c07a0",
-      "parent_id": "7b1d60b95685",
-      "title": "Poradnik dla pracowników mediów",
-      "type": "link",
-      "path": "Psychoedukacja > Profilaktyka samobójstw - pomoc w kryzysie samobójczym > Poradnik dla pracowników mediów",
-      "url": "http://suicydologia.org/wp-content/uploads/2016/09/Guidelines-People-talking-to-media-about-suicide-PL-1.pdf",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/profilaktyka",
-      "sort_order": 2
-    },
-    {
-      "id": "0972cc92b192",
-      "parent_id": "7b1d60b95685",
-      "title": "Poradnik dla osób wypowiadających się dla mediów",
-      "type": "link",
-      "path": "Psychoedukacja > Profilaktyka samobójstw - pomoc w kryzysie samobójczym > Poradnik dla osób wypowiadających się dla mediów",
-      "url": "http://suicydologia.org/wp-content/uploads/2016/09/Guidelines-for-media-professionals-on-suicide-PL-2.pdf",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/profilaktyka",
-      "sort_order": 3
-    },
-    {
-      "id": "3a0220b2e872",
-      "parent_id": "7b1d60b95685",
-      "title": "Kontakt z osobą podejmującą próbę samobójczą​_standard postępowania",
-      "type": "file",
-      "path": "Psychoedukacja > Profilaktyka samobójstw - pomoc w kryzysie samobójczym > Kontakt z osobą podejmującą próbę samobójczą​_standard postępowania",
-      "url": "https://www.gov.pl/attachment/32ad5a95-6b88-4c42-8920-81c5a067fa4c",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/profilaktyka",
-      "sort_order": 4
-    },
-    {
-      "id": "d4491afad4bb",
-      "parent_id": "7b1d60b95685",
-      "title": "Kontakt z osobami w kryzysie​_standardy postępowania",
-      "type": "file",
-      "path": "Psychoedukacja > Profilaktyka samobójstw - pomoc w kryzysie samobójczym > Kontakt z osobami w kryzysie​_standardy postępowania",
-      "url": "https://www.gov.pl/attachment/7fd0d439-d4ec-456c-8574-ac9ad1449a0c",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/profilaktyka",
-      "sort_order": 5
-    },
-    {
-      "id": "3ea20265edc8",
-      "parent_id": "7b1d60b95685",
-      "title": "Kontakt z osobami w kryzysie​_materiał szkoleniowy",
-      "type": "file",
-      "path": "Psychoedukacja > Profilaktyka samobójstw - pomoc w kryzysie samobójczym > Kontakt z osobami w kryzysie​_materiał szkoleniowy",
-      "url": "https://www.gov.pl/attachment/3ad4731b-be94-403e-96c7-d63c92fb9c88",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/profilaktyka",
-      "sort_order": 6
     },
     {
       "id": "1b6a424cf69b",
@@ -8569,61 +8657,6 @@
       "sort_order": 14
     },
     {
-      "id": "34ad3052d076",
-      "parent_id": "5ff0bb6cf395",
-      "title": "Program szkolenia wstępnego w dziedzinie BHS dla PSP",
-      "type": "file",
-      "path": "Bezpieczeństwo i higiena pracy/służby > Programy BHP > Program szkolenia wstępnego w dziedzinie BHS dla PSP",
-      "url": "https://www.gov.pl/attachment/4fa23a52-2dab-4e18-91f0-00605d81ecbf",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/programy-bhp",
-      "sort_order": 1
-    },
-    {
-      "id": "535a3d5683c4",
-      "parent_id": "5ff0bb6cf395",
-      "title": "Program szkolenia okresowego w dziedzinie BHS dla PSP",
-      "type": "file",
-      "path": "Bezpieczeństwo i higiena pracy/służby > Programy BHP > Program szkolenia okresowego w dziedzinie BHS dla PSP",
-      "url": "https://www.gov.pl/attachment/bdb25343-de93-49e4-96c4-dc82650f540e",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/programy-bhp",
-      "sort_order": 2
-    },
-    {
-      "id": "ab9d3da849c4",
-      "parent_id": "5ff0bb6cf395",
-      "title": "Szkolenie wstępne​_załącznik w wersji edytowalnej",
-      "type": "file",
-      "path": "Bezpieczeństwo i higiena pracy/służby > Programy BHP > Szkolenie wstępne​_załącznik w wersji edytowalnej",
-      "url": "https://www.gov.pl/attachment/edcc9e9b-1fb9-4f3d-a838-5b45e7d9dfbe",
-      "extension": "docx",
-      "source": "https://www.gov.pl/web/kgpsp/programy-bhp",
-      "sort_order": 3
-    },
-    {
-      "id": "de129aa9a2bf",
-      "parent_id": "5ff0bb6cf395",
-      "title": "Szkolenie okresowe​_załącznik w wersji edytowanej",
-      "type": "file",
-      "path": "Bezpieczeństwo i higiena pracy/służby > Programy BHP > Szkolenie okresowe​_załącznik w wersji edytowanej",
-      "url": "https://www.gov.pl/attachment/f6cbd72c-1ed3-4073-a278-058c1ac9d9ff",
-      "extension": "docx",
-      "source": "https://www.gov.pl/web/kgpsp/programy-bhp",
-      "sort_order": 4
-    },
-    {
-      "id": "7a84c4642368",
-      "parent_id": "5ff0bb6cf395",
-      "title": "Program szkolenia z zakresu Bezpieczeństwa i Higieny Pracy. Metodyka przeprowadzania instruktażu stanowiskowego",
-      "type": "file",
-      "path": "Bezpieczeństwo i higiena pracy/służby > Programy BHP > Program szkolenia z zakresu Bezpieczeństwa i Higieny Pracy. Metodyka przeprowadzania instruktażu stanowiskowego",
-      "url": "https://www.gov.pl/attachment/a5e96f3a-0aa9-47c8-b497-bcc526fa5c92",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/programy-bhp",
-      "sort_order": 5
-    },
-    {
       "id": "cd701a808fdc",
       "parent_id": "64ea6b9d6962",
       "title": "Instrukcje BHP",
@@ -8633,28 +8666,6 @@
       "extension": "doc",
       "source": "https://www.gov.pl/web/kgpsp/instrukcje-bhp",
       "sort_order": 1
-    },
-    {
-      "id": "ab4cf6559449",
-      "parent_id": "39cee83739b9",
-      "title": "Pismo przewodnie do Raportu",
-      "type": "file",
-      "path": "Bezpieczeństwo i higiena pracy/służby > Czyszczenie odzieży > Pismo przewodnie do Raportu",
-      "url": "https://www.gov.pl/attachment/67b0262c-df49-404e-a73d-d698f585e908",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/czyszczenie-odziezy",
-      "sort_order": 1
-    },
-    {
-      "id": "bc55fa8440f2",
-      "parent_id": "39cee83739b9",
-      "title": "Raport Zespołu - zalecenia dotyczące czyszczenia odzieży strażaków PSP i OSP (2022)",
-      "type": "file",
-      "path": "Bezpieczeństwo i higiena pracy/służby > Czyszczenie odzieży > Raport Zespołu - zalecenia dotyczące czyszczenia odzieży strażaków PSP i OSP (2022)",
-      "url": "https://www.gov.pl/attachment/9c25275d-f805-44d7-825d-67726adc0843",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/czyszczenie-odziezy",
-      "sort_order": 2
     },
     {
       "id": "b5ef677b68e2",
@@ -8776,6 +8787,28 @@
       "extension": "pdf",
       "source": "https://www.gov.pl/web/kgpsp/instruktaze-stanowiskowe-bhp",
       "sort_order": 11
+    },
+    {
+      "id": "ab4cf6559449",
+      "parent_id": "39cee83739b9",
+      "title": "Pismo przewodnie do Raportu",
+      "type": "file",
+      "path": "Bezpieczeństwo i higiena pracy/służby > Czyszczenie odzieży > Pismo przewodnie do Raportu",
+      "url": "https://www.gov.pl/attachment/67b0262c-df49-404e-a73d-d698f585e908",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/czyszczenie-odziezy",
+      "sort_order": 1
+    },
+    {
+      "id": "bc55fa8440f2",
+      "parent_id": "39cee83739b9",
+      "title": "Raport Zespołu - zalecenia dotyczące czyszczenia odzieży strażaków PSP i OSP (2022)",
+      "type": "file",
+      "path": "Bezpieczeństwo i higiena pracy/służby > Czyszczenie odzieży > Raport Zespołu - zalecenia dotyczące czyszczenia odzieży strażaków PSP i OSP (2022)",
+      "url": "https://www.gov.pl/attachment/9c25275d-f805-44d7-825d-67726adc0843",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/czyszczenie-odziezy",
+      "sort_order": 2
     },
     {
       "id": "73bd9aa594d3",
@@ -9504,28 +9537,6 @@
       "sort_order": 4
     },
     {
-      "id": "ea63e6bb6379",
-      "parent_id": "55e1816bb93c",
-      "title": "Raport \"Zespołu\" Komendanta Głównego PSP za 2022 r.",
-      "type": "file",
-      "path": "Zdrowie strażaków > Dobre praktyki > Raport \"Zespołu\" Komendanta Głównego PSP za 2022 r.",
-      "url": "https://www.gov.pl/attachment/85f7c887-7c10-4bc9-b6e3-9961a2336094",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/dobre-praktyki-zdrowotne",
-      "sort_order": 1
-    },
-    {
-      "id": "2b2df20552e1",
-      "parent_id": "55e1816bb93c",
-      "title": "Linie wsparcia w przypadku kryzysu psychicznego",
-      "type": "file",
-      "path": "Zdrowie strażaków > Dobre praktyki > Linie wsparcia w przypadku kryzysu psychicznego",
-      "url": "https://www.gov.pl/attachment/7b262d7c-bcab-4878-acf4-15ac5dc1cb3b",
-      "extension": "pdf",
-      "source": "https://www.gov.pl/web/kgpsp/dobre-praktyki-zdrowotne",
-      "sort_order": 2
-    },
-    {
       "id": "9e872dfcd1d4",
       "parent_id": "1731554a37dc",
       "title": "KARTY RATOWNICZE",
@@ -10074,6 +10085,28 @@
       "extension": "pdf",
       "source": "https://www.gov.pl/web/kgpsp/karty-ratownicze-pojazdow",
       "sort_order": 50
+    },
+    {
+      "id": "ea63e6bb6379",
+      "parent_id": "55e1816bb93c",
+      "title": "Raport \"Zespołu\" Komendanta Głównego PSP za 2022 r.",
+      "type": "file",
+      "path": "Zdrowie strażaków > Dobre praktyki > Raport \"Zespołu\" Komendanta Głównego PSP za 2022 r.",
+      "url": "https://www.gov.pl/attachment/85f7c887-7c10-4bc9-b6e3-9961a2336094",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/dobre-praktyki-zdrowotne",
+      "sort_order": 1
+    },
+    {
+      "id": "2b2df20552e1",
+      "parent_id": "55e1816bb93c",
+      "title": "Linie wsparcia w przypadku kryzysu psychicznego",
+      "type": "file",
+      "path": "Zdrowie strażaków > Dobre praktyki > Linie wsparcia w przypadku kryzysu psychicznego",
+      "url": "https://www.gov.pl/attachment/7b262d7c-bcab-4878-acf4-15ac5dc1cb3b",
+      "extension": "pdf",
+      "source": "https://www.gov.pl/web/kgpsp/dobre-praktyki-zdrowotne",
+      "sort_order": 2
     },
     {
       "id": "136b1db5873b",
