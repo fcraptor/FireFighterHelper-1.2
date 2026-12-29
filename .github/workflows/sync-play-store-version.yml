@@ -1,10 +1,22 @@
 name: Sync Play Store App Version
 
 on:
+  push:
+    branches:
+      - main3
+      - main
+    paths:
+      - 'frontend/app.json'
+      - 'backend/scripts/sync_play_store_version.py'
+      - '.github/workflows/sync-play-store-version.yml'
   schedule:
     # Co 6 godzin sprawdza, czy nowa wersja z app.json jest juz widoczna w Google Play
     - cron: '15 */6 * * *'
   workflow_dispatch:
+
+concurrency:
+  group: sync-play-store-version
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -35,4 +47,5 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add frontend/assets/app-version.json
           git commit -m "chore: publikacja wersji z Google Play w app-version.json"
+          git pull --rebase
           git push

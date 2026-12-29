@@ -116,12 +116,19 @@ export const fetchLatestAppVersion = async (): Promise<AppVersionPayload | null>
   }
 
   const candidates = getVersionCheckCandidates();
+  const cacheBuster = Date.now();
 
   for (const candidate of candidates) {
     try {
-      const response = await axios.get<AppVersionPayload>(candidate.url, {
+      const separator = candidate.url.includes('?') ? '&' : '?';
+      const requestUrl = `${candidate.url}${separator}t=${cacheBuster}`;
+      const response = await axios.get<AppVersionPayload>(requestUrl, {
         timeout: candidate.timeout,
-        headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' },
+        headers: {
+          Accept: 'application/json',
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+          Pragma: 'no-cache',
+        },
         validateStatus: (status) => status >= 200 && status < 300,
       });
 

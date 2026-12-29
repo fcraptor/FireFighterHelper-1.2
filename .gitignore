@@ -80,8 +80,7 @@ frontend/*.tsbuildinfo
 frontend/.env*.local
 !/.env.example
 
-# Emergent / Generated files
-.emergent/
+# Generated / temporary files
 repopack-output.txt
 test_reports/
 test_result.md
