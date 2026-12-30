@@ -58,6 +58,34 @@ class TestCleanupOldKdrIncidents(unittest.TestCase):
         expired, total, missing = cleanup.find_expired_incident_paths(None, now_ms=self.now_ms)
         self.assertEqual((expired, total, missing), ([], 0, 0))
 
+    def test_find_expired_kdr_share_codes(self) -> None:
+        shares = {
+            "482915": {
+                "incidentId": "INC-ACTIVE",
+                "expiresAt": self.now_ms + 30 * 60 * 1000,
+            },
+            "111222": {
+                "incidentId": "INC-EXPIRED",
+                "expiresAt": self.now_ms - 1,
+            },
+            "333444": {
+                "incidentId": "INC-EXACT-NOW",
+                "expiresAt": self.now_ms,
+            },
+            "555666": {
+                "incidentId": "INC-NO-EXPIRES-OLD",
+                "updatedAt": self.now_ms - 25 * 60 * 60 * 1000,
+            },
+            "777888": {
+                "incidentId": "INC-NO-EXPIRES-FRESH",
+                "updatedAt": self.now_ms - 10 * 60 * 1000,
+            },
+        }
+        expired_codes, total = cleanup.find_expired_kdr_share_codes(shares, now_ms=self.now_ms)
+        self.assertEqual(total, 5)
+        self.assertEqual(sorted(expired_codes), ["111222", "333444", "555666"])
+        self.assertEqual(cleanup.find_expired_kdr_share_codes(None, now_ms=self.now_ms), ([], 0))
+
 
 if __name__ == "__main__":
     unittest.main()

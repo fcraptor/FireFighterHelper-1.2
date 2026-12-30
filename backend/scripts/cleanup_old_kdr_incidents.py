@@ -130,6 +130,41 @@ def find_expired_incident_paths(
     return expired_paths, len(all_incidents), missing_ts_count
 
 
+DEFAULT_SHARE_MAX_AGE_MS = 24 * 60 * 60 * 1000
+
+
+def find_expired_kdr_share_codes(
+    shares_tree: Any,
+    now_ms: int,
+) -> Tuple[List[str], int]:
+    """
+    Zwraca: (lista_wygasłych_kodów_do_usunięcia, liczba_wszystkich_kodów).
+    Kod w /kdr_shares/{code} uznajemy za wygasły, gdy expiresAt <= now_ms
+    (lub gdy brakuje expiresAt, a wpis jest starszy niż 24h albo nie ma żadnej daty).
+    """
+    if not isinstance(shares_tree, dict):
+        return [], 0
+
+    expired_codes: List[str] = []
+    total = 0
+
+    for share_code, record in shares_tree.items():
+        if not isinstance(record, dict):
+            continue
+        total += 1
+        expires_ms = parse_timestamp_ms(record.get("expiresAt"))
+        if expires_ms is not None:
+            if expires_ms <= now_ms:
+                expired_codes.append(str(share_code))
+            continue
+
+        fallback_ts = extract_incident_timestamp_ms(record)
+        if fallback_ts is None or fallback_ts <= now_ms - DEFAULT_SHARE_MAX_AGE_MS:
+            expired_codes.append(str(share_code))
+
+    return expired_codes, total
+
+
 def get_auth_params() -> Tuple[Dict[str, str], Dict[str, str]]:
     """
     Zwraca (headers, query_params) do uwierzytelnienia z Firebase RTDB REST API.
@@ -277,6 +312,37 @@ def main() -> int:
     elif expired_paths and dry_run:
         print(f"[DRY_RUN] Zostałoby usuniętych {len(expired_paths)} notatek.")
 
+    # Czyszczenie wygasłych 2-godzinnych kodów udostępniania na PC (/kdr_shares)
+    shares_url = build_url(database_url, "kdr_shares.json", query_params)
+    total_shares = 0
+    expired_share_codes: List[str] = []
+    deleted_shares_count = 0
+
+    try:
+        shares_tree = http_json_request("GET", shares_url, headers)
+        expired_share_codes, total_shares = find_expired_kdr_share_codes(
+            shares_tree, now_ms=now_ms
+        )
+        print(
+            f"[INFO] Przeskanowano kodów PC (kdr_shares): {total_shares} | "
+            f"Wygasłe: {len(expired_share_codes)} | "
+            f"Tryb testowy (DRY_RUN): {dry_run}"
+        )
+        if expired_share_codes and not dry_run:
+            for i in range(0, len(expired_share_codes), PATCH_BATCH_SIZE):
+                batch = expired_share_codes[i : i + PATCH_BATCH_SIZE]
+                patch_payload = {code: None for code in batch}
+                http_json_request("PATCH", shares_url, headers, body=patch_payload)
+                deleted_shares_count += len(batch)
+            print(f"[OK] Usunięto wygasłych kodów kdr_shares: {deleted_shares_count}.")
+        elif expired_share_codes and dry_run:
+            print(
+                f"[DRY_RUN] Zostałoby usuniętych {len(expired_share_codes)} wygasłych kodów kdr_shares."
+            )
+    except Exception as exc:
+        print(f"[ERROR] Błąd podczas czyszczenia kdr_shares: {exc}", file=sys.stderr)
+        return 1
+
     write_step_summary(
         [
             "### Czyszczenie archiwalnych notatek KDR (Firebase)",
@@ -286,6 +352,8 @@ def main() -> int:
             f"- **Przeterminowanych notatek:** {len(expired_paths)}",
             f"- **Usuniętych z Firebase:** {deleted_count}",
             f"- **Pominiętych (brak daty):** {missing_ts_count}",
+            f"- **Przeskanowanych kodów PC (`kdr_shares`):** {total_shares}",
+            f"- **Usuniętych wygasłych kodów PC (`kdr_shares`):** {deleted_shares_count}",
         ]
     )
     return 0

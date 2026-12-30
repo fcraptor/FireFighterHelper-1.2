@@ -1,0 +1,1722 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panel KDR – Kopiowanie notatki do SWD</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --header-bg: #1565c0;
+      --header-text: #ffffff;
+      --accent: #c8102e;
+      --accent-blue: #1565c0;
+      --flash-bg: #fef08a;
+      --copied-bg: #dcfce7;
+      --copied-text: #166534;
+      --copied-border: #86efac;
+      --badge-pozar-bg: #fee2e2;
+      --badge-pozar-text: #991b1b;
+      --badge-mz-bg: #dbeafe;
+      --badge-mz-text: #1e40af;
+      --badge-other-bg: #e2e8f0;
+      --badge-other-text: #334155;
+      --btn-bg: #e2e8f0;
+      --btn-text: #0f172a;
+      --btn-hover: #cbd5e1;
+      --chip-bg: #f1f5f9;
+      --med-border: #dc2626;
+      --med-header-bg: #fef2f2;
+      --med-title: #b91c1c;
+    }
+
+    body.dark {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-alt: #131c2e;
+      --border: #334155;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --header-bg: #0d47a1;
+      --header-text: #f8fafc;
+      --accent: #ef4444;
+      --accent-blue: #3b82f6;
+      --flash-bg: #713f12;
+      --copied-bg: #14532d;
+      --copied-text: #bbf7d0;
+      --copied-border: #166534;
+      --badge-pozar-bg: #7f1d1d;
+      --badge-pozar-text: #fecaca;
+      --badge-mz-bg: #1e3a8a;
+      --badge-mz-text: #bfdbfe;
+      --badge-other-bg: #334155;
+      --badge-other-text: #e2e8f0;
+      --btn-bg: #334155;
+      --btn-text: #f1f5f9;
+      --btn-hover: #475569;
+      --chip-bg: #0f172a;
+      --med-border: #ef4444;
+      --med-header-bg: rgba(239, 68, 68, 0.16);
+      --med-title: #fca5a5;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); transition: background 0.2s, color 0.2s; }
+
+    header {
+      background: var(--header-bg);
+      color: var(--header-text);
+      padding: 12px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.18);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .brand { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .brand h1 { margin: 0; font-size: 17px; font-weight: 700; }
+
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .controls input {
+      padding: 7px 12px;
+      border: 1px solid rgba(255,255,255,0.3);
+      border-radius: 7px;
+      font-size: 15px;
+      width: 165px;
+      text-align: center;
+      letter-spacing: 0.08em;
+      font-weight: 800;
+      background: rgba(255,255,255,0.97);
+      color: #0f172a;
+    }
+
+    .btn {
+      padding: 7px 12px;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--btn-bg);
+      color: var(--btn-text);
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .btn:hover { background: var(--btn-hover); }
+    .btn-header { background: rgba(0,0,0,0.28); color: #fff; }
+    .btn-header:hover { background: rgba(0,0,0,0.45); }
+    .btn-header-primary { background: #ffffff; color: #0d47a1; font-weight: 800; }
+    .btn-header-primary:hover { background: #e2e8f0; }
+    .btn-danger { background: #dc2626; color: #fff; }
+    .btn-danger:hover { background: #b91c1c; }
+    .btn-copy { padding: 4px 9px; font-size: 12px; white-space: nowrap; }
+    .btn-copy.copied {
+      background: var(--copied-bg);
+      color: var(--copied-text);
+      border-color: var(--copied-border);
+    }
+    .btn-map {
+      padding: 4px 9px;
+      font-size: 12px;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #0284c7;
+      color: #fff;
+      border-radius: 6px;
+      font-weight: 600;
+    }
+    .btn-map:hover { background: #0369a1; }
+
+    .status-pill {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.18);
+    }
+
+    .container {
+      max-width: 1040px;
+      margin: 18px auto;
+      padding: 0 16px 32px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
+
+    .welcome-box {
+      text-align: center;
+      padding: 36px 20px;
+      max-width: 560px;
+      margin: 0 auto;
+    }
+    .welcome-icon { font-size: 40px; margin-bottom: 10px; }
+    .welcome-title { margin: 0 0 8px 0; font-size: 19px; font-weight: 800; }
+    .welcome-desc { margin: 0 0 18px 0; font-size: 14px; color: var(--text-muted); line-height: 1.55; }
+    .welcome-form {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .welcome-code-input {
+      padding: 11px 16px;
+      font-size: 22px;
+      font-weight: 900;
+      letter-spacing: 0.14em;
+      width: 210px;
+      text-align: center;
+      border-radius: 10px;
+      border: 2px solid var(--accent-blue);
+      background: var(--surface-alt);
+      color: var(--text);
+    }
+    .welcome-submit-btn {
+      padding: 12px 20px;
+      font-size: 15px;
+      font-weight: 800;
+      border-radius: 10px;
+      border: none;
+      background: var(--accent-blue);
+      color: #ffffff;
+      cursor: pointer;
+    }
+    .welcome-submit-btn:hover { opacity: 0.92; }
+    .error-msg {
+      margin-top: 14px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: var(--med-header-bg);
+      border: 1px solid var(--med-border);
+      color: var(--med-title);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 7px;
+      border-radius: 5px;
+    }
+    .badge-pozar { background: var(--badge-pozar-bg); color: var(--badge-pozar-text); }
+    .badge-mz { background: var(--badge-mz-bg); color: var(--badge-mz-text); }
+    .badge-other { background: var(--badge-other-bg); color: var(--badge-other-text); }
+
+    .detail-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .detail-title-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .detail-title { margin: 0; font-size: 19px; }
+    .meta { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+    .detail-top-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    /* PASEK STATUSÓW CZASOWYCH */
+    .action-times-bar {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 720px) {
+      .action-times-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .time-stage-tile {
+      border-radius: 10px;
+      padding: 8px 10px;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.12s, opacity 0.15s, box-shadow 0.2s, border-color 0.15s;
+      min-height: 54px;
+    }
+    .time-stage-tile.empty-stage { opacity: 0.38; cursor: default; }
+    .time-stage-tile:not(.empty-stage):hover { transform: translateY(-1px); }
+    .time-stage-tile.updated { box-shadow: 0 0 0 3px #facc15; }
+    .time-stage-tile.copied { border-color: #86efac; }
+    .time-stage-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; opacity: 0.92; }
+    .time-stage-val { font-size: 15px; font-weight: 800; }
+
+    /* KARTY SEKCJI SWD */
+    .swd-cards {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .swd-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .swd-card.medical-alert { border-color: var(--med-border); }
+    .swd-card.empty-card { opacity: 0.72; }
+
+    .swd-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .swd-card.medical-alert .swd-card-header {
+      background: var(--med-header-bg);
+      border-bottom-color: var(--med-border);
+    }
+
+    .swd-card-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .swd-num-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 30px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .swd-card-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .swd-card.medical-alert .swd-card-title { color: var(--med-title); }
+
+    .swd-card-body {
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .subsection-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 12px;
+    }
+    .subsection-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin: 0 0 8px 0;
+      padding-bottom: 4px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* ROZDZIELONA OBSADA (PKT 33.6) */
+    .obsada-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (max-width: 720px) {
+      .obsada-grid { grid-template-columns: 1fr; }
+    }
+    .obsada-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: background 0.6s;
+    }
+    .obsada-box.updated { background: var(--flash-bg); }
+    .obsada-box-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    .obsada-role {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+    .obsada-value {
+      font-size: 14px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      line-height: 1.45;
+      min-height: 22px;
+    }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: 220px 1fr auto;
+      gap: 10px;
+      align-items: start;
+      padding: 7px 8px;
+      border-bottom: 1px solid var(--border);
+      border-radius: 6px;
+      transition: background 0.6s;
+    }
+    .field-row:last-child { border-bottom: none; }
+    .field-row.updated { background: var(--flash-bg); }
+    .field-row.no-label { grid-template-columns: 1fr auto; }
+    @media (max-width: 680px) {
+      .field-row { grid-template-columns: 1fr auto; }
+      .field-label { grid-column: 1 / -1; }
+    }
+
+    .field-label { font-size: 13px; font-weight: 600; color: var(--text-muted); padding-top: 2px; }
+    .field-value { font-size: 14px; white-space: pre-wrap; word-break: break-word; line-height: 1.5; }
+    .field-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; }
+
+    .inline-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .sub-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--chip-bg);
+      border: 1px solid var(--border);
+      padding: 4px 6px 4px 10px;
+      border-radius: 7px;
+      font-size: 13px;
+      transition: background 0.6s;
+    }
+    .sub-pill.updated { background: var(--flash-bg); }
+
+    /* TABELA WYPADKÓW (PKT 23) */
+    .accidents-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    .accidents-table th, .accidents-table td {
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      text-align: left;
+    }
+    .accidents-table th {
+      background: var(--surface-alt);
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .accidents-table td.num-cell {
+      width: 150px;
+      transition: background 0.6s;
+    }
+    .accidents-table td.num-cell.updated { background: var(--flash-bg); }
+    .num-cell-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .empty { color: var(--text-muted); font-size: 14px; padding: 14px 4px; }
+    .empty-inline { color: var(--text-muted); font-size: 13px; font-style: italic; padding: 2px 4px; }
+
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 10px 15px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.25);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 50;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>🚒 Panel KDR – Kopiowanie notatki do SWD</h1>
+      <span id="statusBadge" class="status-pill">Wpisz kod z aplikacji</span>
+    </div>
+    <div class="controls">
+      <input
+        id="codeInput"
+        type="text"
+        inputmode="numeric"
+        maxlength="7"
+        placeholder="Kod (np. 482-915)"
+        autocomplete="off"
+      />
+      <button class="btn btn-header-primary" onclick="connectFromHeader()">Pokaż notatkę</button>
+      <button id="closeNoteBtn" class="btn btn-danger" style="display:none;" onclick="clearCurrentSession()" title="Zamknij i wyczyść ekran na wspólnym komputerze">
+        ✖ Zamknij notatkę
+      </button>
+      <button id="themeBtn" class="btn btn-header" onclick="toggleTheme()">🌙 Tryb nocny</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card" id="mainCard">
+      <div id="welcomeView" class="welcome-box">
+        <div class="welcome-icon">🖥️</div>
+        <h2 class="welcome-title">Otwórz swoją notatkę KDR na komputerze</h2>
+        <p class="welcome-desc">
+          W aplikacji <strong>FireFighter Helper</strong> otwórz swoją notatkę z akcji, zjedź na sam dół
+          i kliknij <strong>„Przekaż KDR / Otwórz na PC (www)”</strong>, a następnie wpisz wyświetlony 6-cyfrowy kod poniżej.
+        </p>
+        <div class="welcome-form">
+          <input
+            id="welcomeCodeInput"
+            class="welcome-code-input"
+            type="text"
+            inputmode="numeric"
+            maxlength="7"
+            placeholder="000-000"
+            autocomplete="off"
+          />
+          <button class="welcome-submit-btn" onclick="connectFromWelcome()">Pokaż notatkę</button>
+        </div>
+        <div id="welcomeError" class="error-msg" style="display:none;"></div>
+      </div>
+
+      <div id="noteView" style="display:none;">
+        <div class="detail-header">
+          <div>
+            <div class="detail-title-row">
+              <span id="detailTypeBadge" class="badge badge-other"></span>
+              <h2 class="detail-title" id="detailTitle">Notatka KDR</h2>
+            </div>
+            <div class="meta" id="detailMeta"></div>
+          </div>
+          <div id="detailTopActions" class="detail-top-actions"></div>
+        </div>
+        <div id="detailContent"></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="https://www.gstatic.com/firebasejs/11.10.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/11.10.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/11.10.0/firebase-database-compat.js"></script>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyBYCXDxKy1Q3sXf4CW5rlNtu2xFmjIUA1M",
+      authDomain: "firefighterhelper-52bae.firebaseapp.com",
+      databaseURL: "https://firefighterhelper-52bae-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "firefighterhelper-52bae",
+      storageBucket: "firefighterhelper-52bae.firebasestorage.app",
+      messagingSenderId: "357395872260",
+      appId: "1:357395872260:web:4f32953e902980832e1351"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.database();
+
+    const ACTION_TIME_STAGES = [
+      { key: "wyjazd", label: "Wyjazd", color: "#616161" },
+      { key: "naMiejscu", label: "Na miejscu", color: "#1565C0" },
+      { key: "lokalizacja", label: "Lokalizacja", color: "#6A1B9A" },
+      { key: "zakonczenie", label: "Zakończenie", color: "#2E7D32" },
+      { key: "baza", label: "Baza", color: "#616161" }
+    ];
+
+    const SWD_DISPLAY_LABELS = {
+      "pog ratunkowe": "Pog. ratunkowe",
+      "pog energ": "Pog. energ.",
+      "pog gazowe": "Pog. gazowe",
+      "hydr zew": "Hydr. zew.",
+      "zb sztucznych": "Zb. sztucznych",
+      "zb naturalnych": "Zb. naturalnych"
+    };
+
+    const SWD_JOP_ORDER = ["JRG", "OSP KSRG", "OSP Inne"];
+    const SWD_PODMIOTY_ORDER = [
+      "Pog. ratunkowe", "Pog. energ.", "Pog. gazowe", "Służby leśne",
+      "Wojsko", "Policja", "Straż Gminna (miejska)", "PIOŚ",
+      "WOPR", "GOPR (TOPR)", "Inne podmioty"
+    ];
+
+    const AF_VISIBLE_CARD_NUMS = new Set(["33.1", "4", "5", "6", "7", "14", "33.2", "33.3", "33.4", "33.5", "33.6"]);
+
+    const HANDLED_KEYS = new Set([
+      "createdAt", "updatedAt", "expiresAt", "shareCode", "ownerUid",
+      "incidentId", "incidentType", "kdrDisplayName", "skCode",
+      "dataZdarzenia", "adres", "miejscowosc", "pogoda", "czasyZdarzenia",
+      "opis", "obiekt", "rodzajBudynku", "rodzajObiektuPozar", "wlasciciel", "liczbaKondygnacji",
+      "instalacjeOchronne",
+      "wielkoscObiektu", "wymiaryObiektu", "wielkoscPozaru", "wielkoscMz", "podrodzajeMz",
+      "wielkoscZdarzeniaPowierzchnia", "wielkoscZdarzeniaKubatura", "nrOnz",
+      "przyczyna", "przyczynaOpis", "ulegloZniszczeniu",
+      "kierowalDzialaniami", "kierowalOdGodziny", "kierujacyDzialaniami", "obsada", "przybyliNaMiejsce", "przekazanieMiejsca",
+      "jopPojazdy", "jopOsoby", "pozostalePodmioty", "pozostalePodmiotyOsoby",
+      "miejscaDzialan", "prowadzonoDzialania", "uzytySprzet",
+      "liczbaPradow", "pradyWody", "pradyPiany", "pradyProszku",
+      "zuzycieWody", "zuzyciePiany", "zuzycieSorbentu", "zuzycieNeutralizatorow",
+      "zrodlaWody", "zrodlaWodyIlosc",
+      "medyczneRazem", "medyczneKpp", "medycznePrzekazanoZrm", "medyczneEwakuowano",
+      "koordynatorMedyczny", "poszkodowani", "wypadki",
+      "straty", "stratyBudynki", "uratowaneMienie",
+      "manuallyEdited", "syncStatus", "photos", "zdjecia", "images"
+    ]);
+
+    let currentRef = null;
+    let currentCode = "";
+    let currentItem = null;
+    let currentExpiresAt = 0;
+    let prevFlatSnapshot = null;
+    let initialLoadDone = false;
+    let showEmptyCards = false;
+    let copiedKeys = new Set();
+    let expiryInterval = null;
+    let toastTimer = null;
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2000);
+    }
+
+    function toggleTheme() {
+      document.body.classList.toggle("dark");
+      localStorage.setItem("kdr_pc_dark_mode", String(document.body.classList.contains("dark")));
+      updateThemeBtn();
+    }
+
+    function updateThemeBtn() {
+      document.getElementById("themeBtn").textContent = document.body.classList.contains("dark")
+        ? "☀️ Tryb dzienny"
+        : "🌙 Tryb nocny";
+    }
+
+    function normalizeShareCode(raw) {
+      return String(raw || "").replace(/\D/g, "").slice(0, 6);
+    }
+
+    function formatShareCode(raw) {
+      const digits = normalizeShareCode(raw);
+      if (digits.length > 3) {
+        return digits.slice(0, 3) + "-" + digits.slice(3);
+      }
+      return digits;
+    }
+
+    function formatTime(val) {
+      if (!val) return "brak daty";
+      const d = new Date(val);
+      return isNaN(d.getTime()) ? String(val) : d.toLocaleString("pl-PL");
+    }
+
+    function formatRemaining(expiresAt) {
+      if (!expiresAt) return "";
+      const diff = expiresAt - Date.now();
+      if (diff <= 0) return "wygasł";
+      const mins = Math.ceil(diff / 60000);
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+      if (h > 0 && m > 0) return `${h} godz. ${m} min`;
+      if (h > 0) return `${h} godz.`;
+      return `${m} min`;
+    }
+
+    function hasVal(v) {
+      if (Array.isArray(v)) return v.some(x => hasVal(x));
+      return v !== null && v !== undefined && String(v).trim() !== "";
+    }
+
+    function hasPositiveNumber(v) {
+      if (!hasVal(v)) return false;
+      const num = parseFloat(String(v).replace(",", "."));
+      return !isNaN(num) && num > 0;
+    }
+
+    function extractPureNumber(val) {
+      const s = String(val ?? "").trim();
+      const match = s.match(/-?\d+(?:[.,]\d+)?/);
+      return match ? match[0] : s;
+    }
+
+    function normalizeKey(str) {
+      return String(str || "").replace(/\./g, "").replace(/\s+/g, " ").trim().toLowerCase();
+    }
+
+    function prettySwdLabel(rawKey) {
+      const norm = normalizeKey(rawKey);
+      return SWD_DISPLAY_LABELS[norm] || String(rawKey || "").trim();
+    }
+
+    function getTypeBadgeClass(type) {
+      const t = (type || "").toUpperCase();
+      if (t.includes("POŻAR") || t.includes("POZAR")) return "badge-pozar";
+      if (t === "MZ") return "badge-mz";
+      return "badge-other";
+    }
+
+    // --- BUDOWANIE KART 1:1 JAK W NOTATCE KDR (KOLEJNOŚĆ SWD) ---
+    function buildSwdCards(data) {
+      const cards = [];
+
+      const textRow = (key, label, raw, opts = {}) => {
+        if (!hasVal(raw)) return null;
+        const clean = String(raw).trim();
+        return {
+          type: "row",
+          key,
+          label,
+          display: clean,
+          copyValue: clean,
+          isAddress: !!opts.isAddress,
+          hideLabel: !!opts.hideLabel
+        };
+      };
+
+      const numRow = (key, label, raw, unit = "", onlyPositive = false) => {
+        if (onlyPositive ? !hasPositiveNumber(raw) : !hasVal(raw)) return null;
+        const pure = extractPureNumber(raw);
+        const display = unit ? `${pure} ${unit}` : pure;
+        return { type: "row", key, label, display, copyValue: pure };
+      };
+
+      const listRow = (key, label, arr, opts = {}) => {
+        if (!Array.isArray(arr)) return null;
+        const items = arr.map(x => String(x || "").trim()).filter(Boolean);
+        if (!items.length) return null;
+        const text = items.join("\n");
+        return { type: "row", key, label, display: text, copyValue: text, hideLabel: !!opts.hideLabel };
+      };
+
+      const buildPairRows = (prefix, pojObj, osObj, preferredOrder = []) => {
+        const pojByNorm = {};
+        const osByNorm = {};
+        const labelsByNorm = {};
+
+        Object.entries(pojObj || {}).forEach(([k, v]) => {
+          if (!hasPositiveNumber(v)) return;
+          const n = normalizeKey(k);
+          pojByNorm[n] = extractPureNumber(v);
+          labelsByNorm[n] = prettySwdLabel(k);
+        });
+        Object.entries(osObj || {}).forEach(([k, v]) => {
+          if (!hasPositiveNumber(v)) return;
+          const n = normalizeKey(k);
+          osByNorm[n] = extractPureNumber(v);
+          if (!labelsByNorm[n]) labelsByNorm[n] = prettySwdLabel(k);
+        });
+
+        const orderIndex = new Map(preferredOrder.map((name, i) => [normalizeKey(name), i]));
+        const norms = Array.from(new Set([...Object.keys(pojByNorm), ...Object.keys(osByNorm)]));
+        norms.sort((a, b) => {
+          const ia = orderIndex.has(a) ? orderIndex.get(a) : 999;
+          const ib = orderIndex.has(b) ? orderIndex.get(b) : 999;
+          return ia !== ib ? ia - ib : a.localeCompare(b, "pl");
+        });
+
+        return norms.map(n => {
+          const pills = [];
+          if (pojByNorm[n]) {
+            const p = pojByNorm[n];
+            pills.push({ key: `${prefix}.poj.${n}`, display: `Pojazdy: ${p}`, copyValue: p, btnLabel: p });
+          }
+          if (osByNorm[n]) {
+            const o = osByNorm[n];
+            pills.push({ key: `${prefix}.os.${n}`, display: `Osoby: ${o}`, copyValue: o, btnLabel: o });
+          }
+          return { type: "pills", label: labelsByNorm[n], pills };
+        });
+      };
+
+      const addCard = (num, title, blocks, opts = {}) => {
+        const cleanBlocks = blocks
+          .map(b => {
+            if (!b) return null;
+            if (b.type === "subsection") {
+              const items = (b.items || []).filter(Boolean);
+              return items.length ? { ...b, items } : null;
+            }
+            return b;
+          })
+          .filter(Boolean);
+
+        cards.push({
+          num,
+          title,
+          blocks: cleanBlocks,
+          hasContent: cleanBlocks.length > 0,
+          isMedicalAlert: !!opts.isMedicalAlert && cleanBlocks.length > 0
+        });
+      };
+
+      // 33.1. Dane opisowe i notatka głosowa
+      addCard("33.1", "Dane opisowe i notatka głosowa", [
+        textRow("opis", "Opis zdarzenia", data.opis, { hideLabel: true })
+      ]);
+
+      // 4. Rodzaj zdarzenia
+      const sec4Blocks = [
+        textRow("incidentType", "Rodzaj zdarzenia", data.incidentType),
+        textRow("dataZdarzenia", "Data zdarzenia", data.dataZdarzenia)
+      ];
+      if (data.incidentType === "POŻAR" || hasVal(data.wielkoscPozaru)) {
+        sec4Blocks.push(textRow("wielkoscPozaru", "Wielkość pożaru", data.wielkoscPozaru));
+      }
+      if (data.incidentType === "MZ" || hasVal(data.wielkoscMz) || (Array.isArray(data.podrodzajeMz) && data.podrodzajeMz.length)) {
+        sec4Blocks.push(textRow("wielkoscMz", "Wielkość miejscowego zagrożenia", data.wielkoscMz));
+        sec4Blocks.push(listRow("podrodzajeMz", "Podrodzaj MZ", data.podrodzajeMz));
+      }
+      addCard("4", "Rodzaj zdarzenia", sec4Blocks);
+
+      // 5. Adres
+      addCard("5", "Adres", [
+        textRow("adres", "Adres", data.adres, { isAddress: true, hideLabel: true })
+      ]);
+
+      // 6. Obiekt
+      addCard("6", "Obiekt", [
+        textRow("obiekt", "Obiekt", data.obiekt, { hideLabel: true })
+      ]);
+
+      // 7. Właściciel lub użytkownik
+      addCard("7", "Właściciel lub użytkownik", [
+        textRow("wlasciciel", "Właściciel lub użytkownik", data.wlasciciel, { hideLabel: true })
+      ]);
+
+      // 14. W działaniach udział brało
+      const jopRows = buildPairRows("jop", data.jopPojazdy, data.jopOsoby, SWD_JOP_ORDER);
+      const podmiotyRows = buildPairRows("podmioty", data.pozostalePodmioty, data.pozostalePodmiotyOsoby, SWD_PODMIOTY_ORDER);
+      addCard("14", "W działaniach udział brało", [
+        jopRows.length ? { type: "subsection", title: "Jednostki ochr. ppoż.", items: jopRows } : null,
+        podmiotyRows.length ? { type: "subsection", title: "Pozostałe podmioty", items: podmiotyRows } : null
+      ]);
+
+      // 16. Rodzaj prowadzonych działań
+      addCard("16", "Rodzaj prowadzonych działań", [
+        listRow("prowadzonoDzialania", "Rodzaj prowadzonych działań", data.prowadzonoDzialania, { hideLabel: true })
+      ]);
+
+      // 17. Działania ratownicze prowadzono z użyciem sprzętu
+      addCard("17", "Działania ratownicze prowadzono z użyciem sprzętu", [
+        listRow("uzytySprzet", "Użyty sprzęt", data.uzytySprzet, { hideLabel: true })
+      ]);
+
+      // 18. Miejsce prowadzenia działań
+      addCard("18", "Miejsce prowadzenia działań", [
+        listRow("miejscaDzialan", "Miejsce prowadzenia działań", data.miejscaDzialan, { hideLabel: true })
+      ]);
+
+      // 19. Użyte środki, zaopatrzenie wodne
+      const hasDetailedStreams =
+        hasPositiveNumber(data.pradyWody) ||
+        hasPositiveNumber(data.pradyProszku) ||
+        hasPositiveNumber(data.pradyPiany);
+      const pradyItems = [
+        numRow("pradyWody", "Wody", data.pradyWody, "szt.", true),
+        numRow("pradyProszku", "Proszku", data.pradyProszku, "szt.", true),
+        numRow("pradyPiany", "Piany", data.pradyPiany, "szt.", true),
+        !hasDetailedStreams ? numRow("liczbaPradow", "Liczba prądów (razem)", data.liczbaPradow, "szt.", true) : null
+      ];
+
+      const zuzytoItems = [
+        numRow("zuzycieWody", "Wody", data.zuzycieWody, "m³", true),
+        numRow("zuzyciePiany", "Środka pianotwórczego", data.zuzyciePiany, "dm³", true),
+        numRow("zuzycieNeutralizatorow", "Neutralizatorów", data.zuzycieNeutralizatorow, "kg", true),
+        numRow("zuzycieSorbentu", "Sorbentów", data.zuzycieSorbentu, "kg", true)
+      ];
+
+      const zwList = Array.isArray(data.zrodlaWody) ? data.zrodlaWody : [];
+      const zwQty = data.zrodlaWodyIlosc || {};
+      const qtyByNorm = {};
+      Object.entries(zwQty).forEach(([k, v]) => {
+        if (hasPositiveNumber(v)) qtyByNorm[normalizeKey(k)] = { label: prettySwdLabel(k), val: extractPureNumber(v) };
+      });
+      const usedNorms = new Set();
+      const waterItems = [];
+      zwList.forEach(srcName => {
+        const cleanName = prettySwdLabel(srcName);
+        if (!cleanName) return;
+        const norm = normalizeKey(cleanName);
+        usedNorms.add(norm);
+        const match = qtyByNorm[norm];
+        if (match) {
+          waterItems.push({
+            type: "row",
+            key: `zrodlaWody.${norm}`,
+            label: cleanName,
+            display: `${match.val} m³`,
+            copyValue: match.val
+          });
+        } else {
+          waterItems.push({
+            type: "row",
+            key: `zrodlaWody.${norm}`,
+            label: cleanName,
+            display: "korzystano",
+            copyValue: cleanName
+          });
+        }
+      });
+      Object.entries(qtyByNorm).forEach(([norm, info]) => {
+        if (!usedNorms.has(norm)) {
+          waterItems.push({
+            type: "row",
+            key: `zrodlaWody.${norm}`,
+            label: info.label,
+            display: `${info.val} m³`,
+            copyValue: info.val
+          });
+        }
+      });
+
+      addCard("19", "Użyte środki, zaopatrzenie wodne", [
+        { type: "subsection", title: "Podano prądów", items: pradyItems },
+        { type: "subsection", title: "Zużyto", items: zuzytoItems },
+        { type: "subsection", title: "Korzystano z (zaopatrzenie wodne)", items: waterItems }
+      ]);
+
+      // 20. Nr ONZ substancji
+      addCard("20", "Nr ONZ substancji", [
+        textRow("nrOnz", "Nr ONZ", data.nrOnz, { hideLabel: true })
+      ]);
+
+      // 22–23. Medyczne działania ratownicze i Wypadki z ludźmi
+      const med22Items = [
+        numRow("medyczneRazem", "Na terenie akcji", data.medyczneRazem, "os.", true),
+        numRow("medyczneKpp", "w tym przez strażaków", data.medyczneKpp, "os.", true),
+        numRow("medycznePrzekazanoZrm", "Przekazano jednostkom ochrony zdrowia", data.medycznePrzekazanoZrm, "os.", true),
+        numRow("medyczneEwakuowano", "Ewakuowano ze strefy zagrożenia", data.medyczneEwakuowano, "os.", true)
+      ];
+
+      const wyp = data.wypadki || {};
+      const wypRowsConfig = [
+        ["ratownicy", "Ratownicy"],
+        ["strazacy", "w tym strażacy"],
+        ["inneOsoby", "Inne osoby"],
+        ["dzieci", "w tym dzieci"]
+      ];
+      const accidentTableRows = wypRowsConfig
+        .map(([k, lbl]) => {
+          const grp = wyp[k] || {};
+          const sm = hasPositiveNumber(grp.smiertelne) ? extractPureNumber(grp.smiertelne) : "";
+          const ra = hasPositiveNumber(grp.ranni) ? extractPureNumber(grp.ranni) : "";
+          if (!sm && !ra) return null;
+          return { key: k, label: lbl, smiertelne: sm, ranni: ra };
+        })
+        .filter(Boolean);
+
+      addCard("22–23", "Medyczne działania ratownicze", [
+        { type: "subsection", title: "22. Medyczne działania ratownicze", items: med22Items },
+        accidentTableRows.length
+          ? { type: "subsection", title: "23. Wypadki z ludźmi", items: [{ type: "accidentsTable", rows: accidentTableRows }] }
+          : null
+      ], { isMedicalAlert: true });
+
+      // 24. Dane osób poszkodowanych
+      const victimRows = [];
+      if (Array.isArray(data.poszkodowani)) {
+        data.poszkodowani.forEach((p, idx) => {
+          if (!p || typeof p !== "object") return;
+          const pid = p.id || `P${idx + 1}`;
+          const pills = [];
+          if (hasVal(p.wiek)) {
+            const val = extractPureNumber(p.wiek);
+            pills.push({ key: `poszk.${pid}.wiek`, display: `Wiek: ${val}`, copyValue: val, btnLabel: val });
+          }
+          if (hasVal(p.plec)) {
+            const val = String(p.plec).trim();
+            pills.push({ key: `poszk.${pid}.plec`, display: `Płeć: ${val}`, copyValue: val, btnLabel: val });
+          }
+          if (pills.length) victimRows.push({ type: "pills", label: pid, pills });
+        });
+      }
+      addCard("24", "Dane osób poszkodowanych", victimRows);
+
+      // 25. Wielkość zdarzenia
+      addCard("25", "Wielkość zdarzenia", [
+        numRow("wielkoscZdarzeniaPowierzchnia", "Powierzchnia", data.wielkoscZdarzeniaPowierzchnia, "m²"),
+        numRow("wielkoscZdarzeniaKubatura", "Kubatura", data.wielkoscZdarzeniaKubatura, "m³")
+      ]);
+
+      // 26. Wielkość obiektu
+      const wym = data.wymiaryObiektu || {};
+      const dimPills = [];
+      if (hasVal(wym.dl)) {
+        const v = extractPureNumber(wym.dl);
+        dimPills.push({ key: "wymiaryObiektu.dl", display: `Dł.: ${v} m`, copyValue: v, btnLabel: v });
+      }
+      if (hasVal(wym.szer)) {
+        const v = extractPureNumber(wym.szer);
+        dimPills.push({ key: "wymiaryObiektu.szer", display: `Sz.: ${v} m`, copyValue: v, btnLabel: v });
+      }
+      if (hasVal(wym.wys)) {
+        const v = extractPureNumber(wym.wys);
+        dimPills.push({ key: "wymiaryObiektu.wys", display: `Wys.: ${v} m`, copyValue: v, btnLabel: v });
+      }
+      const sec26Blocks = dimPills.length
+        ? [{ type: "pills", label: "Wymiary", pills: dimPills }]
+        : [textRow("wielkoscObiektu", "Wielkość obiektu", data.wielkoscObiektu, { hideLabel: true })];
+      addCard("26", "Wielkość obiektu", sec26Blocks);
+
+      // 27. Straty
+      addCard("27", "Straty", [
+        numRow("straty", "Ogółem", data.straty, "tys. zł"),
+        numRow("stratyBudynki", "W tym budynki", data.stratyBudynki, "tys. zł")
+      ]);
+
+      // 28. Uratowane mienie
+      addCard("28", "Uratowane mienie", [
+        numRow("uratowaneMienie", "W tys. zł", data.uratowaneMienie, "tys. zł")
+      ]);
+
+      // 29. Przypuszczalna przyczyna zdarzenia
+      const przyczynaBlocks = [];
+      if (hasVal(data.przyczynaOpis)) {
+        przyczynaBlocks.push(textRow("przyczynaOpis", "Przyczyna", data.przyczynaOpis, { hideLabel: !hasVal(data.przyczyna) }));
+      }
+      if (hasVal(data.przyczyna) && String(data.przyczyna).trim() !== String(data.przyczynaOpis || "").trim()) {
+        przyczynaBlocks.push(textRow("przyczyna", "Kod / kategoria", data.przyczyna));
+      }
+      addCard("29", "Przypuszczalna przyczyna zdarzenia", przyczynaBlocks);
+
+      // 30. Dane o obiekcie — Rodzaj budynku, obiektu
+      addCard("30", "Dane o obiekcie — Rodzaj budynku, obiektu", [
+        listRow("rodzajBudynku", "Rodzaj budynku, obiektu", data.rodzajBudynku, {
+          hideLabel: !hasVal(data.rodzajObiektuPozar) && !hasVal(data.liczbaKondygnacji)
+        }),
+        textRow("rodzajObiektuPozar", "Rodzaj obiektu (archiwalne)", data.rodzajObiektuPozar),
+        numRow("liczbaKondygnacji", "Liczba kondygnacji", data.liczbaKondygnacji)
+      ]);
+
+      // 31. Kierował działaniami (1 lub wielu KDR)
+      const rawCommanders = Array.isArray(data.kierujacyDzialaniami) && data.kierujacyDzialaniami.length
+        ? data.kierujacyDzialaniami
+            .filter(c => c && typeof c === "object" && (hasVal(c.name) || hasVal(c.fromTime)))
+            .map(c => ({ name: hasVal(c.name) ? String(c.name).trim() : "", fromTime: hasVal(c.fromTime) ? String(c.fromTime).trim() : "" }))
+        : (hasVal(data.kierowalDzialaniami) || hasVal(data.kierowalOdGodziny))
+          ? [{ name: hasVal(data.kierowalDzialaniami) ? String(data.kierowalDzialaniami).trim() : "", fromTime: hasVal(data.kierowalOdGodziny) ? String(data.kierowalOdGodziny).trim() : "" }]
+          : [];
+
+      const sec31Blocks = rawCommanders.length <= 1
+        ? [
+            textRow("kierowalDzialaniami", "Kierujący (KDR)", rawCommanders[0] ? rawCommanders[0].name : ""),
+            textRow("kierowalOdGodziny", "Od godziny", rawCommanders[0] ? rawCommanders[0].fromTime : "")
+          ]
+        : rawCommanders.map((cmd, idx) => ({
+            type: "subsection",
+            title: `KDR ${idx + 1}`,
+            items: [
+              textRow(`kierujacyDzialaniami.${idx}.name`, "Kierujący (KDR)", cmd.name),
+              textRow(`kierujacyDzialaniami.${idx}.fromTime`, "Od godziny", cmd.fromTime)
+            ]
+          }));
+
+      addCard("31", "Kierował działaniami", sec31Blocks);
+
+      // 32. Koordynacja medycznych działań ratowniczych
+      addCard("32", "Koordynacja medycznych działań ratowniczych", [
+        textRow("koordynatorMedyczny", "Koordynator", data.koordynatorMedyczny, { hideLabel: true })
+      ]);
+
+      // 33.2. Przybyli na miejsce zdarzenia
+      addCard("33.2", "Przybyli na miejsce zdarzenia", [
+        textRow("przybyliNaMiejsce", "Przybyli", data.przybyliNaMiejsce, { hideLabel: true })
+      ]);
+
+      // 33.3. Uległo zniszczeniu lub spaleniu
+      addCard("33.3", "Uległo zniszczeniu lub spaleniu", [
+        textRow("ulegloZniszczeniu", "Zniszczenia", data.ulegloZniszczeniu, { hideLabel: true })
+      ]);
+
+      // 33.4. Warunki atmosferyczne
+      addCard("33.4", "Warunki atmosferyczne", [
+        textRow("pogoda", "Warunki atmosferyczne", data.pogoda, { hideLabel: true })
+      ]);
+
+      // 33.5. Przekazanie miejsca zdarzenia
+      addCard("33.5", "Przekazanie miejsca zdarzenia", [
+        textRow("przekazanieMiejsca", "Przekazanie miejsca", data.przekazanieMiejsca, { hideLabel: true })
+      ]);
+
+      // 33.6. Obsada (3 rozdzielone kafelki: Dowódca, Kierowca, Ratownicy)
+      const obsada = data.obsada || {};
+      const obsadaRoles = [
+        { key: "obsada.dowodca", role: "Dowódca", val: hasVal(obsada.dowodca) ? String(obsada.dowodca).trim() : "" },
+        { key: "obsada.kierowca", role: "Kierowca", val: hasVal(obsada.kierowca) ? String(obsada.kierowca).trim() : "" },
+        { key: "obsada.ratownicy", role: "Ratownicy", val: hasVal(obsada.ratownicy) ? String(obsada.ratownicy).trim() : "" }
+      ];
+      const hasAnyObsada = obsadaRoles.some(r => r.val !== "");
+      addCard("33.6", "Obsada", hasAnyObsada ? [{ type: "obsadaGrid", roles: obsadaRoles }] : []);
+
+      // Fallback dla nowych pól
+      const extraItems = [];
+      Object.entries(data).forEach(([k, v]) => {
+        if (HANDLED_KEYS.has(k)) return;
+        if (Array.isArray(v)) {
+          extraItems.push(listRow(k, k, v));
+        } else if (v && typeof v === "object") {
+          const str = Object.entries(v).filter(([, x]) => hasVal(x)).map(([sk, sv]) => `${sk}: ${sv}`).join("\n");
+          if (str) extraItems.push({ type: "row", key: k, label: k, display: str, copyValue: str });
+        } else if (hasVal(v)) {
+          extraItems.push(textRow(k, k, v));
+        }
+      });
+      if (extraItems.filter(Boolean).length) {
+        addCard("+", "Pozostałe pola", extraItems);
+      }
+
+      return cards;
+    }
+
+    function flattenIncident(data, cards) {
+      const map = {};
+      const czasy = data.czasyZdarzenia || {};
+      ACTION_TIME_STAGES.forEach(s => {
+        if (hasVal(czasy[s.key])) map[`czasyZdarzenia.${s.key}`] = String(czasy[s.key]).trim();
+      });
+
+      const visitItems = (items) => {
+        items.forEach(item => {
+          if (item.type === "subsection") {
+            visitItems(item.items);
+          } else if (item.type === "row") {
+            map[item.key] = item.copyValue;
+          } else if (item.type === "pills") {
+            item.pills.forEach(p => { map[p.key] = p.copyValue; });
+          } else if (item.type === "obsadaGrid") {
+            item.roles.forEach(r => {
+              if (r.val) map[r.key] = r.val;
+            });
+          } else if (item.type === "accidentsTable") {
+            item.rows.forEach(r => {
+              if (r.smiertelne) map[`wypadki.${r.key}.smiertelne`] = r.smiertelne;
+              if (r.ranni) map[`wypadki.${r.key}.ranni`] = r.ranni;
+            });
+          }
+        });
+      };
+
+      cards.forEach(c => visitItems(c.blocks));
+      return map;
+    }
+
+    function copyValueToClipboard(key, value, el, copiedLabel) {
+      const mark = () => {
+        copiedKeys.add(key);
+        if (el) {
+          el.classList.add("copied");
+          if (copiedLabel) el.textContent = copiedLabel;
+        }
+        showToast(`Skopiowano: ${value.length > 45 ? value.slice(0, 45) + "…" : value}`);
+      };
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(value).then(mark);
+      } else {
+        prompt("Skopiuj wartość (Ctrl+C):", value);
+        mark();
+      }
+    }
+
+    function resetCopiedMarks() {
+      copiedKeys.clear();
+      renderNote(new Set());
+      showToast("Wyczyszczono oznaczenia skopiowanych pól.");
+    }
+
+    function toggleShowEmptyCards() {
+      showEmptyCards = !showEmptyCards;
+      renderNote(new Set());
+    }
+
+    function renderEntry(entry, changedKeys) {
+      if (entry.type === "subsection") {
+        const box = document.createElement("div");
+        box.className = "subsection-box";
+        const h4 = document.createElement("div");
+        h4.className = "subsection-title";
+        h4.textContent = entry.title;
+        box.appendChild(h4);
+        entry.items.forEach(subItem => box.appendChild(renderEntry(subItem, changedKeys)));
+        return box;
+      }
+
+      if (entry.type === "obsadaGrid") {
+        const grid = document.createElement("div");
+        grid.className = "obsada-grid";
+        entry.roles.forEach(r => {
+          const box = document.createElement("div");
+          box.className = "obsada-box";
+          if (changedKeys.has(r.key)) {
+            box.classList.add("updated");
+            setTimeout(() => box.classList.remove("updated"), 2200);
+          }
+
+          const head = document.createElement("div");
+          head.className = "obsada-box-header";
+          const roleSpan = document.createElement("span");
+          roleSpan.className = "obsada-role";
+          roleSpan.textContent = r.role;
+          head.appendChild(roleSpan);
+
+          if (r.val) {
+            const isCopied = copiedKeys.has(r.key);
+            const copyBtn = document.createElement("button");
+            copyBtn.className = "btn btn-copy" + (isCopied ? " copied" : "");
+            copyBtn.textContent = isCopied ? "✓ Skopiowano" : "📋 Kopiuj";
+            copyBtn.onclick = () => copyValueToClipboard(r.key, r.val, copyBtn, "✓ Skopiowano");
+            head.appendChild(copyBtn);
+          }
+
+          const valDiv = document.createElement("div");
+          valDiv.className = "obsada-value";
+          if (r.val) {
+            valDiv.textContent = r.val;
+          } else {
+            valDiv.className = "obsada-value empty-inline";
+            valDiv.textContent = "Brak wpisu";
+          }
+
+          box.appendChild(head);
+          box.appendChild(valDiv);
+          grid.appendChild(box);
+        });
+        return grid;
+      }
+
+      if (entry.type === "accidentsTable") {
+        const table = document.createElement("table");
+        table.className = "accidents-table";
+        const thead = document.createElement("thead");
+        const hr = document.createElement("tr");
+        ["Kategoria", "Śmiertelne", "Ranni"].forEach(h => {
+          const th = document.createElement("th");
+          th.textContent = h;
+          hr.appendChild(th);
+        });
+        thead.appendChild(hr);
+        table.appendChild(thead);
+
+        const tbody = document.createElement("tbody");
+        entry.rows.forEach(r => {
+          const tr = document.createElement("tr");
+          const tdLbl = document.createElement("td");
+          tdLbl.textContent = r.label;
+          tr.appendChild(tdLbl);
+
+          [["smiertelne", r.smiertelne], ["ranni", r.ranni]].forEach(([field, val]) => {
+            const td = document.createElement("td");
+            td.className = "num-cell";
+            const cellKey = `wypadki.${r.key}.${field}`;
+            if (changedKeys.has(cellKey)) {
+              td.classList.add("updated");
+              setTimeout(() => td.classList.remove("updated"), 2200);
+            }
+            if (val) {
+              const inner = document.createElement("div");
+              inner.className = "num-cell-inner";
+              const numSpan = document.createElement("strong");
+              numSpan.textContent = val;
+              inner.appendChild(numSpan);
+
+              const isCopied = copiedKeys.has(cellKey);
+              const btn = document.createElement("button");
+              btn.className = "btn btn-copy" + (isCopied ? " copied" : "");
+              btn.textContent = isCopied ? "✓" : "📋";
+              btn.title = `Kopiuje: "${val}"`;
+              btn.onclick = () => copyValueToClipboard(cellKey, val, btn, "✓");
+              inner.appendChild(btn);
+              td.appendChild(inner);
+            } else {
+              td.textContent = "—";
+            }
+            tr.appendChild(td);
+          });
+
+          tbody.appendChild(tr);
+        });
+        table.appendChild(tbody);
+        return table;
+      }
+
+      const row = document.createElement("div");
+      row.className = "field-row" + (entry.hideLabel ? " no-label" : "");
+
+      if (!entry.hideLabel) {
+        const lbl = document.createElement("div");
+        lbl.className = "field-label";
+        lbl.textContent = entry.label;
+        row.appendChild(lbl);
+      }
+
+      if (entry.type === "row") {
+        if (changedKeys.has(entry.key)) {
+          row.classList.add("updated");
+          setTimeout(() => row.classList.remove("updated"), 2200);
+        }
+
+        const valDiv = document.createElement("div");
+        valDiv.className = "field-value";
+        valDiv.textContent = entry.display;
+        row.appendChild(valDiv);
+
+        const actions = document.createElement("div");
+        actions.className = "field-actions";
+
+        if (entry.isAddress) {
+          const mapLink = document.createElement("a");
+          mapLink.className = "btn-map";
+          mapLink.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(entry.copyValue)}`;
+          mapLink.target = "_blank";
+          mapLink.rel = "noopener noreferrer";
+          mapLink.textContent = "🗺️ Mapa";
+          actions.appendChild(mapLink);
+        }
+
+        const isCopied = copiedKeys.has(entry.key);
+        const copyBtn = document.createElement("button");
+        copyBtn.className = "btn btn-copy" + (isCopied ? " copied" : "");
+        copyBtn.textContent = isCopied ? "✓ Skopiowano" : "📋 Kopiuj";
+        copyBtn.title = `Kopiuje czystą wartość: "${entry.copyValue}"`;
+        copyBtn.onclick = () => copyValueToClipboard(entry.key, entry.copyValue, copyBtn, "✓ Skopiowano");
+        actions.appendChild(copyBtn);
+
+        row.appendChild(actions);
+      } else if (entry.type === "pills") {
+        const pillsWrap = document.createElement("div");
+        pillsWrap.className = "inline-pills";
+        pillsWrap.style.gridColumn = "span 2";
+
+        entry.pills.forEach(p => {
+          const pill = document.createElement("span");
+          pill.className = "sub-pill";
+          if (changedKeys.has(p.key)) {
+            pill.classList.add("updated");
+            setTimeout(() => pill.classList.remove("updated"), 2200);
+          }
+
+          const txt = document.createElement("span");
+          txt.textContent = p.display;
+          pill.appendChild(txt);
+
+          const isCopied = copiedKeys.has(p.key);
+          const btn = document.createElement("button");
+          btn.className = "btn btn-copy" + (isCopied ? " copied" : "");
+          btn.textContent = isCopied ? `✓ ${p.btnLabel}` : `📋 ${p.btnLabel}`;
+          btn.title = `Kopiuje wyłącznie: "${p.copyValue}"`;
+          btn.onclick = () => copyValueToClipboard(p.key, p.copyValue, btn, `✓ ${p.btnLabel}`);
+          pill.appendChild(btn);
+
+          pillsWrap.appendChild(pill);
+        });
+
+        row.appendChild(pillsWrap);
+      }
+
+      return row;
+    }
+
+    function renderNote(changedKeys) {
+      if (!currentItem) return;
+
+      document.getElementById("welcomeView").style.display = "none";
+      document.getElementById("noteView").style.display = "block";
+      document.getElementById("closeNoteBtn").style.display = "inline-block";
+
+      const data = currentItem.data;
+      const type = data.incidentType || "ZDARZENIE";
+      const obj = (data.obiekt || "").trim();
+
+      const badgeEl = document.getElementById("detailTypeBadge");
+      badgeEl.className = "badge " + getTypeBadgeClass(type);
+      badgeEl.textContent = type;
+
+      document.getElementById("detailTitle").textContent =
+        [obj, data.adres || "Brak adresu"].filter(Boolean).join(" • ");
+
+      const metaParts = [];
+      if (hasVal(data.kdrDisplayName)) metaParts.push(`KDR: ${data.kdrDisplayName}`);
+      if (hasVal(data.incidentId)) metaParts.push(`ID: ${data.incidentId}`);
+      metaParts.push(`Aktualizacja: ${formatTime(data.updatedAt || data.createdAt)}`);
+      document.getElementById("detailMeta").textContent = metaParts.join(" • ");
+
+      const topActionsEl = document.getElementById("detailTopActions");
+      topActionsEl.innerHTML = "";
+
+      const emptyToggleBtn = document.createElement("button");
+      emptyToggleBtn.className = "btn";
+      emptyToggleBtn.textContent = showEmptyCards ? "Ukryj puste działy SWD" : "Pokaż wszystkie działy SWD";
+      emptyToggleBtn.onclick = toggleShowEmptyCards;
+      topActionsEl.appendChild(emptyToggleBtn);
+
+      if (copiedKeys.size > 0) {
+        const resetBtn = document.createElement("button");
+        resetBtn.className = "btn";
+        resetBtn.textContent = "↺ Wyczyść odhaczone (✓)";
+        resetBtn.onclick = resetCopiedMarks;
+        topActionsEl.appendChild(resetBtn);
+      }
+
+      const contentEl = document.getElementById("detailContent");
+      contentEl.innerHTML = "";
+
+      // 1. Pasek statusów czasowych
+      const czasy = data.czasyZdarzenia || {};
+      const hasAnyTime = ACTION_TIME_STAGES.some(s => hasVal(czasy[s.key]));
+      if (hasAnyTime || showEmptyCards) {
+        const timesBar = document.createElement("div");
+        timesBar.className = "action-times-bar";
+        ACTION_TIME_STAGES.forEach(stage => {
+          const val = hasVal(czasy[stage.key]) ? String(czasy[stage.key]).trim() : "";
+          const fieldKey = `czasyZdarzenia.${stage.key}`;
+          const tile = document.createElement("button");
+          tile.type = "button";
+          tile.className = "time-stage-tile" + (val ? "" : " empty-stage");
+          tile.style.background = stage.color;
+
+          if (changedKeys.has(fieldKey)) {
+            tile.classList.add("updated");
+            setTimeout(() => tile.classList.remove("updated"), 2200);
+          }
+          const isCopied = copiedKeys.has(fieldKey);
+          if (isCopied) tile.classList.add("copied");
+
+          const lbl = document.createElement("span");
+          lbl.className = "time-stage-label";
+          lbl.textContent = stage.label;
+          const valSpan = document.createElement("span");
+          valSpan.className = "time-stage-val";
+          valSpan.textContent = val ? (isCopied ? `✓ ${val}` : val) : "—";
+
+          tile.appendChild(lbl);
+          tile.appendChild(valSpan);
+
+          if (val) {
+            tile.title = `Kliknij, aby skopiować godzinę: ${val}`;
+            tile.onclick = () => copyValueToClipboard(fieldKey, val, valSpan, `✓ ${val}`);
+          } else {
+            tile.disabled = true;
+          }
+
+          timesBar.appendChild(tile);
+        });
+        contentEl.appendChild(timesBar);
+      }
+
+      // 2. Karty SWD
+      const isAf = String(data.incidentType || "").toUpperCase() === "AF";
+      const visibleCards = currentItem.cards.filter(c => {
+        if (isAf && !showEmptyCards && !AF_VISIBLE_CARD_NUMS.has(c.num) && !c.hasContent) {
+          return false;
+        }
+        return showEmptyCards || c.hasContent;
+      });
+
+      if (!visibleCards.length) {
+        const emptyDiv = document.createElement("div");
+        emptyDiv.className = "empty";
+        emptyDiv.textContent = "Notatka nie zawiera jeszcze uzupełnionych pól – czekam na wpisy z telefonu KDR.";
+        contentEl.appendChild(emptyDiv);
+        return;
+      }
+
+      const cardsWrap = document.createElement("div");
+      cardsWrap.className = "swd-cards";
+
+      visibleCards.forEach(card => {
+        const cardEl = document.createElement("div");
+        cardEl.className = "swd-card" + (card.isMedicalAlert ? " medical-alert" : "") + (!card.hasContent ? " empty-card" : "");
+
+        const header = document.createElement("div");
+        header.className = "swd-card-header";
+        const titleWrap = document.createElement("div");
+        titleWrap.className = "swd-card-title-wrap";
+
+        const numBadge = document.createElement("span");
+        numBadge.className = "swd-num-badge";
+        numBadge.textContent = card.num;
+        const h3 = document.createElement("h3");
+        h3.className = "swd-card-title";
+        h3.textContent = card.title;
+
+        titleWrap.appendChild(numBadge);
+        titleWrap.appendChild(h3);
+        header.appendChild(titleWrap);
+        cardEl.appendChild(header);
+
+        const body = document.createElement("div");
+        body.className = "swd-card-body";
+
+        if (!card.hasContent) {
+          const emptyHint = document.createElement("div");
+          emptyHint.className = "empty-inline";
+          emptyHint.textContent = "Brak wpisu";
+          body.appendChild(emptyHint);
+        } else {
+          card.blocks.forEach(block => {
+            body.appendChild(renderEntry(block, changedKeys));
+          });
+        }
+
+        cardEl.appendChild(body);
+        cardsWrap.appendChild(cardEl);
+      });
+
+      contentEl.appendChild(cardsWrap);
+    }
+
+    function updateStatusPill() {
+      const badge = document.getElementById("statusBadge");
+      if (!currentCode || !currentItem) return;
+      const rem = formatRemaining(currentExpiresAt);
+      if (rem === "wygasł") {
+        clearCurrentSession("Kod udostępniania wygasł (minęły 2 godziny). Wygeneruj nowy kod w aplikacji.");
+        return;
+      }
+      badge.textContent = `Kod ${formatShareCode(currentCode)} • ważny ${rem}`;
+    }
+
+    function showWelcomeError(msg) {
+      const errEl = document.getElementById("welcomeError");
+      if (!msg) {
+        errEl.style.display = "none";
+        errEl.textContent = "";
+        return;
+      }
+      errEl.textContent = msg;
+      errEl.style.display = "block";
+    }
+
+    function clearCurrentSession(reasonMsg) {
+      if (currentRef) {
+        currentRef.off();
+        currentRef = null;
+      }
+      if (expiryInterval) {
+        clearInterval(expiryInterval);
+        expiryInterval = null;
+      }
+      currentCode = "";
+      currentItem = null;
+      currentExpiresAt = 0;
+      prevFlatSnapshot = null;
+      initialLoadDone = false;
+      copiedKeys.clear();
+
+      document.getElementById("codeInput").value = "";
+      document.getElementById("welcomeCodeInput").value = "";
+      document.getElementById("detailContent").innerHTML = "";
+      document.getElementById("noteView").style.display = "none";
+      document.getElementById("closeNoteBtn").style.display = "none";
+      document.getElementById("welcomeView").style.display = "block";
+      document.getElementById("statusBadge").textContent = "Wpisz kod z aplikacji";
+
+      if (window.history && window.history.replaceState) {
+        const cleanPath = window.location.pathname.endsWith(".html") ? window.location.pathname : "/";
+        window.history.replaceState({}, document.title, cleanPath);
+      }
+
+      showWelcomeError(reasonMsg || "");
+      if (!reasonMsg) {
+        showToast("Zamknięto notatkę i wyczyszczono ekran.");
+      }
+    }
+
+    async function ensureAnonymousSession() {
+      if (auth.currentUser) return auth.currentUser;
+      const cred = await auth.signInAnonymously();
+      return cred.user;
+    }
+
+    async function connectWithCode(rawInput) {
+      const clean = normalizeShareCode(rawInput);
+      if (clean.length !== 6) {
+        showWelcomeError("Wpisz pełny 6-cyfrowy kod z aplikacji (np. 482-915).");
+        showToast("Kod musi składać się z 6 cyfr.");
+        return;
+      }
+
+      const formatted = formatShareCode(clean);
+      document.getElementById("codeInput").value = formatted;
+      document.getElementById("welcomeCodeInput").value = formatted;
+      showWelcomeError("");
+
+      if (currentRef) {
+        currentRef.off();
+        currentRef = null;
+      }
+      if (expiryInterval) {
+        clearInterval(expiryInterval);
+        expiryInterval = null;
+      }
+
+      currentCode = clean;
+      currentItem = null;
+      prevFlatSnapshot = null;
+      initialLoadDone = false;
+      copiedKeys.clear();
+
+      document.getElementById("statusBadge").textContent = "Łączenie...";
+
+      try {
+        await ensureAnonymousSession();
+      } catch (authErr) {
+        document.getElementById("statusBadge").textContent = "Błąd autoryzacji";
+        showWelcomeError("Nie udało się nawiązać połączenia z Firebase Auth. Sprawdź dostęp do internetu.");
+        return;
+      }
+
+      currentRef = db.ref("kdr_shares/" + clean);
+
+      currentRef.on("value", (snapshot) => {
+        const data = snapshot.val();
+        if (!data || typeof data !== "object") {
+          const msg = initialLoadDone
+            ? "Sesja udostępniania została zakończona w telefonie KDR."
+            : "Nie znaleziono aktywnej notatki pod tym kodem. Sprawdź kod w aplikacji lub wygeneruj nowy.";
+          clearCurrentSession(msg);
+          return;
+        }
+
+        const exp = Number(data.expiresAt) || 0;
+        if (exp > 0 && exp <= Date.now()) {
+          clearCurrentSession("Ten kod już wygasł (upłynęły 2 godziny). Wygeneruj nowy kod w aplikacji.");
+          return;
+        }
+
+        currentExpiresAt = exp;
+        const cards = buildSwdCards(data);
+        const flat = flattenIncident(data, cards);
+        const changedKeys = new Set();
+
+        if (initialLoadDone && prevFlatSnapshot) {
+          Object.entries(flat).forEach(([k, v]) => {
+            if (prevFlatSnapshot[k] !== v) {
+              changedKeys.add(k);
+              copiedKeys.delete(k);
+            }
+          });
+        }
+
+        prevFlatSnapshot = flat;
+        initialLoadDone = true;
+        currentItem = { data, cards, flat };
+
+        updateStatusPill();
+        if (!expiryInterval) {
+          expiryInterval = setInterval(updateStatusPill, 15000);
+        }
+
+        renderNote(changedKeys);
+      }, (err) => {
+        const isPerm = err && (err.code === "PERMISSION_DENIED" || String(err.message || "").includes("permission_denied"));
+        const msg = isPerm
+          ? "Kod wygasł lub jest nieprawidłowy. Wygeneruj nowy 6-cyfrowy kod na dole notatki w aplikacji."
+          : `Błąd odczytu z serwera: ${err ? err.message : "nieznany błąd"}`;
+        clearCurrentSession(msg);
+      });
+    }
+
+    function connectFromHeader() {
+      connectWithCode(document.getElementById("codeInput").value);
+    }
+
+    function connectFromWelcome() {
+      connectWithCode(document.getElementById("welcomeCodeInput").value);
+    }
+
+    function bindCodeInputFormatting(inputEl, onEnter) {
+      inputEl.addEventListener("input", () => {
+        inputEl.value = formatShareCode(inputEl.value);
+      });
+      inputEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") onEnter();
+      });
+    }
+
+    bindCodeInputFormatting(document.getElementById("codeInput"), connectFromHeader);
+    bindCodeInputFormatting(document.getElementById("welcomeCodeInput"), connectFromWelcome);
+
+    if (localStorage.getItem("kdr_pc_dark_mode") === "true") {
+      document.body.classList.add("dark");
+    }
+    updateThemeBtn();
+
+    function getInitialCodeFromUrl() {
+      const params = new URLSearchParams(window.location.search);
+      const qCode = normalizeShareCode(params.get("code") || "");
+      if (qCode.length === 6) return qCode;
+      if (window.location.protocol === "http:" || window.location.protocol === "https:") {
+        const seg = window.location.pathname.replace(/^\/+|\/+$/g, "");
+        const pathCode = normalizeShareCode(seg);
+        if (seg && !seg.includes("/") && !seg.endsWith(".html") && pathCode.length === 6) {
+          return pathCode;
+        }
+      }
+      return "";
+    }
+
+    const initialUrlCode = getInitialCodeFromUrl();
+    if (initialUrlCode) {
+      connectWithCode(initialUrlCode);
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,2740 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panel SK – Podgląd notatek KDR na żywo</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --header-bg: #c8102e;
+      --header-text: #ffffff;
+      --accent: #c8102e;
+      --active-bg: #fef2f2;
+      --flash-bg: #fef08a;
+      --copied-bg: #dcfce7;
+      --copied-text: #166534;
+      --copied-border: #86efac;
+      --badge-pozar-bg: #fee2e2;
+      --badge-pozar-text: #991b1b;
+      --badge-mz-bg: #dbeafe;
+      --badge-mz-text: #1e40af;
+      --badge-other-bg: #e2e8f0;
+      --badge-other-text: #334155;
+      --btn-bg: #e2e8f0;
+      --btn-text: #0f172a;
+      --btn-hover: #cbd5e1;
+      --chip-bg: #f1f5f9;
+      --med-border: #dc2626;
+      --med-header-bg: #fef2f2;
+      --med-title: #b91c1c;
+    }
+
+    body.dark {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-alt: #131c2e;
+      --border: #334155;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --header-bg: #8f0d22;
+      --header-text: #f8fafc;
+      --accent: #ef4444;
+      --active-bg: #3b1518;
+      --flash-bg: #713f12;
+      --copied-bg: #14532d;
+      --copied-text: #bbf7d0;
+      --copied-border: #166534;
+      --badge-pozar-bg: #7f1d1d;
+      --badge-pozar-text: #fecaca;
+      --badge-mz-bg: #1e3a8a;
+      --badge-mz-text: #bfdbfe;
+      --badge-other-bg: #334155;
+      --badge-other-text: #e2e8f0;
+      --btn-bg: #334155;
+      --btn-text: #f1f5f9;
+      --btn-hover: #475569;
+      --chip-bg: #0f172a;
+      --med-border: #ef4444;
+      --med-header-bg: rgba(239, 68, 68, 0.16);
+      --med-title: #fca5a5;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); transition: background 0.2s, color 0.2s; }
+
+    header {
+      background: var(--header-bg);
+      color: var(--header-text);
+      padding: 12px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.18);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .brand { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .brand h1 { margin: 0; font-size: 17px; font-weight: 700; }
+
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .logged-controls { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .controls select {
+      padding: 7px 10px;
+      border: 1px solid rgba(255,255,255,0.25);
+      border-radius: 6px;
+      font-size: 13px;
+      background: rgba(255,255,255,0.95);
+      color: #0f172a;
+      max-width: 230px;
+    }
+
+    .sk-locked-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      background: rgba(255,255,255,0.18);
+      border: 1px solid rgba(255,255,255,0.32);
+      color: #ffffff;
+    }
+
+    /* BLOK KDR NA GÓRNYM PASKU: napis KDR + 2 przyciski (Online / Offline) + lista KDR po prawej */
+    .kdr-bar-group {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.2);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+    .kdr-bar-label {
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #ffffff;
+      padding: 0 4px;
+    }
+    .btn-kdr-status {
+      padding: 5px 9px;
+      font-size: 12px;
+      font-weight: 700;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(0, 0, 0, 0.25);
+      color: #ffffff;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+      white-space: nowrap;
+    }
+    .btn-kdr-status:hover { background: rgba(0, 0, 0, 0.42); }
+    .btn-kdr-status.active-online {
+      background: #15803d;
+      border-color: #86efac;
+      box-shadow: 0 0 0 1px rgba(134, 239, 172, 0.5);
+    }
+    .btn-kdr-status.active-offline {
+      background: #475569;
+      border-color: #cbd5e1;
+      box-shadow: 0 0 0 1px rgba(203, 213, 225, 0.5);
+    }
+
+    .btn {
+      padding: 7px 11px;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--btn-bg);
+      color: var(--btn-text);
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .btn:hover { background: var(--btn-hover); }
+    .btn-header { background: rgba(0,0,0,0.28); color: #fff; }
+    .btn-header:hover { background: rgba(0,0,0,0.45); }
+    .btn-logout { background: rgba(0,0,0,0.42); border-color: rgba(255,255,255,0.28); color: #fff; }
+    .btn-logout:hover { background: rgba(0,0,0,0.62); }
+    .btn-success { background: #15803d; color: #fff; }
+    .btn-success:hover { background: #166534; }
+    .btn-copy { padding: 4px 9px; font-size: 12px; white-space: nowrap; }
+    .btn-copy.copied {
+      background: var(--copied-bg);
+      color: var(--copied-text);
+      border-color: var(--copied-border);
+    }
+    .btn-map {
+      padding: 4px 9px;
+      font-size: 12px;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #0284c7;
+      color: #fff;
+      border-radius: 6px;
+      font-weight: 600;
+    }
+    .btn-map:hover { background: #0369a1; }
+
+    .status-pill {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.18);
+    }
+
+    /* EKRAN LOGOWANIA / REJESTRACJI SK */
+    .auth-wrapper {
+      max-width: 450px;
+      margin: 44px auto;
+      padding: 0 16px;
+    }
+    .auth-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.08);
+    }
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      padding: 4px;
+      border-radius: 10px;
+      margin-bottom: 18px;
+    }
+    .auth-tab {
+      padding: 9px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .auth-tab.active {
+      background: var(--accent);
+      color: #ffffff;
+    }
+    .auth-title {
+      margin: 0 0 6px 0;
+      font-size: 19px;
+      font-weight: 800;
+    }
+    .auth-subtitle {
+      margin: 0 0 16px 0;
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+    .auth-field {
+      margin-bottom: 13px;
+    }
+    .auth-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .auth-input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .auth-input {
+      width: 100%;
+      padding: 10px 12px;
+      font-size: 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface-alt);
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .auth-input:focus {
+      border-color: var(--accent);
+    }
+    .auth-input.uppercase-input {
+      text-transform: uppercase;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+    }
+    .btn-eye {
+      position: absolute;
+      right: 8px;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 15px;
+      padding: 4px 6px;
+    }
+    .auth-submit {
+      width: 100%;
+      padding: 11px 16px;
+      font-size: 14px;
+      font-weight: 800;
+      border: none;
+      border-radius: 9px;
+      background: var(--accent);
+      color: #ffffff;
+      cursor: pointer;
+      margin-top: 4px;
+      transition: opacity 0.15s;
+    }
+    .auth-submit:hover { opacity: 0.92; }
+    .auth-submit:disabled { opacity: 0.55; cursor: not-allowed; }
+    .auth-link-row {
+      margin-top: 13px;
+      text-align: center;
+    }
+    .auth-link-btn {
+      background: transparent;
+      border: none;
+      color: var(--accent);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 4px;
+    }
+    .auth-link-btn:hover { text-decoration: underline; }
+    .auth-alert {
+      margin-bottom: 14px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.45;
+      display: none;
+    }
+    .auth-alert.error {
+      display: block;
+      background: var(--med-header-bg);
+      border: 1px solid var(--med-border);
+      color: var(--med-title);
+    }
+    .auth-alert.success {
+      display: block;
+      background: var(--copied-bg);
+      border: 1px solid var(--copied-border);
+      color: var(--copied-text);
+    }
+    .auth-hint-box {
+      margin-top: 14px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    /* UKŁAD: LISTA ZDARZEŃ PO LEWEJ, SZCZEGÓŁY PO PRAWEJ */
+    .layout {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 16px;
+      padding: 16px;
+      max-width: 1560px;
+      margin: 0 auto;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
+
+    .sidebar-card {
+      position: sticky;
+      top: 72px;
+    }
+    @media (max-width: 960px) {
+      .sidebar-card { position: static; }
+    }
+
+    .sidebar-header {
+      margin: 0 0 10px 0;
+      font-size: 15px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .filter-group {
+      margin-bottom: 10px;
+    }
+    .filter-group-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+    }
+
+    .filter-row { display: flex; flex-wrap: wrap; gap: 5px; }
+    .filter-btn {
+      padding: 5px 9px;
+      font-size: 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface-alt);
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .filter-btn:hover { background: var(--btn-hover); }
+    .filter-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+
+    .locality-filter-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .locality-select {
+      flex: 1;
+      min-width: 0;
+      padding: 5px 8px;
+      font-size: 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface-alt);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .locality-select.active-select {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+      font-weight: 600;
+    }
+
+    .incident-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: calc(100vh - 290px);
+      overflow-y: auto;
+      padding-right: 2px;
+      margin-top: 10px;
+    }
+
+    .incident-item {
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      cursor: pointer;
+      background: var(--surface);
+      transition: border-color 0.15s, background 0.15s, opacity 0.15s;
+    }
+    .incident-item:hover { background: var(--surface-alt); }
+    .incident-item.active { border-color: var(--accent); background: var(--active-bg); box-shadow: 0 0 0 1px var(--accent); }
+    .incident-item.done { opacity: 0.58; }
+
+    .incident-top {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-bottom: 4px;
+    }
+    .incident-object {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .incident-address {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 2px;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .badge-pozar { background: var(--badge-pozar-bg); color: var(--badge-pozar-text); }
+    .badge-mz { background: var(--badge-mz-bg); color: var(--badge-mz-text); }
+    .badge-other { background: var(--badge-other-bg); color: var(--badge-other-text); }
+    .badge-done { background: var(--copied-bg); color: var(--copied-text); }
+
+    .detail-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .detail-title { margin: 0; font-size: 19px; }
+    .meta { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+    .detail-top-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    /* PASEK STATUSÓW CZASOWYCH JAK W APLIKACJI */
+    .action-times-bar {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 720px) {
+      .action-times-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .time-stage-tile {
+      border-radius: 10px;
+      padding: 8px 10px;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.12s, opacity 0.15s, box-shadow 0.2s, border-color 0.15s;
+      min-height: 54px;
+    }
+    .time-stage-tile.empty-stage { opacity: 0.38; cursor: default; }
+    .time-stage-tile:not(.empty-stage):hover { transform: translateY(-1px); }
+    .time-stage-tile.updated { box-shadow: 0 0 0 3px #facc15; }
+    .time-stage-tile.copied { border-color: #86efac; }
+    .time-stage-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; opacity: 0.92; }
+    .time-stage-val { font-size: 15px; font-weight: 800; }
+
+    /* KARTY SEKCJI SWD (1:1 JAK W NOTATCE KDR) */
+    .swd-cards {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .swd-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .swd-card.medical-alert {
+      border-color: var(--med-border);
+    }
+    .swd-card.empty-card {
+      opacity: 0.72;
+    }
+
+    .swd-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .swd-card.medical-alert .swd-card-header {
+      background: var(--med-header-bg);
+      border-bottom-color: var(--med-border);
+    }
+
+    .swd-card-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .swd-num-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 30px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .swd-card-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .swd-card.medical-alert .swd-card-title {
+      color: var(--med-title);
+    }
+
+    .swd-card-body {
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .subsection-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 12px;
+    }
+    .subsection-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin: 0 0 8px 0;
+      padding-bottom: 4px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* ROZDZIELONA OBSADA (PKT 33.6) */
+    .obsada-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (max-width: 720px) {
+      .obsada-grid { grid-template-columns: 1fr; }
+    }
+    .obsada-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: background 0.6s;
+    }
+    .obsada-box.updated { background: var(--flash-bg); }
+    .obsada-box-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    .obsada-role {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+    .obsada-value {
+      font-size: 14px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      line-height: 1.45;
+      min-height: 22px;
+    }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: 220px 1fr auto;
+      gap: 10px;
+      align-items: start;
+      padding: 7px 8px;
+      border-bottom: 1px solid var(--border);
+      border-radius: 6px;
+      transition: background 0.6s;
+    }
+    .field-row:last-child { border-bottom: none; }
+    .field-row.updated { background: var(--flash-bg); }
+    .field-row.no-label { grid-template-columns: 1fr auto; }
+    @media (max-width: 680px) {
+      .field-row { grid-template-columns: 1fr auto; }
+      .field-label { grid-column: 1 / -1; }
+    }
+
+    .field-label { font-size: 13px; font-weight: 600; color: var(--text-muted); padding-top: 2px; }
+    .field-value { font-size: 14px; white-space: pre-wrap; word-break: break-word; line-height: 1.5; }
+    .field-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; }
+
+    .inline-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .sub-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--chip-bg);
+      border: 1px solid var(--border);
+      padding: 4px 6px 4px 10px;
+      border-radius: 7px;
+      font-size: 13px;
+      transition: background 0.6s;
+    }
+    .sub-pill.updated { background: var(--flash-bg); }
+
+    /* TABELA WYPADKÓW (PKT 23) */
+    .accidents-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    .accidents-table th, .accidents-table td {
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      text-align: left;
+    }
+    .accidents-table th {
+      background: var(--surface-alt);
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .accidents-table td.num-cell {
+      width: 150px;
+      transition: background 0.6s;
+    }
+    .accidents-table td.num-cell.updated { background: var(--flash-bg); }
+    .num-cell-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .empty { color: var(--text-muted); font-size: 14px; padding: 14px 4px; }
+    .empty-inline { color: var(--text-muted); font-size: 13px; font-style: italic; padding: 2px 4px; }
+
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 10px 15px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.25);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 50;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>🚒 Panel SK – Notatki KDR (SWD)</h1>
+      <span id="statusBadge" class="status-pill">Sprawdzanie sesji...</span>
+    </div>
+    <div class="controls">
+      <div id="loggedControls" class="logged-controls" style="display:none;">
+        <span id="lockedSkBadge" class="sk-locked-badge" title="Kod SK przypisany na stałe do tego konta">🔒 SK: —</span>
+
+        <!-- BLOK KDR: napis KDR + 2 przyciski (Online / Offline) + rozwijana lista KDR po prawej -->
+        <div class="kdr-bar-group">
+          <span class="kdr-bar-label">KDR</span>
+          <button
+            id="kdrOnlineBtn"
+            class="btn-kdr-status"
+            onclick="toggleKdrPresenceFilter('ONLINE')"
+            title="Pokaż wyłącznie KDR Online (aktywni lub do 1h od wyjścia). Kliknij ponownie, aby pokazać wszystkich."
+          >🟢 Online (0)</button>
+          <button
+            id="kdrOfflineBtn"
+            class="btn-kdr-status"
+            onclick="toggleKdrPresenceFilter('OFFLINE')"
+            title="Pokaż wyłącznie KDR Offline (powyżej 1h od ostatniej aktywności). Kliknij ponownie, aby pokazać wszystkich."
+          >⚪ Offline (0)</button>
+          <select id="kdrSelect" onchange="onKdrFilterChange()" title="Wybierz KDR">
+            <option value="__ALL__">Wszyscy KDR (0)</option>
+          </select>
+        </div>
+
+        <button id="soundBtn" class="btn btn-header" onclick="toggleSound()">🔊 Dźwięk: WŁ</button>
+        <button class="btn btn-logout" onclick="logoutSk()" title="Wyloguj z Panelu SK">🚪 Wyloguj</button>
+      </div>
+
+      <button id="themeBtn" class="btn btn-header" onclick="toggleTheme()">🌙 Tryb nocny</button>
+    </div>
+  </header>
+
+  <!-- EKRAN AUTORYZACJI: LOGOWANIE / REJESTRACJA KONTA SK / RESET HASŁA -->
+  <section id="authScreen" class="auth-wrapper" style="display:none;">
+    <div class="auth-card">
+      <div id="authTabs" class="auth-tabs">
+        <button id="tabLoginBtn" class="auth-tab active" type="button" onclick="switchAuthMode('login')">Logowanie</button>
+        <button id="tabRegisterBtn" class="auth-tab" type="button" onclick="switchAuthMode('register')">Załóż konto SK</button>
+      </div>
+
+      <div id="authAlert" class="auth-alert"></div>
+
+      <!-- FORMULARZ LOGOWANIA -->
+      <form id="loginForm" onsubmit="handleLoginSubmit(event)">
+        <h2 class="auth-title">Logowanie dyżurnego SK</h2>
+        <p class="auth-subtitle">Wpisz swój Login (Kod SK) lub adres e-mail oraz hasło. Przypisany Kod SK załaduje się automatycznie.</p>
+
+        <div class="auth-field">
+          <label class="auth-label" for="loginIdentifier">Login (Kod SK) lub E-mail</label>
+          <input
+            id="loginIdentifier"
+            class="auth-input"
+            type="text"
+            placeholder="np. SKKP-430-10 lub sk@komenda.pl"
+            autocomplete="username"
+            required
+          />
+        </div>
+
+        <div class="auth-field">
+          <label class="auth-label" for="loginPassword">Hasło</label>
+          <div class="auth-input-wrap">
+            <input
+              id="loginPassword"
+              class="auth-input"
+              type="password"
+              placeholder="Wpisz hasło"
+              autocomplete="current-password"
+              required
+            />
+            <button class="btn-eye" type="button" onclick="togglePasswordVisibility('loginPassword')" title="Pokaż/ukryj hasło">👁</button>
+          </div>
+        </div>
+
+        <button id="loginSubmitBtn" class="auth-submit" type="submit">Zaloguj do Panelu SK</button>
+
+        <div class="auth-link-row">
+          <button class="auth-link-btn" type="button" onclick="switchAuthMode('reset')">Nie pamiętam hasła / Resetuj hasło</button>
+        </div>
+      </form>
+
+      <!-- FORMULARZ REJESTRACJI NOWEGO STANOWISKA KIEROWANIA -->
+      <form id="registerForm" style="display:none;" onsubmit="handleRegisterSubmit(event)">
+        <h2 class="auth-title">Rejestracja Stanowiska Kierowania</h2>
+        <p class="auth-subtitle">Utwórz konto dla swojego SK. Podany Kod SK musi być identyczny z Kodem SK wpisywanym przez KDR w aplikacji.</p>
+
+        <div class="auth-field">
+          <label class="auth-label" for="regSkCode">Login (Kod SK)</label>
+          <input
+            id="regSkCode"
+            class="auth-input uppercase-input"
+            type="text"
+            minlength="4"
+            maxlength="40"
+            placeholder="np. SKKP-430-10"
+            autocomplete="off"
+            required
+          />
+        </div>
+
+        <div class="auth-field">
+          <label class="auth-label" for="regEmail">Adres e-mail (do odzyskiwania hasła)</label>
+          <input
+            id="regEmail"
+            class="auth-input"
+            type="email"
+            placeholder="np. dyzurny@straz.gov.pl"
+            autocomplete="email"
+            required
+          />
+        </div>
+
+        <div class="auth-field">
+          <label class="auth-label" for="regPassword">Hasło (min. 6 znaków)</label>
+          <div class="auth-input-wrap">
+            <input
+              id="regPassword"
+              class="auth-input"
+              type="password"
+              minlength="6"
+              placeholder="Ustaw hasło (min. 6 znaków)"
+              autocomplete="new-password"
+              required
+            />
+            <button class="btn-eye" type="button" onclick="togglePasswordVisibility('regPassword')" title="Pokaż/ukryj hasło">👁</button>
+          </div>
+        </div>
+
+        <div class="auth-field">
+          <label class="auth-label" for="regPasswordConfirm">Powtórz hasło</label>
+          <input
+            id="regPasswordConfirm"
+            class="auth-input"
+            type="password"
+            minlength="6"
+            placeholder="Powtórz hasło"
+            autocomplete="new-password"
+            required
+          />
+        </div>
+
+        <button id="registerSubmitBtn" class="auth-submit" type="submit">Utwórz konto i otwórz Panel SK</button>
+
+        <div class="auth-hint-box">
+          🔒 <strong>Zabezpieczenie kodu SK:</strong> Każdy Kod SK może zostać zarejestrowany wyłącznie raz. Po utworzeniu konta nikt inny nie założy drugiego konta dla tego samego Kodu SK.
+        </div>
+      </form>
+
+      <!-- FORMULARZ RESETU HASŁA -->
+      <form id="resetForm" style="display:none;" onsubmit="handleResetSubmit(event)">
+        <h2 class="auth-title">Odzyskiwanie hasła</h2>
+        <p class="auth-subtitle">Wpisz swój Login (Kod SK) lub adres e-mail podany przy rejestracji — wyślemy link do ustawienia nowego hasła.</p>
+
+        <div class="auth-field">
+          <label class="auth-label" for="resetIdentifier">Login (Kod SK) lub E-mail</label>
+          <input
+            id="resetIdentifier"
+            class="auth-input"
+            type="text"
+            placeholder="np. SKKP-430-10 lub sk@komenda.pl"
+            required
+          />
+        </div>
+
+        <button id="resetSubmitBtn" class="auth-submit" type="submit">Wyślij link do zmiany hasła</button>
+
+        <div class="auth-link-row">
+          <button class="auth-link-btn" type="button" onclick="switchAuthMode('login')">← Wróć do logowania</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- GŁÓWNY WIDOK PANELU SK (WIDOCZNY TYLKO PO ZALOGOWANIU) -->
+  <main id="appLayout" class="layout" style="display:none;">
+    <!-- LEWA KOLUMNA: LISTA ZDARZEŃ I FILTRY -->
+    <aside class="card sidebar-card">
+      <h2 class="sidebar-header">
+        <span>Zdarzenia</span>
+        <span id="incidentCount" class="meta">0</span>
+      </h2>
+
+      <div class="filter-group">
+        <div class="filter-group-label">Status SWD</div>
+        <div class="filter-row" id="statusFilters">
+          <button class="filter-btn active" onclick="setStatusFilter('ALL', this)">Wszystkie</button>
+          <button class="filter-btn" onclick="setStatusFilter('TODO', this)">Do wprowadzenia</button>
+          <button class="filter-btn" onclick="setStatusFilter('DONE', this)">Wprowadzone</button>
+        </div>
+      </div>
+
+      <div class="filter-group">
+        <div class="filter-group-label">Rodzaj zdarzenia</div>
+        <div class="filter-row" id="typeFilters">
+          <button class="filter-btn active" onclick="setTypeFilter('ALL', this)">Wszystkie</button>
+          <button class="filter-btn" onclick="setTypeFilter('POŻAR', this)">Pożar</button>
+          <button class="filter-btn" onclick="setTypeFilter('MZ', this)">MZ</button>
+          <button class="filter-btn" onclick="setTypeFilter('AF', this)">AF</button>
+        </div>
+      </div>
+
+      <div class="filter-group">
+        <div class="filter-group-label">Sortuj po: Miejscowość</div>
+        <div class="locality-filter-row">
+          <button id="localityAllBtn" class="filter-btn active" onclick="resetLocalityFilter()">Wszystkie</button>
+          <select id="localitySelect" class="locality-select" onchange="onLocalityFilterChange()" title="Wybierz miejscowość z bazy">
+            <option value="__ALL__">Wybierz miejscowość (0)</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="incidentList" class="incident-list">
+        <div class="empty">Ładowanie zdarzeń...</div>
+      </div>
+    </aside>
+
+    <!-- PRAWA KOLUMNA: SZCZEGÓŁY NOTATKI W UKŁADZIE SWD -->
+    <section class="card">
+      <div class="detail-header">
+        <div>
+          <h2 class="detail-title" id="detailTitle">Podgląd notatki KDR</h2>
+          <div class="meta" id="detailMeta">Wybierz zdarzenie z listy po lewej stronie.</div>
+        </div>
+        <div id="detailTopActions" class="detail-top-actions"></div>
+      </div>
+      <div id="detailContent" class="empty">Brak wybranego zdarzenia.</div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="https://www.gstatic.com/firebasejs/11.10.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/11.10.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/11.10.0/firebase-database-compat.js"></script>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyBYCXDxKy1Q3sXf4CW5rlNtu2xFmjIUA1M",
+      authDomain: "firefighterhelper-52bae.firebaseapp.com",
+      databaseURL: "https://firefighterhelper-52bae-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "firefighterhelper-52bae",
+      storageBucket: "firefighterhelper-52bae.firebasestorage.app",
+      messagingSenderId: "357395872260",
+      appId: "1:357395872260:web:4f32953e902980832e1351"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.database();
+
+    // KDR jest uznawany za Online podczas pracy + 1 godzinę od ostatniej aktywności / zamknięcia aplikacji
+    const ONLINE_WINDOW_MS = 60 * 60 * 1000;
+
+    const ACTION_TIME_STAGES = [
+      { key: "wyjazd", label: "Wyjazd", color: "#616161" },
+      { key: "naMiejscu", label: "Na miejscu", color: "#1565C0" },
+      { key: "lokalizacja", label: "Lokalizacja", color: "#6A1B9A" },
+      { key: "zakonczenie", label: "Zakończenie", color: "#2E7D32" },
+      { key: "baza", label: "Baza", color: "#616161" }
+    ];
+
+    const SWD_DISPLAY_LABELS = {
+      "pog ratunkowe": "Pog. ratunkowe",
+      "pog energ": "Pog. energ.",
+      "pog gazowe": "Pog. gazowe",
+      "hydr zew": "Hydr. zew.",
+      "zb sztucznych": "Zb. sztucznych",
+      "zb naturalnych": "Zb. naturalnych"
+    };
+
+    const SWD_JOP_ORDER = ["JRG", "OSP KSRG", "OSP Inne"];
+    const SWD_PODMIOTY_ORDER = [
+      "Pog. ratunkowe", "Pog. energ.", "Pog. gazowe", "Służby leśne",
+      "Wojsko", "Policja", "Straż Gminna (miejska)", "PIOŚ",
+      "WOPR", "GOPR (TOPR)", "Inne podmioty"
+    ];
+
+    const HANDLED_KEYS = new Set([
+      "createdAt", "updatedAt", "incidentId", "incidentType", "kdrDisplayName", "skCode", "ownerUid",
+      "dataZdarzenia", "adres", "miejscowosc", "pogoda", "czasyZdarzenia",
+      "opis", "obiekt", "rodzajBudynku", "rodzajObiektuPozar", "wlasciciel", "liczbaKondygnacji",
+      "instalacjeOchronne",
+      "wielkoscObiektu", "wymiaryObiektu", "wielkoscPozaru", "wielkoscMz", "podrodzajeMz",
+      "wielkoscZdarzeniaPowierzchnia", "wielkoscZdarzeniaKubatura", "nrOnz",
+      "przyczyna", "przyczynaOpis", "ulegloZniszczeniu",
+      "kierowalDzialaniami", "kierowalOdGodziny", "kierujacyDzialaniami", "obsada", "przybyliNaMiejsce", "przekazanieMiejsca",
+      "jopPojazdy", "jopOsoby", "pozostalePodmioty", "pozostalePodmiotyOsoby",
+      "miejscaDzialan", "prowadzonoDzialania", "uzytySprzet",
+      "liczbaPradow", "pradyWody", "pradyPiany", "pradyProszku",
+      "zuzycieWody", "zuzyciePiany", "zuzycieSorbentu", "zuzycieNeutralizatorow",
+      "zrodlaWody", "zrodlaWodyIlosc",
+      "medyczneRazem", "medyczneKpp", "medycznePrzekazanoZrm", "medyczneEwakuowano",
+      "koordynatorMedyczny", "poszkodowani", "wypadki",
+      "straty", "stratyBudynki", "uratowaneMienie",
+      "manuallyEdited", "syncStatus", "photos", "zdjecia", "images"
+    ]);
+
+    let currentRef = null;
+    let presenceRef = null;
+    let lockedSkCode = "";
+    let isRegisteringInProgress = false;
+
+    let presenceTree = {};          // kdrKey -> { lastSeen, active, kdrDisplayName }
+    let incidentsKdrMeta = new Map(); // kdrKey -> { displayName, latestIncidentMs }
+    let kdrRegistry = new Map();    // kdrKey -> { key, displayName, lastSeenMs, isOnline, isActiveNow }
+
+    let allIncidents = [];
+    let selectedUid = null;
+    let selectedKdrFilter = "__ALL__";
+    let kdrPresenceFilter = "ALL";  // "ALL" | "ONLINE" | "OFFLINE"
+    let statusFilter = "ALL";
+    let typeFilter = "ALL";
+    let selectedLocalityFilter = "__ALL__";
+
+    let initialLoadDone = false;
+    let prevSnapshots = {};
+    let copiedFields = {};
+    let doneIncidents = new Set(JSON.parse(localStorage.getItem("sk_done_incidents") || "[]"));
+    let soundEnabled = localStorage.getItem("sk_sound_enabled") !== "false";
+    let toastTimer = null;
+
+    // --- POMOCNICZE ---
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    function playTone(type) {
+      if (!soundEnabled) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const beep = (freq, start, duration) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.12, ctx.currentTime + start);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + start + duration);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + start);
+          osc.stop(ctx.currentTime + start + duration);
+        };
+        if (type === "new") {
+          beep(880, 0, 0.14);
+          beep(1174, 0.16, 0.18);
+        } else {
+          beep(660, 0, 0.12);
+        }
+      } catch (e) {}
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      localStorage.setItem("sk_sound_enabled", String(soundEnabled));
+      updateSoundBtn();
+      if (soundEnabled) playTone("update");
+    }
+
+    function updateSoundBtn() {
+      document.getElementById("soundBtn").textContent = soundEnabled ? "🔊 Dźwięk: WŁ" : "🔇 Wyciszony";
+    }
+
+    function toggleTheme() {
+      document.body.classList.toggle("dark");
+      localStorage.setItem("sk_dark_mode", String(document.body.classList.contains("dark")));
+      updateThemeBtn();
+    }
+
+    function updateThemeBtn() {
+      document.getElementById("themeBtn").textContent = document.body.classList.contains("dark")
+        ? "☀️ Tryb dzienny"
+        : "🌙 Tryb nocny";
+    }
+
+    function togglePasswordVisibility(inputId) {
+      const el = document.getElementById(inputId);
+      if (!el) return;
+      el.type = el.type === "password" ? "text" : "password";
+    }
+
+    function parseTimeMs(val) {
+      if (val === null || val === undefined || val === "") return 0;
+      if (typeof val === "number") return isFinite(val) ? val : 0;
+      const num = Number(val);
+      if (!isNaN(num) && num > 1e11) return num;
+      const parsed = new Date(val).getTime();
+      return isNaN(parsed) ? 0 : parsed;
+    }
+
+    function formatTime(val) {
+      if (!val) return "brak daty";
+      const d = new Date(val);
+      return isNaN(d.getTime()) ? String(val) : d.toLocaleString("pl-PL");
+    }
+
+    function hasVal(v) {
+      if (Array.isArray(v)) return v.some(x => hasVal(x));
+      return v !== null && v !== undefined && String(v).trim() !== "";
+    }
+
+    function hasPositiveNumber(v) {
+      if (!hasVal(v)) return false;
+      const num = parseFloat(String(v).replace(",", "."));
+      return !isNaN(num) && num > 0;
+    }
+
+    function extractPureNumber(val) {
+      const s = String(val ?? "").trim();
+      const match = s.match(/-?\d+(?:[.,]\d+)?/);
+      return match ? match[0] : s;
+    }
+
+    function normalizeKey(str) {
+      return String(str || "").replace(/\./g, "").replace(/\s+/g, " ").trim().toLowerCase();
+    }
+
+    function prettySwdLabel(rawKey) {
+      const norm = normalizeKey(rawKey);
+      return SWD_DISPLAY_LABELS[norm] || String(rawKey || "").trim();
+    }
+
+    function sanitizeSkCode(val) {
+      return String(val || "").trim().toUpperCase().replace(/[.#$\[\]\/]/g, "_");
+    }
+
+    // --- AUTORYZACJA SK (LOGOWANIE / REJESTRACJA / RESET HASŁA) ---
+    function setAuthAlert(msg, type) {
+      const el = document.getElementById("authAlert");
+      if (!msg) {
+        el.className = "auth-alert";
+        el.textContent = "";
+        return;
+      }
+      el.className = "auth-alert " + (type === "success" ? "success" : "error");
+      el.textContent = msg;
+    }
+
+    function switchAuthMode(mode) {
+      setAuthAlert("", "");
+      const tabsEl = document.getElementById("authTabs");
+      const loginForm = document.getElementById("loginForm");
+      const registerForm = document.getElementById("registerForm");
+      const resetForm = document.getElementById("resetForm");
+
+      document.getElementById("tabLoginBtn").classList.toggle("active", mode === "login");
+      document.getElementById("tabRegisterBtn").classList.toggle("active", mode === "register");
+
+      if (mode === "reset") {
+        tabsEl.style.display = "none";
+        loginForm.style.display = "none";
+        registerForm.style.display = "none";
+        resetForm.style.display = "block";
+      } else if (mode === "register") {
+        tabsEl.style.display = "grid";
+        loginForm.style.display = "none";
+        registerForm.style.display = "block";
+        resetForm.style.display = "none";
+      } else {
+        tabsEl.style.display = "grid";
+        loginForm.style.display = "block";
+        registerForm.style.display = "none";
+        resetForm.style.display = "none";
+      }
+    }
+
+    function mapFirebaseAuthError(err) {
+      const code = (err && err.code) || "";
+      if (
+        code === "auth/invalid-credential" ||
+        code === "auth/wrong-password" ||
+        code === "auth/user-not-found" ||
+        code === "auth/invalid-login-credentials"
+      ) {
+        return "Nieprawidłowy login (Kod SK / e-mail) lub hasło.";
+      }
+      if (code === "auth/email-already-in-use") {
+        return "Podany adres e-mail ma już przypisane konto. Zaloguj się lub użyj opcji odzyskiwania hasła.";
+      }
+      if (code === "auth/invalid-email") {
+        return "Podany adres e-mail ma nieprawidłowy format.";
+      }
+      if (code === "auth/weak-password") {
+        return "Hasło jest za krótkie — wpisz co najmniej 6 znaków.";
+      }
+      if (code === "auth/too-many-requests") {
+        return "Zbyt wiele nieudanych prób. Odczekaj chwilę i spróbuj ponownie.";
+      }
+      if (code === "auth/operation-not-allowed") {
+        return "Logowanie E-mail/Hasło nie zostało jeszcze włączone w Firebase Console (Authentication -> Sign-in method).";
+      }
+      return (err && err.message) || "Wystąpił błąd autoryzacji.";
+    }
+
+    async function resolveEmailFromIdentifier(rawIdentifier) {
+      const trimmed = String(rawIdentifier || "").trim();
+      if (!trimmed) return "";
+      if (trimmed.includes("@")) {
+        return trimmed.toLowerCase();
+      }
+      const skCode = sanitizeSkCode(trimmed);
+      if (skCode.length < 4 || skCode.length > 40) {
+        throw new Error("Kod SK musi mieć od 4 do 40 znaków.");
+      }
+      const snap = await db.ref("sk_logins/" + skCode).once("value");
+      const mappedEmail = snap.val();
+      if (!mappedEmail || typeof mappedEmail !== "string") {
+        throw new Error(`Brak zarejestrowanego konta dla Kodu SK „${skCode}”. Przejdź do zakładki „Załóż konto SK”.`);
+      }
+      return mappedEmail.trim().toLowerCase();
+    }
+
+    async function handleLoginSubmit(e) {
+      e.preventDefault();
+      setAuthAlert("", "");
+      const identifier = document.getElementById("loginIdentifier").value;
+      const password = document.getElementById("loginPassword").value;
+      const btn = document.getElementById("loginSubmitBtn");
+
+      btn.disabled = true;
+      btn.textContent = "Logowanie...";
+      try {
+        const email = await resolveEmailFromIdentifier(identifier);
+        await auth.signInWithEmailAndPassword(email, password);
+      } catch (err) {
+        setAuthAlert(err && err.code ? mapFirebaseAuthError(err) : (err.message || "Błąd logowania."), "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Zaloguj do Panelu SK";
+      }
+    }
+
+    async function handleRegisterSubmit(e) {
+      e.preventDefault();
+      setAuthAlert("", "");
+
+      const skCode = sanitizeSkCode(document.getElementById("regSkCode").value);
+      const email = String(document.getElementById("regEmail").value || "").trim().toLowerCase();
+      const password = document.getElementById("regPassword").value;
+      const passwordConfirm = document.getElementById("regPasswordConfirm").value;
+      const btn = document.getElementById("registerSubmitBtn");
+
+      document.getElementById("regSkCode").value = skCode;
+
+      if (skCode.length < 4 || skCode.length > 40) {
+        setAuthAlert("Login (Kod SK) musi mieć od 4 do 40 znaków (np. SKKP-430-10).", "error");
+        return;
+      }
+      if (password.length < 6) {
+        setAuthAlert("Hasło musi mieć co najmniej 6 znaków.", "error");
+        return;
+      }
+      if (password !== passwordConfirm) {
+        setAuthAlert("Hasła w obu polach nie są identyczne.", "error");
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Tworzenie konta SK...";
+      isRegisteringInProgress = true;
+
+      let createdUser = null;
+      try {
+        // 1. Sprawdź przed utworzeniem konta, czy Kod SK nie jest już zajęty
+        const existingLoginSnap = await db.ref("sk_logins/" + skCode).once("value");
+        if (existingLoginSnap.exists()) {
+          throw new Error(`Kod SK „${skCode}” jest już zarejestrowany. Zaloguj się lub użyj opcji „Nie pamiętam hasła”.`);
+        }
+
+        // 2. Utwórz konto w Firebase Authentication
+        const cred = await auth.createUserWithEmailAndPassword(email, password);
+        createdUser = cred.user;
+        const uid = createdUser.uid;
+        const nowMs = Date.now();
+
+        // 3. Zarezerwuj Kod SK na wyłączność dla tego UID (reguła !data.exists() blokuje duplikaty)
+        await db.ref("sk_owners/" + skCode).set({
+          ownerUid: uid,
+          skCode: skCode,
+          email: email,
+          createdAt: nowMs
+        });
+
+        // 4. Zapisz profil konta (UID -> Kod SK) oraz mapowanie loginu (Kod SK -> email)
+        await db.ref("sk_profiles/" + uid).set({
+          skCode: skCode,
+          email: email,
+          createdAt: nowMs
+        });
+        await db.ref("sk_logins/" + skCode).set(email);
+
+        isRegisteringInProgress = false;
+        showToast(`Utworzono konto dla ${skCode}`);
+        await activateAuthenticatedSkSession(createdUser);
+      } catch (err) {
+        // Jeśli konto Auth powstało, ale Kod SK był już zajęty w sk_owners -> posprzątaj osierocone konto Auth
+        if (createdUser) {
+          try {
+            await createdUser.delete();
+          } catch (_) {
+            await auth.signOut().catch(() => {});
+          }
+        }
+        isRegisteringInProgress = false;
+        const isPerm = err && (err.code === "PERMISSION_DENIED" || String(err.message || "").toLowerCase().includes("permission_denied"));
+        if (isPerm) {
+          setAuthAlert(`Kod SK „${skCode}” jest już przypisany do innego konta lub reguły Firebase nie zostały jeszcze opublikowane.`, "error");
+        } else {
+          setAuthAlert(err && err.code ? mapFirebaseAuthError(err) : (err.message || "Nie udało się utworzyć konta."), "error");
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Utwórz konto i otwórz Panel SK";
+      }
+    }
+
+    async function handleResetSubmit(e) {
+      e.preventDefault();
+      setAuthAlert("", "");
+      const identifier = document.getElementById("resetIdentifier").value;
+      const btn = document.getElementById("resetSubmitBtn");
+
+      btn.disabled = true;
+      btn.textContent = "Wysyłanie...";
+      try {
+        const email = await resolveEmailFromIdentifier(identifier);
+        await auth.sendPasswordResetEmail(email);
+        setAuthAlert(`Wysłano link do zmiany hasła na adres przypisany do konta (${email}). Sprawdź skrzynkę (także folder Spam).`, "success");
+      } catch (err) {
+        setAuthAlert(err && err.code ? mapFirebaseAuthError(err) : (err.message || "Nie udało się wysłać linku."), "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Wyślij link do zmiany hasła";
+      }
+    }
+
+    function detachSkListenersAndClearData() {
+      if (currentRef) {
+        currentRef.off();
+        currentRef = null;
+      }
+      if (presenceRef) {
+        presenceRef.off();
+        presenceRef = null;
+      }
+      lockedSkCode = "";
+      initialLoadDone = false;
+      prevSnapshots = {};
+      presenceTree = {};
+      incidentsKdrMeta = new Map();
+      kdrRegistry = new Map();
+      allIncidents = [];
+      selectedUid = null;
+      selectedKdrFilter = "__ALL__";
+      kdrPresenceFilter = "ALL";
+      selectedLocalityFilter = "__ALL__";
+
+      document.getElementById("incidentCount").textContent = "0";
+      document.getElementById("incidentList").innerHTML = `<div class="empty">Zaloguj się, aby wczytać zdarzenia.</div>`;
+      document.getElementById("detailTitle").textContent = "Podgląd notatki KDR";
+      document.getElementById("detailMeta").textContent = "Wybierz zdarzenie z listy po lewej stronie.";
+      document.getElementById("detailTopActions").innerHTML = "";
+      document.getElementById("detailContent").innerHTML = `<div class="empty">Brak wybranego zdarzenia.</div>`;
+    }
+
+    function showAuthView(alertMsg) {
+      detachSkListenersAndClearData();
+      document.getElementById("loggedControls").style.display = "none";
+      document.getElementById("appLayout").style.display = "none";
+      document.getElementById("authScreen").style.display = "block";
+      document.getElementById("statusBadge").textContent = "Wymagane logowanie";
+      document.getElementById("loginPassword").value = "";
+      if (alertMsg) {
+        switchAuthMode("login");
+        setAuthAlert(alertMsg, "error");
+      }
+    }
+
+    async function logoutSk() {
+      detachSkListenersAndClearData();
+      await auth.signOut().catch(() => {});
+      showToast("Wylogowano z Panelu SK.");
+    }
+
+    async function activateAuthenticatedSkSession(user) {
+      document.getElementById("statusBadge").textContent = "Weryfikacja konta SK...";
+      try {
+        const profileSnap = await db.ref("sk_profiles/" + user.uid).once("value");
+        const profile = profileSnap.val();
+        const skCode = profile && profile.skCode ? sanitizeSkCode(profile.skCode) : "";
+
+        if (!skCode) {
+          await auth.signOut().catch(() => {});
+          showAuthView("To konto nie ma przypisanego Kodu SK. Załóż konto w zakładce „Załóż konto SK”.");
+          return;
+        }
+
+        lockedSkCode = skCode;
+        document.getElementById("lockedSkBadge").textContent = `🔒 SK: ${skCode}`;
+        document.getElementById("authScreen").style.display = "none";
+        document.getElementById("loggedControls").style.display = "inline-flex";
+        document.getElementById("appLayout").style.display = "grid";
+
+        connectLockedSk(skCode);
+      } catch (err) {
+        await auth.signOut().catch(() => {});
+        showAuthView("Nie udało się odczytać profilu SK. Sprawdź, czy nowe reguły Firebase zostały opublikowane.");
+      }
+    }
+
+    // Wyciąga nazwę miejscowości z pola miejscowosc lub z pełnego adresu (np. "Wczasowa 12 43-450 Ustroń")
+    function extractLocality(data) {
+      if (hasVal(data.miejscowosc)) {
+        return String(data.miejscowosc).trim();
+      }
+      const raw = String(data.adres || "").trim();
+      if (!raw) return "";
+
+      const postalMatch = raw.match(/\b\d{2}-\d{3}\s+([^,\n]+)/);
+      if (postalMatch) {
+        const cleaned = postalMatch[1].replace(/\s+(Polska|Poland)$/i, "").trim();
+        if (cleaned) return cleaned;
+      }
+
+      const ignoredPart = /^(polska|poland|woj\.?|województwo|pow\.?|powiat|gm\.?|gmina)\b/i;
+      const streetPrefix = /^(ul\.?|al\.?|os\.?|pl\.?|dk\s*\d|dw\s*\d|s\d+|a\d+)/i;
+
+      if (raw.includes(",")) {
+        const parts = raw
+          .split(",")
+          .map(p => p.trim())
+          .filter(p => p && !ignoredPart.test(p));
+
+        for (let i = parts.length - 1; i >= 0; i--) {
+          const p = parts[i].replace(/\b\d{2}-\d{3}\b/g, "").trim();
+          if (p && !streetPrefix.test(p) && !/\d/.test(p)) {
+            return p;
+          }
+        }
+        if (parts.length) {
+          const first = parts[0].replace(/\s+\d+[a-zA-Z]?(?:\/\d+[a-zA-Z]?)?$/, "").trim();
+          if (first && !streetPrefix.test(first)) return first;
+        }
+      }
+
+      if (!streetPrefix.test(raw)) {
+        const stripped = raw.replace(/\s+\d+[a-zA-Z]?(?:\/\d+[a-zA-Z]?)?$/, "").trim();
+        if (stripped && !/\d/.test(stripped)) return stripped;
+      }
+
+      return "";
+    }
+
+    // --- REJESTR OBECNOŚCI KDR (ONLINE = AKTYWNY LUB <= 1H OD WYJŚCIA) ---
+    function rebuildKdrRegistry() {
+      const now = Date.now();
+      const nextMap = new Map();
+      const allKeys = new Set([
+        ...Array.from(incidentsKdrMeta.keys()),
+        ...Object.keys(presenceTree || {})
+      ]);
+
+      allKeys.forEach(kdrKey => {
+        const incMeta = incidentsKdrMeta.get(kdrKey);
+        const pres = presenceTree && typeof presenceTree[kdrKey] === "object" ? presenceTree[kdrKey] : null;
+        const presLastSeen = pres ? parseTimeMs(pres.lastSeen) : 0;
+        const incLastSeen = incMeta ? incMeta.latestIncidentMs : 0;
+        const lastSeenMs = Math.max(presLastSeen, incLastSeen);
+        const displayName = (pres && pres.kdrDisplayName) || (incMeta && incMeta.displayName) || kdrKey;
+        const isOnline = lastSeenMs > 0 && (now - lastSeenMs) <= ONLINE_WINDOW_MS;
+        const isActiveNow = Boolean(pres && pres.active && presLastSeen > 0 && (now - presLastSeen) <= 10 * 60 * 1000);
+
+        nextMap.set(kdrKey, {
+          key: kdrKey,
+          displayName,
+          lastSeenMs,
+          isOnline,
+          isActiveNow
+        });
+      });
+
+      kdrRegistry = nextMap;
+      updateKdrControls();
+    }
+
+    function isKdrOnline(kdrKey) {
+      const info = kdrRegistry.get(kdrKey);
+      return Boolean(info && info.isOnline);
+    }
+
+    function updateKdrControls() {
+      const allEntries = Array.from(kdrRegistry.values());
+      const onlineEntries = allEntries.filter(e => e.isOnline);
+      const offlineEntries = allEntries.filter(e => !e.isOnline);
+
+      const onlineBtn = document.getElementById("kdrOnlineBtn");
+      const offlineBtn = document.getElementById("kdrOfflineBtn");
+      onlineBtn.textContent = `🟢 Online (${onlineEntries.length})`;
+      offlineBtn.textContent = `⚪ Offline (${offlineEntries.length})`;
+      onlineBtn.classList.toggle("active-online", kdrPresenceFilter === "ONLINE");
+      offlineBtn.classList.toggle("active-offline", kdrPresenceFilter === "OFFLINE");
+
+      let visibleEntries = allEntries;
+      let allOptionLabel = `Wszyscy KDR (${allEntries.length})`;
+      if (kdrPresenceFilter === "ONLINE") {
+        visibleEntries = onlineEntries;
+        allOptionLabel = `Wszyscy Online (${onlineEntries.length})`;
+      } else if (kdrPresenceFilter === "OFFLINE") {
+        visibleEntries = offlineEntries;
+        allOptionLabel = `Wszyscy Offline (${offlineEntries.length})`;
+      }
+
+      visibleEntries.sort((a, b) => {
+        if (a.isOnline !== b.isOnline) return a.isOnline ? -1 : 1;
+        if (b.lastSeenMs !== a.lastSeenMs) return b.lastSeenMs - a.lastSeenMs;
+        return a.displayName.localeCompare(b.displayName, "pl");
+      });
+
+      const sel = document.getElementById("kdrSelect");
+      const prev = selectedKdrFilter;
+      sel.innerHTML = `<option value="__ALL__">${allOptionLabel}</option>`;
+      visibleEntries.forEach(entry => {
+        const opt = document.createElement("option");
+        opt.value = entry.key;
+        opt.textContent = `${entry.isOnline ? "🟢" : "⚪"} ${entry.displayName}`;
+        sel.appendChild(opt);
+      });
+
+      if (prev !== "__ALL__" && visibleEntries.some(e => e.key === prev)) {
+        sel.value = prev;
+      } else {
+        selectedKdrFilter = "__ALL__";
+        sel.value = "__ALL__";
+      }
+    }
+
+    function toggleKdrPresenceFilter(target) {
+      kdrPresenceFilter = kdrPresenceFilter === target ? "ALL" : target;
+      updateKdrControls();
+      renderList();
+      renderDetail(new Set());
+    }
+
+    // --- BUDOWANIE KART 1:1 JAK W NOTATCE KDR (KOLEJNOŚĆ SWD) ---
+    function buildSwdCards(data) {
+      const cards = [];
+
+      const textRow = (key, label, raw, opts = {}) => {
+        if (!hasVal(raw)) return null;
+        const clean = String(raw).trim();
+        return {
+          type: "row",
+          key,
+          label,
+          display: clean,
+          copyValue: clean,
+          isAddress: !!opts.isAddress,
+          hideLabel: !!opts.hideLabel
+        };
+      };
+
+      const numRow = (key, label, raw, unit = "", onlyPositive = false) => {
+        if (onlyPositive ? !hasPositiveNumber(raw) : !hasVal(raw)) return null;
+        const pure = extractPureNumber(raw);
+        const display = unit ? `${pure} ${unit}` : pure;
+        return { type: "row", key, label, display, copyValue: pure };
+      };
+
+      const listRow = (key, label, arr, opts = {}) => {
+        if (!Array.isArray(arr)) return null;
+        const items = arr.map(x => String(x || "").trim()).filter(Boolean);
+        if (!items.length) return null;
+        const text = items.join("\n");
+        return { type: "row", key, label, display: text, copyValue: text, hideLabel: !!opts.hideLabel };
+      };
+
+      const buildPairRows = (prefix, pojObj, osObj, preferredOrder = []) => {
+        const pojByNorm = {};
+        const osByNorm = {};
+        const labelsByNorm = {};
+
+        Object.entries(pojObj || {}).forEach(([k, v]) => {
+          if (!hasPositiveNumber(v)) return;
+          const n = normalizeKey(k);
+          pojByNorm[n] = extractPureNumber(v);
+          labelsByNorm[n] = prettySwdLabel(k);
+        });
+        Object.entries(osObj || {}).forEach(([k, v]) => {
+          if (!hasPositiveNumber(v)) return;
+          const n = normalizeKey(k);
+          osByNorm[n] = extractPureNumber(v);
+          if (!labelsByNorm[n]) labelsByNorm[n] = prettySwdLabel(k);
+        });
+
+        const orderIndex = new Map(preferredOrder.map((name, i) => [normalizeKey(name), i]));
+        const norms = Array.from(new Set([...Object.keys(pojByNorm), ...Object.keys(osByNorm)]));
+        norms.sort((a, b) => {
+          const ia = orderIndex.has(a) ? orderIndex.get(a) : 999;
+          const ib = orderIndex.has(b) ? orderIndex.get(b) : 999;
+          return ia !== ib ? ia - ib : a.localeCompare(b, "pl");
+        });
+
+        return norms.map(n => {
+          const pills = [];
+          if (pojByNorm[n]) {
+            const p = pojByNorm[n];
+            pills.push({ key: `${prefix}.poj.${n}`, display: `Pojazdy: ${p}`, copyValue: p, btnLabel: p });
+          }
+          if (osByNorm[n]) {
+            const o = osByNorm[n];
+            pills.push({ key: `${prefix}.os.${n}`, display: `Osoby: ${o}`, copyValue: o, btnLabel: o });
+          }
+          return { type: "pills", label: labelsByNorm[n], pills };
+        });
+      };
+
+      const addCard = (num, title, blocks, opts = {}) => {
+        const cleanBlocks = blocks
+          .map(b => {
+            if (!b) return null;
+            if (b.type === "subsection") {
+              const items = (b.items || []).filter(Boolean);
+              return items.length ? { ...b, items } : null;
+            }
+            return b;
+          })
+          .filter(Boolean);
+
+        const computedHasContent = typeof opts.hasContent === "boolean"
+          ? opts.hasContent
+          : cleanBlocks.length > 0;
+
+        cards.push({
+          num,
+          title,
+          blocks: cleanBlocks,
+          hasContent: computedHasContent,
+          alwaysRenderBlocks: !!opts.alwaysRenderBlocks,
+          isMedicalAlert: !!opts.isMedicalAlert && computedHasContent
+        });
+      };
+
+      // 33.1. Dane opisowe i notatka głosowa
+      addCard("33.1", "Dane opisowe i notatka głosowa", [
+        textRow("opis", "Opis zdarzenia", data.opis, { hideLabel: true })
+      ]);
+
+      // 4. Rodzaj zdarzenia
+      const sec4Blocks = [
+        textRow("incidentType", "Rodzaj zdarzenia", data.incidentType),
+        textRow("dataZdarzenia", "Data zdarzenia", data.dataZdarzenia)
+      ];
+      if (data.incidentType === "POŻAR" || hasVal(data.wielkoscPozaru)) {
+        sec4Blocks.push(textRow("wielkoscPozaru", "Wielkość pożaru", data.wielkoscPozaru));
+      }
+      if (data.incidentType === "MZ" || hasVal(data.wielkoscMz) || (Array.isArray(data.podrodzajeMz) && data.podrodzajeMz.length)) {
+        sec4Blocks.push(textRow("wielkoscMz", "Wielkość miejscowego zagrożenia", data.wielkoscMz));
+        sec4Blocks.push(listRow("podrodzajeMz", "Podrodzaj MZ", data.podrodzajeMz));
+      }
+      addCard("4", "Rodzaj zdarzenia", sec4Blocks);
+
+      // 5. Adres
+      addCard("5", "Adres", [
+        textRow("adres", "Adres", data.adres, { isAddress: true, hideLabel: true })
+      ]);
+
+      // 6. Obiekt
+      addCard("6", "Obiekt", [
+        textRow("obiekt", "Obiekt", data.obiekt, { hideLabel: true })
+      ]);
+
+      // 7. Właściciel lub użytkownik
+      addCard("7", "Właściciel lub użytkownik", [
+        textRow("wlasciciel", "Właściciel lub użytkownik", data.wlasciciel, { hideLabel: true })
+      ]);
+
+      // 14. W działaniach udział brało
+      const jopRows = buildPairRows("jop", data.jopPojazdy, data.jopOsoby, SWD_JOP_ORDER);
+      const podmiotyRows = buildPairRows("podmioty", data.pozostalePodmioty, data.pozostalePodmiotyOsoby, SWD_PODMIOTY_ORDER);
+      addCard("14", "W działaniach udział brało", [
+        jopRows.length ? { type: "subsection", title: "Jednostki ochr. ppoż.", items: jopRows } : null,
+        podmiotyRows.length ? { type: "subsection", title: "Pozostałe podmioty", items: podmiotyRows } : null
+      ]);
+
+      // 16. Rodzaj prowadzonych działań
+      addCard("16", "Rodzaj prowadzonych działań", [
+        listRow("prowadzonoDzialania", "Rodzaj prowadzonych działań", data.prowadzonoDzialania, { hideLabel: true })
+      ]);
+
+      // 17. Działania ratownicze prowadzono z użyciem sprzętu
+      addCard("17", "Działania ratownicze prowadzono z użyciem sprzętu", [
+        listRow("uzytySprzet", "Użyty sprzęt", data.uzytySprzet, { hideLabel: true })
+      ]);
+
+      // 18. Miejsce prowadzenia działań
+      addCard("18", "Miejsce prowadzenia działań", [
+        listRow("miejscaDzialan", "Miejsce prowadzenia działań", data.miejscaDzialan, { hideLabel: true })
+      ]);
+
+      // 19. Użyte środki, zaopatrzenie wodne
+      const hasDetailedStreams =
+        hasPositiveNumber(data.pradyWody) ||
+        hasPositiveNumber(data.pradyProszku) ||
+        hasPositiveNumber(data.pradyPiany);
+      const pradyItems = [
+        numRow("pradyWody", "Wody", data.pradyWody, "szt.", true),
+        numRow("pradyProszku", "Proszku", data.pradyProszku, "szt.", true),
+        numRow("pradyPiany", "Piany", data.pradyPiany, "szt.", true),
+        !hasDetailedStreams ? numRow("liczbaPradow", "Liczba prądów (razem)", data.liczbaPradow, "szt.", true) : null
+      ];
+
+      const zuzytoItems = [
+        numRow("zuzycieWody", "Wody", data.zuzycieWody, "m³", true),
+        numRow("zuzyciePiany", "Środka pianotwórczego", data.zuzyciePiany, "dm³", true),
+        numRow("zuzycieNeutralizatorow", "Neutralizatorów", data.zuzycieNeutralizatorow, "kg", true),
+        numRow("zuzycieSorbentu", "Sorbentów", data.zuzycieSorbentu, "kg", true)
+      ];
+
+      const zwList = Array.isArray(data.zrodlaWody) ? data.zrodlaWody : [];
+      const zwQty = data.zrodlaWodyIlosc || {};
+      const qtyByNorm = {};
+      Object.entries(zwQty).forEach(([k, v]) => {
+        if (hasPositiveNumber(v)) qtyByNorm[normalizeKey(k)] = { label: prettySwdLabel(k), val: extractPureNumber(v) };
+      });
+      const usedNorms = new Set();
+      const waterItems = [];
+      zwList.forEach(srcName => {
+        const cleanName = prettySwdLabel(srcName);
+        if (!cleanName) return;
+        const norm = normalizeKey(cleanName);
+        usedNorms.add(norm);
+        const match = qtyByNorm[norm];
+        if (match) {
+          waterItems.push({
+            type: "row",
+            key: `zrodlaWody.${norm}`,
+            label: cleanName,
+            display: `${match.val} m³`,
+            copyValue: match.val
+          });
+        } else {
+          waterItems.push({
+            type: "row",
+            key: `zrodlaWody.${norm}`,
+            label: cleanName,
+            display: "korzystano",
+            copyValue: cleanName
+          });
+        }
+      });
+      Object.entries(qtyByNorm).forEach(([norm, info]) => {
+        if (!usedNorms.has(norm)) {
+          waterItems.push({
+            type: "row",
+            key: `zrodlaWody.${norm}`,
+            label: info.label,
+            display: `${info.val} m³`,
+            copyValue: info.val
+          });
+        }
+      });
+
+      addCard("19", "Użyte środki, zaopatrzenie wodne", [
+        { type: "subsection", title: "Podano prądów", items: pradyItems },
+        { type: "subsection", title: "Zużyto", items: zuzytoItems },
+        { type: "subsection", title: "Korzystano z (zaopatrzenie wodne)", items: waterItems }
+      ]);
+
+      // 20. Nr ONZ substancji
+      addCard("20", "Nr ONZ substancji", [
+        textRow("nrOnz", "Nr ONZ", data.nrOnz, { hideLabel: true })
+      ]);
+
+      // 22–23. Medyczne działania ratownicze i Wypadki z ludźmi
+      const med22Items = [
+        numRow("medyczneRazem", "Na terenie akcji", data.medyczneRazem, "os.", true),
+        numRow("medyczneKpp", "w tym przez strażaków", data.medyczneKpp, "os.", true),
+        numRow("medycznePrzekazanoZrm", "Przekazano jednostkom ochrony zdrowia", data.medycznePrzekazanoZrm, "os.", true),
+        numRow("medyczneEwakuowano", "Ewakuowano ze strefy zagrożenia", data.medyczneEwakuowano, "os.", true)
+      ];
+
+      const wyp = data.wypadki || {};
+      const wypRowsConfig = [
+        ["ratownicy", "Ratownicy"],
+        ["strazacy", "w tym strażacy"],
+        ["inneOsoby", "Inne osoby"],
+        ["dzieci", "w tym dzieci"]
+      ];
+      const accidentTableRows = wypRowsConfig
+        .map(([k, lbl]) => {
+          const grp = wyp[k] || {};
+          const sm = hasPositiveNumber(grp.smiertelne) ? extractPureNumber(grp.smiertelne) : "";
+          const ra = hasPositiveNumber(grp.ranni) ? extractPureNumber(grp.ranni) : "";
+          if (!sm && !ra) return null;
+          return { key: k, label: lbl, smiertelne: sm, ranni: ra };
+        })
+        .filter(Boolean);
+
+      addCard("22–23", "Medyczne działania ratownicze", [
+        { type: "subsection", title: "22. Medyczne działania ratownicze", items: med22Items },
+        accidentTableRows.length
+          ? { type: "subsection", title: "23. Wypadki z ludźmi", items: [{ type: "accidentsTable", rows: accidentTableRows }] }
+          : null
+      ], { isMedicalAlert: true });
+
+      // 24. Dane osób poszkodowanych
+      const victimRows = [];
+      if (Array.isArray(data.poszkodowani)) {
+        data.poszkodowani.forEach((p, idx) => {
+          if (!p || typeof p !== "object") return;
+          const pid = p.id || `P${idx + 1}`;
+          const pills = [];
+          if (hasVal(p.wiek)) {
+            const val = extractPureNumber(p.wiek);
+            pills.push({ key: `poszk.${pid}.wiek`, display: `Wiek: ${val}`, copyValue: val, btnLabel: val });
+          }
+          if (hasVal(p.plec)) {
+            const val = String(p.plec).trim();
+            pills.push({ key: `poszk.${pid}.plec`, display: `Płeć: ${val}`, copyValue: val, btnLabel: val });
+          }
+          if (pills.length) victimRows.push({ type: "pills", label: pid, pills });
+        });
+      }
+      addCard("24", "Dane osób poszkodowanych", victimRows);
+
+      // 25. Wielkość zdarzenia
+      addCard("25", "Wielkość zdarzenia", [
+        numRow("wielkoscZdarzeniaPowierzchnia", "Powierzchnia", data.wielkoscZdarzeniaPowierzchnia, "m²"),
+        numRow("wielkoscZdarzeniaKubatura", "Kubatura", data.wielkoscZdarzeniaKubatura, "m³")
+      ]);
+
+      // 26. Wielkość obiektu (dł. / sz. / wys.)
+      const wym = data.wymiaryObiektu || {};
+      const dimPills = [];
+      if (hasVal(wym.dl)) {
+        const v = extractPureNumber(wym.dl);
+        dimPills.push({ key: "wymiaryObiektu.dl", display: `Dł.: ${v} m`, copyValue: v, btnLabel: v });
+      }
+      if (hasVal(wym.szer)) {
+        const v = extractPureNumber(wym.szer);
+        dimPills.push({ key: "wymiaryObiektu.szer", display: `Sz.: ${v} m`, copyValue: v, btnLabel: v });
+      }
+      if (hasVal(wym.wys)) {
+        const v = extractPureNumber(wym.wys);
+        dimPills.push({ key: "wymiaryObiektu.wys", display: `Wys.: ${v} m`, copyValue: v, btnLabel: v });
+      }
+      const sec26Blocks = dimPills.length
+        ? [{ type: "pills", label: "Wymiary", pills: dimPills }]
+        : [textRow("wielkoscObiektu", "Wielkość obiektu", data.wielkoscObiektu, { hideLabel: true })];
+      addCard("26", "Wielkość obiektu", sec26Blocks);
+
+      // 27. Straty
+      addCard("27", "Straty", [
+        numRow("straty", "Ogółem", data.straty, "tys. zł"),
+        numRow("stratyBudynki", "W tym budynki", data.stratyBudynki, "tys. zł")
+      ]);
+
+      // 28. Uratowane mienie
+      addCard("28", "Uratowane mienie", [
+        numRow("uratowaneMienie", "W tys. zł", data.uratowaneMienie, "tys. zł")
+      ]);
+
+      // 29. Przypuszczalna przyczyna zdarzenia
+      const przyczynaBlocks = [];
+      if (hasVal(data.przyczynaOpis)) {
+        przyczynaBlocks.push(textRow("przyczynaOpis", "Przyczyna", data.przyczynaOpis, { hideLabel: !hasVal(data.przyczyna) }));
+      }
+      if (hasVal(data.przyczyna) && String(data.przyczyna).trim() !== String(data.przyczynaOpis || "").trim()) {
+        przyczynaBlocks.push(textRow("przyczyna", "Kod / kategoria", data.przyczyna));
+      }
+      addCard("29", "Przypuszczalna przyczyna zdarzenia", przyczynaBlocks);
+
+      // 30. Dane o obiekcie — Rodzaj budynku, obiektu i instalacje ochronne
+      const hasInst = hasVal(data.instalacjeOchronne);
+      addCard("30", "Dane o obiekcie — Rodzaj budynku, obiektu", [
+        listRow("rodzajBudynku", "Rodzaj budynku, obiektu", data.rodzajBudynku, {
+          hideLabel: !hasInst && !hasVal(data.rodzajObiektuPozar) && !hasVal(data.liczbaKondygnacji)
+        }),
+        Array.isArray(data.instalacjeOchronne)
+          ? listRow("instalacjeOchronne", "Instalacje ochronne", data.instalacjeOchronne)
+          : textRow("instalacjeOchronne", "Instalacje ochronne", data.instalacjeOchronne),
+        textRow("rodzajObiektuPozar", "Rodzaj obiektu (archiwalne)", data.rodzajObiektuPozar),
+        numRow("liczbaKondygnacji", "Liczba kondygnacji", data.liczbaKondygnacji)
+      ]);
+
+      // 31. Kierował działaniami (1 lub wielu KDR)
+      const rawCommanders = Array.isArray(data.kierujacyDzialaniami) && data.kierujacyDzialaniami.length
+        ? data.kierujacyDzialaniami
+            .filter(c => c && typeof c === "object" && (hasVal(c.name) || hasVal(c.fromTime)))
+            .map(c => ({ name: hasVal(c.name) ? String(c.name).trim() : "", fromTime: hasVal(c.fromTime) ? String(c.fromTime).trim() : "" }))
+        : (hasVal(data.kierowalDzialaniami) || hasVal(data.kierowalOdGodziny))
+          ? [{ name: hasVal(data.kierowalDzialaniami) ? String(data.kierowalDzialaniami).trim() : "", fromTime: hasVal(data.kierowalOdGodziny) ? String(data.kierowalOdGodziny).trim() : "" }]
+          : [];
+
+      const sec31Blocks = rawCommanders.length <= 1
+        ? [
+            textRow("kierowalDzialaniami", "Kierujący (KDR)", rawCommanders[0] ? rawCommanders[0].name : ""),
+            textRow("kierowalOdGodziny", "Od godziny", rawCommanders[0] ? rawCommanders[0].fromTime : "")
+          ]
+        : rawCommanders.map((cmd, idx) => ({
+            type: "subsection",
+            title: `KDR ${idx + 1}`,
+            items: [
+              textRow(`kierujacyDzialaniami.${idx}.name`, "Kierujący (KDR)", cmd.name),
+              textRow(`kierujacyDzialaniami.${idx}.fromTime`, "Od godziny", cmd.fromTime)
+            ]
+          }));
+
+      addCard("31", "Kierował działaniami", sec31Blocks);
+
+      // 32. Koordynacja medycznych działań ratowniczych
+      addCard("32", "Koordynacja medycznych działań ratowniczych", [
+        textRow("koordynatorMedyczny", "Koordynator", data.koordynatorMedyczny, { hideLabel: true })
+      ]);
+
+      // 33.2. Przybyli na miejsce zdarzenia
+      addCard("33.2", "Przybyli na miejsce zdarzenia", [
+        textRow("przybyliNaMiejsce", "Przybyli", data.przybyliNaMiejsce, { hideLabel: true })
+      ]);
+
+      // 33.3. Uległo zniszczeniu lub spaleniu
+      addCard("33.3", "Uległo zniszczeniu lub spaleniu", [
+        textRow("ulegloZniszczeniu", "Zniszczenia", data.ulegloZniszczeniu, { hideLabel: true })
+      ]);
+
+      // 33.4. Warunki atmosferyczne
+      addCard("33.4", "Warunki atmosferyczne", [
+        textRow("pogoda", "Warunki atmosferyczne", data.pogoda, { hideLabel: true })
+      ]);
+
+      // 33.5. Przekazanie miejsca zdarzenia
+      addCard("33.5", "Przekazanie miejsca zdarzenia", [
+        textRow("przekazanieMiejsca", "Przekazanie miejsca", data.przekazanieMiejsca, { hideLabel: true })
+      ]);
+
+      // 33.6. Obsada (zawsze z podziałem na Dowódca, Kierowca, Ratownicy)
+      const obsada = data.obsada || {};
+      const obsadaRoles = [
+        { key: "obsada.dowodca", role: "Dowódca", value: hasVal(obsada.dowodca) ? String(obsada.dowodca).trim() : "" },
+        { key: "obsada.kierowca", role: "Kierowca", value: hasVal(obsada.kierowca) ? String(obsada.kierowca).trim() : "" },
+        { key: "obsada.ratownicy", role: "Ratownicy", value: hasVal(obsada.ratownicy) ? String(obsada.ratownicy).trim() : "" }
+      ];
+      const hasAnyObsada = obsadaRoles.some(r => r.value !== "");
+      addCard("33.6", "Obsada", [
+        { type: "obsadaGrid", roles: obsadaRoles }
+      ], { hasContent: hasAnyObsada, alwaysRenderBlocks: true });
+
+      // Fallback dla ewentualnych nowych pól w przyszłości
+      const extraItems = [];
+      Object.entries(data).forEach(([k, v]) => {
+        if (HANDLED_KEYS.has(k)) return;
+        if (Array.isArray(v)) {
+          extraItems.push(listRow(k, k, v));
+        } else if (v && typeof v === "object") {
+          const str = Object.entries(v).filter(([, x]) => hasVal(x)).map(([sk, sv]) => `${sk}: ${sv}`).join("\n");
+          if (str) extraItems.push({ type: "row", key: k, label: k, display: str, copyValue: str });
+        } else if (hasVal(v)) {
+          extraItems.push(textRow(k, k, v));
+        }
+      });
+      if (extraItems.filter(Boolean).length) {
+        addCard("+", "Pozostałe pola", extraItems);
+      }
+
+      return cards;
+    }
+
+    function flattenIncident(data, cards) {
+      const map = {};
+      const czasy = data.czasyZdarzenia || {};
+      ACTION_TIME_STAGES.forEach(s => {
+        if (hasVal(czasy[s.key])) map[`czasyZdarzenia.${s.key}`] = String(czasy[s.key]).trim();
+      });
+
+      const visitItems = (items) => {
+        items.forEach(item => {
+          if (item.type === "subsection") {
+            visitItems(item.items);
+          } else if (item.type === "row") {
+            map[item.key] = item.copyValue;
+          } else if (item.type === "pills") {
+            item.pills.forEach(p => { map[p.key] = p.copyValue; });
+          } else if (item.type === "obsadaGrid") {
+            item.roles.forEach(r => {
+              if (r.value) map[r.key] = r.value;
+            });
+          } else if (item.type === "accidentsTable") {
+            item.rows.forEach(r => {
+              if (r.smiertelne) map[`wypadki.${r.key}.smiertelne`] = r.smiertelne;
+              if (r.ranni) map[`wypadki.${r.key}.ranni`] = r.ranni;
+            });
+          }
+        });
+      };
+
+      cards.forEach(c => visitItems(c.blocks));
+      return map;
+    }
+
+    // --- AUTOMATYCZNE POŁĄCZENIE Z KODEM SK PRZYPISANYM DO ZALOGOWANEGO KONTA ---
+    function connectLockedSk(skCode) {
+      if (!skCode) return;
+
+      if (currentRef) currentRef.off();
+      if (presenceRef) presenceRef.off();
+
+      initialLoadDone = false;
+      prevSnapshots = {};
+      presenceTree = {};
+      incidentsKdrMeta = new Map();
+      kdrRegistry = new Map();
+      selectedUid = null;
+      selectedKdrFilter = "__ALL__";
+      kdrPresenceFilter = "ALL";
+      selectedLocalityFilter = "__ALL__";
+
+      document.getElementById("statusBadge").textContent = "Łączenie...";
+
+      // Nasłuch obecności KDR (presence/{skCode})
+      presenceRef = db.ref("presence/" + skCode);
+      presenceRef.on("value", (snap) => {
+        presenceTree = snap.val() || {};
+        rebuildKdrRegistry();
+        renderList();
+        renderDetail(new Set());
+      }, () => {});
+
+      // Nasłuch notatek KDR (incidents/{skCode})
+      currentRef = db.ref("incidents/" + skCode);
+      currentRef.on("value", (snapshot) => {
+        document.getElementById("statusBadge").textContent = `Połączono: ${skCode}`;
+        const rawTree = snapshot.val() || {};
+        const parsed = [];
+        const nextIncidentsKdrMeta = new Map();
+
+        Object.entries(rawTree).forEach(([kdrKey, incidentsObj]) => {
+          if (!incidentsObj || typeof incidentsObj !== "object") return;
+          Object.entries(incidentsObj).forEach(([incidentId, data]) => {
+            if (!data || typeof data !== "object") return;
+            const kdrName = data.kdrDisplayName || kdrKey;
+            const tsMs = Math.max(parseTimeMs(data.updatedAt), parseTimeMs(data.createdAt));
+            const prevMeta = nextIncidentsKdrMeta.get(kdrKey);
+            if (!prevMeta || tsMs >= prevMeta.latestIncidentMs) {
+              nextIncidentsKdrMeta.set(kdrKey, {
+                displayName: kdrName,
+                latestIncidentMs: Math.max(tsMs, prevMeta ? prevMeta.latestIncidentMs : 0)
+              });
+            }
+            const cards = buildSwdCards(data);
+            const locality = extractLocality(data);
+            parsed.push({
+              uid: `${kdrKey}__${incidentId}`,
+              kdrKey,
+              kdrName,
+              incidentId,
+              locality,
+              localityNorm: normalizeKey(locality),
+              data,
+              cards,
+              flat: flattenIncident(data, cards)
+            });
+          });
+        });
+
+        parsed.sort((a, b) => {
+          const tA = Math.max(parseTimeMs(a.data.updatedAt), parseTimeMs(a.data.createdAt));
+          const tB = Math.max(parseTimeMs(b.data.updatedAt), parseTimeMs(b.data.createdAt));
+          return tB - tA;
+        });
+
+        const changedByUid = {};
+        let hasNew = false;
+        let hasUpdate = false;
+
+        parsed.forEach(item => {
+          const prev = prevSnapshots[item.uid];
+          if (initialLoadDone) {
+            if (!prev) {
+              hasNew = true;
+            } else {
+              const changed = new Set();
+              Object.entries(item.flat).forEach(([k, v]) => {
+                if (prev[k] !== v) {
+                  changed.add(k);
+                  hasUpdate = true;
+                  if (copiedFields[item.uid]) copiedFields[item.uid].delete(k);
+                }
+              });
+              if (changed.size) changedByUid[item.uid] = changed;
+            }
+          }
+          prevSnapshots[item.uid] = item.flat;
+        });
+
+        if (initialLoadDone) {
+          if (hasNew) playTone("new");
+          else if (hasUpdate) playTone("update");
+        }
+        initialLoadDone = true;
+
+        incidentsKdrMeta = nextIncidentsKdrMeta;
+        allIncidents = parsed;
+        rebuildKdrRegistry();
+        updateLocalityDropdown();
+        renderList();
+        renderDetail(changedByUid[selectedUid] || new Set());
+      }, (err) => {
+        document.getElementById("statusBadge").textContent = "Brak dostępu";
+        const listEl = document.getElementById("incidentList");
+        listEl.innerHTML = "";
+        const errDiv = document.createElement("div");
+        errDiv.className = "empty";
+        errDiv.textContent = `Brak uprawnień do odczytu Kodu SK (${skCode}): ${err.message}`;
+        listEl.appendChild(errDiv);
+      });
+    }
+
+    function updateLocalityDropdown() {
+      const sel = document.getElementById("localitySelect");
+      const prev = selectedLocalityFilter;
+      const locMap = new Map();
+
+      allIncidents.forEach(item => {
+        if (!item.localityNorm) return;
+        const existing = locMap.get(item.localityNorm);
+        if (existing) {
+          existing.count += 1;
+        } else {
+          locMap.set(item.localityNorm, { label: item.locality, count: 1 });
+        }
+      });
+
+      const entries = Array.from(locMap.entries()).sort((a, b) =>
+        a[1].label.localeCompare(b[1].label, "pl")
+      );
+
+      sel.innerHTML = `<option value="__ALL__">Wybierz miejscowość (${entries.length})</option>`;
+      entries.forEach(([norm, info]) => {
+        const opt = document.createElement("option");
+        opt.value = norm;
+        opt.textContent = `${info.label} (${info.count})`;
+        sel.appendChild(opt);
+      });
+
+      if (prev !== "__ALL__" && locMap.has(prev)) {
+        sel.value = prev;
+      } else {
+        selectedLocalityFilter = "__ALL__";
+        sel.value = "__ALL__";
+      }
+      updateLocalityFilterUI();
+    }
+
+    function updateLocalityFilterUI() {
+      const allBtn = document.getElementById("localityAllBtn");
+      const sel = document.getElementById("localitySelect");
+      const isAll = selectedLocalityFilter === "__ALL__";
+      allBtn.classList.toggle("active", isAll);
+      sel.classList.toggle("active-select", !isAll);
+    }
+
+    function resetLocalityFilter() {
+      selectedLocalityFilter = "__ALL__";
+      document.getElementById("localitySelect").value = "__ALL__";
+      updateLocalityFilterUI();
+      renderList();
+      renderDetail(new Set());
+    }
+
+    function onLocalityFilterChange() {
+      selectedLocalityFilter = document.getElementById("localitySelect").value;
+      updateLocalityFilterUI();
+      renderList();
+      renderDetail(new Set());
+    }
+
+    function onKdrFilterChange() {
+      selectedKdrFilter = document.getElementById("kdrSelect").value;
+      renderList();
+      renderDetail(new Set());
+    }
+
+    function setStatusFilter(val, btn) {
+      statusFilter = val;
+      document.querySelectorAll("#statusFilters .filter-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      renderList();
+      renderDetail(new Set());
+    }
+
+    function setTypeFilter(val, btn) {
+      typeFilter = val;
+      document.querySelectorAll("#typeFilters .filter-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      renderList();
+      renderDetail(new Set());
+    }
+
+    function matchesTypeFilter(rawType, filterVal) {
+      if (filterVal === "ALL") return true;
+      const t = String(rawType || "").trim().toUpperCase();
+      if (filterVal === "POŻAR") return t === "POŻAR" || t === "POZAR" || t.includes("POŻAR") || t.includes("POZAR");
+      if (filterVal === "MZ") return t === "MZ" || t.includes("MIEJSCOWE");
+      if (filterVal === "AF") return t === "AF" || t.includes("FAŁSZYW") || t.includes("FALSZYW");
+      return t === filterVal;
+    }
+
+    function getFilteredIncidents() {
+      return allIncidents.filter(item => {
+        const online = isKdrOnline(item.kdrKey);
+        if (kdrPresenceFilter === "ONLINE" && !online) return false;
+        if (kdrPresenceFilter === "OFFLINE" && online) return false;
+        if (selectedKdrFilter !== "__ALL__" && item.kdrKey !== selectedKdrFilter) return false;
+        const isDone = doneIncidents.has(item.uid);
+        if (statusFilter === "TODO" && isDone) return false;
+        if (statusFilter === "DONE" && !isDone) return false;
+        if (!matchesTypeFilter(item.data.incidentType, typeFilter)) return false;
+        if (selectedLocalityFilter !== "__ALL__" && item.localityNorm !== selectedLocalityFilter) return false;
+        return true;
+      });
+    }
+
+    function getTypeBadgeClass(type) {
+      const t = (type || "").toUpperCase();
+      if (t.includes("POŻAR") || t.includes("POZAR")) return "badge-pozar";
+      if (t === "MZ") return "badge-mz";
+      return "badge-other";
+    }
+
+    function renderList() {
+      const listEl = document.getElementById("incidentList");
+      const filtered = getFilteredIncidents();
+      document.getElementById("incidentCount").textContent = String(filtered.length);
+
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="empty">Brak zdarzeń spełniających wybrane filtry.</div>`;
+        selectedUid = null;
+        return;
+      }
+
+      if (!selectedUid || !filtered.some(i => i.uid === selectedUid)) {
+        selectedUid = filtered[0].uid;
+      }
+
+      listEl.innerHTML = "";
+      filtered.forEach(item => {
+        const isDone = doneIncidents.has(item.uid);
+        const type = item.data.incidentType || "ZDARZENIE";
+        const obj = (item.data.obiekt || "").trim();
+        const addr = item.data.adres || "Adres nieustalony";
+        const kdrOnlineDot = isKdrOnline(item.kdrKey) ? "🟢" : "⚪";
+
+        const div = document.createElement("div");
+        div.className = "incident-item" + (item.uid === selectedUid ? " active" : "") + (isDone ? " done" : "");
+        div.onclick = () => {
+          selectedUid = item.uid;
+          renderList();
+          renderDetail(new Set());
+        };
+
+        const top = document.createElement("div");
+        top.className = "incident-top";
+
+        const badge = document.createElement("span");
+        badge.className = "badge " + getTypeBadgeClass(type);
+        badge.textContent = type;
+        top.appendChild(badge);
+
+        if (isDone) {
+          const doneBadge = document.createElement("span");
+          doneBadge.className = "badge badge-done";
+          doneBadge.textContent = "SWD ✓";
+          top.appendChild(doneBadge);
+        }
+
+        if (obj) {
+          const objSpan = document.createElement("span");
+          objSpan.className = "incident-object";
+          objSpan.textContent = obj;
+          top.appendChild(objSpan);
+        }
+
+        const addrDiv = document.createElement("div");
+        addrDiv.className = "incident-address";
+        addrDiv.textContent = addr;
+
+        const meta = document.createElement("div");
+        meta.className = "meta";
+        meta.textContent = `${kdrOnlineDot} KDR: ${item.kdrName} • ${formatTime(item.data.updatedAt || item.data.createdAt)}`;
+
+        div.appendChild(top);
+        div.appendChild(addrDiv);
+        div.appendChild(meta);
+        listEl.appendChild(div);
+      });
+    }
+
+    function toggleDone(uid) {
+      if (doneIncidents.has(uid)) doneIncidents.delete(uid);
+      else doneIncidents.add(uid);
+      localStorage.setItem("sk_done_incidents", JSON.stringify(Array.from(doneIncidents)));
+      renderList();
+      renderDetail(new Set());
+    }
+
+    function copyValueToClipboard(uid, key, value, el, copiedLabel, extraMarkEl) {
+      const mark = () => {
+        if (!copiedFields[uid]) copiedFields[uid] = new Set();
+        copiedFields[uid].add(key);
+        if (el) {
+          el.classList.add("copied");
+          if (copiedLabel) el.textContent = copiedLabel;
+        }
+        if (extraMarkEl) {
+          extraMarkEl.classList.add("copied");
+        }
+        showToast(`Skopiowano: ${value.length > 45 ? value.slice(0, 45) + "…" : value}`);
+      };
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(value).then(mark);
+      } else {
+        prompt("Skopiuj wartość (Ctrl+C):", value);
+        mark();
+      }
+    }
+
+    function renderEntry(entry, item, changedKeys) {
+      if (entry.type === "subsection") {
+        const box = document.createElement("div");
+        box.className = "subsection-box";
+        const h4 = document.createElement("div");
+        h4.className = "subsection-title";
+        h4.textContent = entry.title;
+        box.appendChild(h4);
+        entry.items.forEach(subItem => box.appendChild(renderEntry(subItem, item, changedKeys)));
+        return box;
+      }
+
+      if (entry.type === "obsadaGrid") {
+        const grid = document.createElement("div");
+        grid.className = "obsada-grid";
+
+        entry.roles.forEach(r => {
+          const box = document.createElement("div");
+          box.className = "obsada-box";
+          if (changedKeys.has(r.key)) {
+            box.classList.add("updated");
+            setTimeout(() => box.classList.remove("updated"), 2200);
+          }
+
+          const head = document.createElement("div");
+          head.className = "obsada-box-header";
+
+          const roleLbl = document.createElement("span");
+          roleLbl.className = "obsada-role";
+          roleLbl.textContent = r.role;
+          head.appendChild(roleLbl);
+
+          if (r.value) {
+            const isCopied = copiedFields[item.uid] && copiedFields[item.uid].has(r.key);
+            const copyBtn = document.createElement("button");
+            copyBtn.className = "btn btn-copy" + (isCopied ? " copied" : "");
+            copyBtn.textContent = isCopied ? "✓ Skopiowano" : "📋 Kopiuj";
+            copyBtn.title = `Kopiuje: "${r.value}"`;
+            copyBtn.onclick = () => copyValueToClipboard(item.uid, r.key, r.value, copyBtn, "✓ Skopiowano");
+            head.appendChild(copyBtn);
+          }
+
+          const valDiv = document.createElement("div");
+          valDiv.className = r.value ? "obsada-value" : "obsada-value empty-inline";
+          valDiv.textContent = r.value || "Brak wpisu";
+
+          box.appendChild(head);
+          box.appendChild(valDiv);
+          grid.appendChild(box);
+        });
+
+        return grid;
+      }
+
+      if (entry.type === "accidentsTable") {
+        const table = document.createElement("table");
+        table.className = "accidents-table";
+        const thead = document.createElement("thead");
+        const hr = document.createElement("tr");
+        ["Kategoria", "Śmiertelne", "Ranni"].forEach(h => {
+          const th = document.createElement("th");
+          th.textContent = h;
+          hr.appendChild(th);
+        });
+        thead.appendChild(hr);
+        table.appendChild(thead);
+
+        const tbody = document.createElement("tbody");
+        entry.rows.forEach(r => {
+          const tr = document.createElement("tr");
+          const tdLbl = document.createElement("td");
+          tdLbl.textContent = r.label;
+          tr.appendChild(tdLbl);
+
+          [["smiertelne", r.smiertelne], ["ranni", r.ranni]].forEach(([field, val]) => {
+            const td = document.createElement("td");
+            td.className = "num-cell";
+            const cellKey = `wypadki.${r.key}.${field}`;
+            if (changedKeys.has(cellKey)) {
+              td.classList.add("updated");
+              setTimeout(() => td.classList.remove("updated"), 2200);
+            }
+            if (val) {
+              const inner = document.createElement("div");
+              inner.className = "num-cell-inner";
+              const numSpan = document.createElement("strong");
+              numSpan.textContent = val;
+              inner.appendChild(numSpan);
+
+              const isCopied = copiedFields[item.uid] && copiedFields[item.uid].has(cellKey);
+              const btn = document.createElement("button");
+              btn.className = "btn btn-copy" + (isCopied ? " copied" : "");
+              btn.textContent = isCopied ? "✓" : "📋";
+              btn.title = `Kopiuje: "${val}"`;
+              btn.onclick = () => copyValueToClipboard(item.uid, cellKey, val, btn, "✓");
+              inner.appendChild(btn);
+              td.appendChild(inner);
+            } else {
+              td.textContent = "—";
+            }
+            tr.appendChild(td);
+          });
+
+          tbody.appendChild(tr);
+        });
+        table.appendChild(tbody);
+        return table;
+      }
+
+      const row = document.createElement("div");
+      row.className = "field-row" + (entry.hideLabel ? " no-label" : "");
+
+      if (!entry.hideLabel) {
+        const lbl = document.createElement("div");
+        lbl.className = "field-label";
+        lbl.textContent = entry.label;
+        row.appendChild(lbl);
+      }
+
+      if (entry.type === "row") {
+        if (changedKeys.has(entry.key)) {
+          row.classList.add("updated");
+          setTimeout(() => row.classList.remove("updated"), 2200);
+        }
+
+        const valDiv = document.createElement("div");
+        valDiv.className = "field-value";
+        valDiv.textContent = entry.display;
+        row.appendChild(valDiv);
+
+        const actions = document.createElement("div");
+        actions.className = "field-actions";
+
+        if (entry.isAddress) {
+          const mapLink = document.createElement("a");
+          mapLink.className = "btn-map";
+          mapLink.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(entry.copyValue)}`;
+          mapLink.target = "_blank";
+          mapLink.rel = "noopener noreferrer";
+          mapLink.textContent = "🗺️ Mapa";
+          actions.appendChild(mapLink);
+        }
+
+        const isCopied = copiedFields[item.uid] && copiedFields[item.uid].has(entry.key);
+        const copyBtn = document.createElement("button");
+        copyBtn.className = "btn btn-copy" + (isCopied ? " copied" : "");
+        copyBtn.textContent = isCopied ? "✓ Skopiowano" : "📋 Kopiuj";
+        copyBtn.title = `Kopiuje czystą wartość: "${entry.copyValue}"`;
+        copyBtn.onclick = () => copyValueToClipboard(item.uid, entry.key, entry.copyValue, copyBtn, "✓ Skopiowano");
+        actions.appendChild(copyBtn);
+
+        row.appendChild(actions);
+      } else if (entry.type === "pills") {
+        const pillsWrap = document.createElement("div");
+        pillsWrap.className = "inline-pills";
+        pillsWrap.style.gridColumn = "span 2";
+
+        entry.pills.forEach(p => {
+          const pill = document.createElement("span");
+          pill.className = "sub-pill";
+          if (changedKeys.has(p.key)) {
+            pill.classList.add("updated");
+            setTimeout(() => pill.classList.remove("updated"), 2200);
+          }
+
+          const txt = document.createElement("span");
+          txt.textContent = p.display;
+          pill.appendChild(txt);
+
+          const isCopied = copiedFields[item.uid] && copiedFields[item.uid].has(p.key);
+          const btn = document.createElement("button");
+          btn.className = "btn btn-copy" + (isCopied ? " copied" : "");
+          btn.textContent = isCopied ? `✓ ${p.btnLabel}` : `📋 ${p.btnLabel}`;
+          btn.title = `Kopiuje wyłącznie: "${p.copyValue}"`;
+          btn.onclick = () => copyValueToClipboard(item.uid, p.key, p.copyValue, btn, `✓ ${p.btnLabel}`);
+          pill.appendChild(btn);
+
+          pillsWrap.appendChild(pill);
+        });
+
+        row.appendChild(pillsWrap);
+      }
+
+      return row;
+    }
+
+    function renderDetail(changedKeys) {
+      const titleEl = document.getElementById("detailTitle");
+      const metaEl = document.getElementById("detailMeta");
+      const topActionsEl = document.getElementById("detailTopActions");
+      const contentEl = document.getElementById("detailContent");
+
+      const item = allIncidents.find(i => i.uid === selectedUid);
+      if (!item) {
+        titleEl.textContent = "Podgląd notatki KDR";
+        metaEl.textContent = "Wybierz zdarzenie z listy po lewej stronie.";
+        topActionsEl.innerHTML = "";
+        contentEl.innerHTML = `<div class="empty">Brak wybranego zdarzenia.</div>`;
+        return;
+      }
+
+      const data = item.data;
+      const type = data.incidentType || "ZDARZENIE";
+      const obj = (data.obiekt || "").trim();
+      const isDone = doneIncidents.has(item.uid);
+      const kdrOnline = isKdrOnline(item.kdrKey);
+
+      titleEl.textContent = [type, obj, data.adres || "Brak adresu"].filter(Boolean).join(" • ");
+      metaEl.textContent = `${kdrOnline ? "🟢 Online" : "⚪ Offline"} • KDR: ${item.kdrName} • ID: ${item.incidentId} • Aktualizacja: ${formatTime(data.updatedAt || data.createdAt)}`;
+
+      topActionsEl.innerHTML = "";
+
+      const doneBtn = document.createElement("button");
+      doneBtn.className = "btn " + (isDone ? "" : "btn-success");
+      doneBtn.textContent = isDone ? "↩ Cofnij status SWD" : "✓ Oznacz: Wprowadzono do SWD";
+      doneBtn.onclick = () => toggleDone(item.uid);
+      topActionsEl.appendChild(doneBtn);
+
+      contentEl.innerHTML = "";
+
+      // 1. Pasek statusów czasowych (zawsze widoczny)
+      const czasy = data.czasyZdarzenia || {};
+      const timesBar = document.createElement("div");
+      timesBar.className = "action-times-bar";
+      ACTION_TIME_STAGES.forEach(stage => {
+        const val = hasVal(czasy[stage.key]) ? String(czasy[stage.key]).trim() : "";
+        const fieldKey = `czasyZdarzenia.${stage.key}`;
+        const tile = document.createElement("button");
+        tile.type = "button";
+        tile.className = "time-stage-tile" + (val ? "" : " empty-stage");
+        tile.style.background = stage.color;
+
+        if (changedKeys.has(fieldKey)) {
+          tile.classList.add("updated");
+          setTimeout(() => tile.classList.remove("updated"), 2200);
+        }
+        const isCopied = copiedFields[item.uid] && copiedFields[item.uid].has(fieldKey);
+        if (isCopied) tile.classList.add("copied");
+
+        const lbl = document.createElement("span");
+        lbl.className = "time-stage-label";
+        lbl.textContent = stage.label;
+        const valSpan = document.createElement("span");
+        valSpan.className = "time-stage-val";
+        valSpan.textContent = val ? (isCopied ? `✓ ${val}` : val) : "—";
+
+        tile.appendChild(lbl);
+        tile.appendChild(valSpan);
+
+        if (val) {
+          tile.title = `Kliknij, aby skopiować godzinę: ${val}`;
+          tile.onclick = () => copyValueToClipboard(item.uid, fieldKey, val, valSpan, `✓ ${val}`, tile);
+        } else {
+          tile.disabled = true;
+        }
+
+        timesBar.appendChild(tile);
+      });
+      contentEl.appendChild(timesBar);
+
+      // 2. Wszystkie karty SWD w dokładnej kolejności z aplikacji
+      const cardsWrap = document.createElement("div");
+      cardsWrap.className = "swd-cards";
+
+      item.cards.forEach(card => {
+        const cardEl = document.createElement("div");
+        cardEl.className = "swd-card" + (card.isMedicalAlert ? " medical-alert" : "") + (!card.hasContent ? " empty-card" : "");
+
+        const header = document.createElement("div");
+        header.className = "swd-card-header";
+        const titleWrap = document.createElement("div");
+        titleWrap.className = "swd-card-title-wrap";
+
+        const numBadge = document.createElement("span");
+        numBadge.className = "swd-num-badge";
+        numBadge.textContent = card.num;
+        const h3 = document.createElement("h3");
+        h3.className = "swd-card-title";
+        h3.textContent = card.title;
+
+        titleWrap.appendChild(numBadge);
+        titleWrap.appendChild(h3);
+        header.appendChild(titleWrap);
+        cardEl.appendChild(header);
+
+        const body = document.createElement("div");
+        body.className = "swd-card-body";
+
+        if (!card.hasContent && !card.alwaysRenderBlocks) {
+          const emptyHint = document.createElement("div");
+          emptyHint.className = "empty-inline";
+          emptyHint.textContent = "Brak wpisu";
+          body.appendChild(emptyHint);
+        } else {
+          card.blocks.forEach(block => {
+            body.appendChild(renderEntry(block, item, changedKeys));
+          });
+        }
+
+        cardEl.appendChild(body);
+        cardsWrap.appendChild(cardEl);
+      });
+
+      contentEl.appendChild(cardsWrap);
+    }
+
+    // Automatyczne przeliczanie statusu Online/Offline co 30 sekund (po 1h przechodzi na Offline)
+    setInterval(() => {
+      if (lockedSkCode && kdrRegistry.size > 0) {
+        rebuildKdrRegistry();
+        renderList();
+        renderDetail(new Set());
+      }
+    }, 30000);
+
+    // --- START ---
+    if (localStorage.getItem("sk_dark_mode") === "true") {
+      document.body.classList.add("dark");
+    }
+    updateThemeBtn();
+    updateSoundBtn();
+
+    auth.onAuthStateChanged(async (user) => {
+      if (isRegisteringInProgress) return;
+      if (!user) {
+        showAuthView("");
+        return;
+      }
+      if (user.isAnonymous) {
+        // Stara anonimowa sesja z poprzedniej wersji Panelu SK — wyloguj i pokaż formularz logowania
+        await auth.signOut().catch(() => {});
+        showAuthView("");
+        return;
+      }
+      await activateAuthenticatedSkSession(user);
+    });
+  </script>
+</body>
+</html>

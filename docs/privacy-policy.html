@@ -133,7 +133,8 @@
       <li>Do bazy Firebase nie są wysyłane zdjęcia ani numery PESEL.</li>
       <li>Użytkownik nie powinien wpisywać w polach opisowych danych osobowych osób trzecich (np. numerów PESEL).</li>
       <li>Usunięcie notatki w historii aplikacji usuwa wpis lokalnie oraz z bazy Firebase (w trybie offline żądanie usunięcia jest kolejkowane i wykonywane po odzyskaniu sieci).</li>
-      <li>Zmiana kryptonimu KDR przenosi notatki z ostatnich 6 miesięcy na nowy kryptonim i usuwa stare kopie z Firebase; zmiana kodu SK usuwa notatki z poprzedniego SK z serwera i urządzenia (szablony opisu pozostają lokalnie).</li>
+      <li>Zmiana kryptonimu KDR przenosi notatki z ostatnich 6 miesięcy na nowy kryptonim i usuwa stare kopie z Firebase; zmiana kodu SK usuwa kopie notatek poprzedniego SK z serwera Firebase, pozostawiając je bezpiecznie w pamięci telefonu (bez automatycznego wysyłania do nowego SK).</li>
+      <li>Funkcja „Otwórz na PC” pozwala na żądanie użytkownika udostępnić pojedynczą notatkę pod jednorazowym 6-cyfrowym kodem ważnym maksymalnie 2 godziny (z możliwością natychmiastowego zakończenia w aplikacji).</li>
       <li>Notatki w bazie Firebase są <strong>automatycznie usuwane z serwera po 6 miesiącach (180 dniach)</strong> od ostatniej aktualizacji.</li>
     </ul>
 
