@@ -11,6 +11,7 @@ export interface MyMaterialItem {
   id: string;
   title: string;
   content: string;
+  links?: string[];
   attachment?: MyMaterialAttachment;
   createdAt: number;
   updatedAt: number;
@@ -27,6 +28,7 @@ export interface ExportedMaterialItem {
   id: string;
   title: string;
   content: string;
+  links?: string[];
   createdAt: number;
   updatedAt: number;
   attachment?: ExportedMaterialAttachment;
@@ -85,6 +87,167 @@ export const getAttachmentExtension = (
   return 'jpg';
 };
 
+const TEXT_URL_REGEX = /(?:https?:\/\/|www\.)[^\s<>"'`]+/gi;
+
+const trimTrailingUrlPunctuation = (raw: string): string => {
+  let result = raw;
+  while (result.length > 0) {
+    const last = result[result.length - 1];
+    if (/[.,;:!?]/.test(last)) {
+      result = result.slice(0, -1);
+      continue;
+    }
+    if (last === ')') {
+      const opens = (result.match(/\(/g) || []).length;
+      const closes = (result.match(/\)/g) || []).length;
+      if (closes > opens) {
+        result = result.slice(0, -1);
+        continue;
+      }
+    }
+    if (last === ']') {
+      const opens = (result.match(/\[/g) || []).length;
+      const closes = (result.match(/\]/g) || []).length;
+      if (closes > opens) {
+        result = result.slice(0, -1);
+        continue;
+      }
+    }
+    break;
+  }
+  return result;
+};
+
+/**
+ * Waliduje i normalizuje adres WWW (dodaje `https://` jeśli brak protokołu).
+ * Zwraca `null` dla pustych, błędnych lub niebezpiecznych adresów (np. `javascript:`).
+ */
+export const normalizeMaterialUrl = (raw: string): string | null => {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed || /\s/.test(trimmed)) return null;
+
+  let candidate = trimmed;
+  const schemeMatch = trimmed.match(/^([a-zA-Z][a-zA-Z0-9+.-]*):(.*)$/);
+  if (schemeMatch) {
+    const scheme = schemeMatch[1].toLowerCase();
+    if (scheme !== 'http' && scheme !== 'https') {
+      return null;
+    }
+    if (!schemeMatch[2].startsWith('//')) {
+      return null;
+    }
+    candidate = `${scheme}:${schemeMatch[2]}`;
+  } else {
+    candidate = `https://${trimmed}`;
+  }
+
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return null;
+    }
+    const host = parsed.hostname;
+    if (!host || (!host.includes('.') && host !== 'localhost')) {
+      return null;
+    }
+    // Odrzuć puste etykiety domeny (np. "a..b" lub ".pl")
+    const labels = host.split('.');
+    if (labels.some((lbl) => lbl.length === 0)) {
+      return null;
+    }
+    if (host !== 'localhost' && labels[labels.length - 1].length < 2) {
+      return null;
+    }
+    return candidate;
+  } catch {
+    return null;
+  }
+};
+
+export const sanitizeMaterialLinks = (rawLinks: unknown): string[] => {
+  if (!Array.isArray(rawLinks)) return [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const entry of rawLinks) {
+    if (typeof entry !== 'string') continue;
+    const normalized = normalizeMaterialUrl(entry);
+    if (!normalized) continue;
+    const dedupeKey = normalized.toLowerCase();
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+    result.push(normalized);
+  }
+  return result;
+};
+
+export const extractUrlsFromText = (text: string): string[] => {
+  if (typeof text !== 'string' || !text.trim()) return [];
+  const matches = text.match(TEXT_URL_REGEX);
+  if (!matches) return [];
+  return sanitizeMaterialLinks(matches.map(trimTrailingUrlPunctuation));
+};
+
+export interface TextLinkSegment {
+  type: 'text' | 'link';
+  value: string;
+  url?: string;
+}
+
+export const splitTextWithLinks = (text: string): TextLinkSegment[] => {
+  if (!text) return [];
+  const segments: TextLinkSegment[] = [];
+  const regex = new RegExp(TEXT_URL_REGEX.source, 'gi');
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = regex.exec(text)) !== null) {
+    const start = match.index;
+    const rawMatch = match[0];
+    const cleaned = trimTrailingUrlPunctuation(rawMatch);
+    const normalized = normalizeMaterialUrl(cleaned);
+
+    if (!normalized) {
+      continue;
+    }
+
+    if (start > lastIndex) {
+      segments.push({ type: 'text', value: text.slice(lastIndex, start) });
+    }
+
+    segments.push({ type: 'link', value: cleaned, url: normalized });
+    lastIndex = start + cleaned.length;
+  }
+
+  if (lastIndex < text.length) {
+    segments.push({ type: 'text', value: text.slice(lastIndex) });
+  }
+
+  return segments.length > 0 ? segments : [{ type: 'text', value: text }];
+};
+
+/**
+ * Zwraca wszystkie unikalne linki WWW przypisane do materiału:
+ * najpierw jawnie dodane (`item.links`), a następnie ewentualne adresy wykryte w treści notatki.
+ */
+export const getMaterialLinks = (
+  item: Pick<MyMaterialItem, 'links' | 'content'>,
+): string[] => {
+  const explicit = sanitizeMaterialLinks(item.links);
+  const fromContent = extractUrlsFromText(item.content || '');
+  return sanitizeMaterialLinks([...explicit, ...fromContent]);
+};
+
+export const getPrimaryMaterialLink = (
+  item: Pick<MyMaterialItem, 'links' | 'content'>,
+): string | null => {
+  const all = getMaterialLinks(item);
+  return all.length > 0 ? all[0] : null;
+};
+
+export const formatLinkDisplay = (url: string): string =>
+  url.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+
 export const parseMaterialsBackupPayload = (rawText: string): MyMaterialsBackupPayload | null => {
   if (!rawText || typeof rawText !== 'string') return null;
   try {
@@ -130,12 +293,15 @@ export const parseMaterialsBackupPayload = (rawText: string): MyMaterialsBackupP
         }
       }
 
+      const links = sanitizeMaterialLinks(raw.links);
+
       validItems.push({
         id,
         title,
         content,
         createdAt,
         updatedAt,
+        ...(links.length > 0 ? { links } : {}),
         ...(attachment ? { attachment } : {}),
       });
     }

@@ -1,6 +1,122 @@
 export const KDR_SERVER_RETENTION_DAYS = 180;
 export const KDR_SERVER_RETENTION_MS = KDR_SERVER_RETENTION_DAYS * 24 * 60 * 60 * 1000;
 
+export const KDR_PC_SHARE_TTL_MS = 2 * 60 * 60 * 1000; // 2 godziny
+export const KDR_PC_SHARE_BASE_URL = 'https://panel-kdr.web.app';
+
+export interface KdrPcShareSession {
+  shareCode: string;
+  incidentId: string;
+  createdAt: number;
+  expiresAt: number;
+}
+
+export const normalizeKdrShareCode = (raw: string): string =>
+  String(raw || '')
+    .replace(/\D/g, '')
+    .slice(0, 6);
+
+export const formatKdrShareCode = (raw: string): string => {
+  const digits = normalizeKdrShareCode(raw);
+  if (digits.length === 6) {
+    return `${digits.slice(0, 3)}-${digits.slice(3)}`;
+  }
+  return digits;
+};
+
+export const generateKdrShareCode = (): string =>
+  String(Math.floor(100000 + Math.random() * 900000));
+
+export const buildKdrShareFirebasePath = (shareCode: string): string | null => {
+  const clean = normalizeKdrShareCode(shareCode);
+  return clean.length === 6 ? `kdr_shares/${clean}` : null;
+};
+
+export const isKdrPcShareActive = (
+  session?: KdrPcShareSession | null,
+  nowMs: number = Date.now(),
+): session is KdrPcShareSession =>
+  Boolean(
+    session &&
+      normalizeKdrShareCode(session.shareCode).length === 6 &&
+      Number(session.expiresAt) > nowMs,
+  );
+
+export interface HandoverCommanderLike {
+  id: string;
+  name: string;
+  fromTime: string;
+}
+
+/**
+ * Buduje zaktualizowaną listę kierujących działaniami (pkt 31) przy przejęciu notatki przez kolejnego KDR.
+ * - Zachowuje dotychczasowych KDR z przekazywanej notatki.
+ * - Jeśli przekazujący KDR nie uzupełnił pkt 31, a miał skonfigurowany kryptonim, dopisuje go na pozycji 1.
+ * - Dopisuje przejmującego KDR na kolejnej pozycji z aktualną godziną przejęcia (chyba że już figuruje na końcu).
+ */
+export const buildHandoverCommanders = (
+  existingCommanders: HandoverCommanderLike[],
+  previousKdrDisplayName: string,
+  previousOnSceneTime: string,
+  newKdrDisplayName: string,
+  handoverTimeHm: string,
+): HandoverCommanderLike[] => {
+  const result: HandoverCommanderLike[] = existingCommanders
+    .map((entry) => ({
+      id: entry.id || '',
+      name: String(entry.name || '').trim(),
+      fromTime: String(entry.fromTime || '').trim(),
+    }))
+    .filter((entry) => Boolean(entry.name || entry.fromTime));
+
+  const prevName = String(previousKdrDisplayName || '').trim();
+  const prevTime = String(previousOnSceneTime || '').trim();
+  if (result.length === 0 && prevName) {
+    result.push({
+      id: 'KDR-1',
+      name: prevName,
+      fromTime: prevTime,
+    });
+  }
+
+  const nextName = String(newKdrDisplayName || '').trim();
+  const nextTime = String(handoverTimeHm || '').trim();
+  const lastEntry = result[result.length - 1];
+  const isSameAsLast =
+    Boolean(nextName) &&
+    Boolean(lastEntry?.name) &&
+    lastEntry.name.toLowerCase() === nextName.toLowerCase();
+
+  if (nextName) {
+    if (!isSameAsLast) {
+      result.push({
+        id: `KDR-${result.length + 1}`,
+        name: nextName,
+        fromTime: nextTime,
+      });
+    }
+  } else if (result.length > 0) {
+    // Poprzedni KDR istnieje, ale przejmujący nie ma jeszcze ustawionego kryptonimu -> dodaj gotowy pusty wiersz z godziną przejęcia
+    result.push({
+      id: `KDR-${result.length + 1}`,
+      name: '',
+      fromTime: nextTime,
+    });
+  } else {
+    result.push({
+      id: 'KDR-1',
+      name: '',
+      fromTime: nextTime,
+    });
+  }
+
+  return result.map((entry, idx) => ({
+    id: `KDR-${idx + 1}`,
+    name: entry.name,
+    fromTime: entry.fromTime,
+  }));
+};
+
 export interface SkConnectionConfigLike {
   skCode: string;
   kdrName: string;

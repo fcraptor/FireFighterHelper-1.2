@@ -31,6 +31,37 @@ export interface KdrCrewInfo {
   ratownicy: string;
 }
 
+export interface KdrCommanderEntry {
+  id: string;
+  name: string;
+  fromTime: string;
+}
+
+export const createEmptyCommanderEntry = (index: number = 1): KdrCommanderEntry => ({
+  id: `KDR-${index}`,
+  name: '',
+  fromTime: '',
+});
+
+export const getNoteCommanders = (
+  note: Pick<KdrNote, 'kierowalDzialaniami' | 'kierowalOdGodziny' | 'kierujacyDzialaniami'>,
+): KdrCommanderEntry[] => {
+  if (Array.isArray(note.kierujacyDzialaniami) && note.kierujacyDzialaniami.length > 0) {
+    return note.kierujacyDzialaniami.map((entry, idx) => ({
+      id: entry?.id || `KDR-${idx + 1}`,
+      name: String(entry?.name ?? ''),
+      fromTime: String(entry?.fromTime ?? ''),
+    }));
+  }
+  return [
+    {
+      id: 'KDR-1',
+      name: String(note.kierowalDzialaniami ?? ''),
+      fromTime: String(note.kierowalOdGodziny ?? ''),
+    },
+  ];
+};
+
 export const createEmptyAccidents = (): KdrAccidents => ({
   ratownicy: { smiertelne: '', ranni: '' },
   strazacy: { smiertelne: '', ranni: '' },
@@ -49,7 +80,7 @@ export interface KdrNote {
   incidentType: IncidentType;
   createdAt?: number;
   updatedAt?: number;
-  syncStatus?: 'synced' | 'pending' | 'offline';
+  syncStatus?: 'synced' | 'pending' | 'offline' | 'local_only';
   dataZdarzenia?: string;
   czasyZdarzenia?: KdrActionTimes;
 
@@ -123,6 +154,7 @@ export interface KdrNote {
   // 31-32. Kierował działaniami, Koordynacja medyczna
   kierowalDzialaniami: string;
   kierowalOdGodziny: string;
+  kierujacyDzialaniami?: KdrCommanderEntry[];
   koordynatorMedyczny: string;
 
   // 33.2-33.6 Pozostałe dane opisowe
@@ -140,6 +172,8 @@ export interface KdrNote {
   manuallyEdited: Record<string, boolean>;
   photos: string[];
 }
+
+export const DEFAULT_KDR_DZIALANIE = '10. Zabezpieczenie miejsca zdarzenia';
 
 export const createEmptyKdrNote = (): KdrNote => ({
   incidentType: 'POŻAR',
@@ -161,7 +195,7 @@ export const createEmptyKdrNote = (): KdrNote => ({
   jopOsoby: {},
   pozostalePodmioty: {},
   pozostalePodmiotyOsoby: {},
-  prowadzonoDzialania: [],
+  prowadzonoDzialania: [DEFAULT_KDR_DZIALANIE],
   uzytySprzet: [],
   miejscaDzialan: [],
   liczbaPradow: '',
@@ -194,6 +228,7 @@ export const createEmptyKdrNote = (): KdrNote => ({
   rodzajBudynku: [],
   kierowalDzialaniami: '',
   kierowalOdGodziny: '',
+  kierujacyDzialaniami: [createEmptyCommanderEntry(1)],
   przybyliNaMiejsce: '',
   ulegloZniszczeniu: '',
   przekazanieMiejsca: '',

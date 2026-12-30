@@ -26,7 +26,10 @@ import { useTheme } from '../../src/contexts/ThemeContext';
 import { useActionKeepAwake } from '../../src/services/keepAwakeSettings';
 import {
   ActionTimeKey,
+  createEmptyCommanderEntry,
   createEmptyKdrNote,
+  getNoteCommanders,
+  KdrCommanderEntry,
   KdrCrewInfo,
   KdrNote,
   KdrObjectDimensions,
@@ -51,15 +54,22 @@ import { fetchWithTimeout } from '../../src/utils/networkTimeout';
 import {
   ApplySkConfigChangeResult,
   createIncidentId,
+  createOrUpdateKdrPcShare,
+  formatKdrShareCode,
+  getActiveKdrPcShare,
   IncidentSyncStatus,
+  isKdrPcShareActive,
   isSkConfigComplete,
+  KdrPcShareSession,
   loadSkConnectionConfig,
   loadStoredIncidents,
   normalizeKdrNote,
+  revokeKdrPcShare,
   saveStoredIncident,
   SkConfigChangeAnalysis,
   SkConnectionConfig,
   StoredIncident,
+  syncActiveKdrPcShareIfPresent,
   syncIncidentToSk,
   syncPendingIncidents,
   updateKdrPresence,
@@ -73,6 +83,7 @@ import {
   WaterSourcesEditor,
 } from '../../src/components/kdr/KdrSwdFormControls';
 import { KdrTemplatesModal } from '../../src/components/kdr/KdrTemplatesModal';
+import { KdrPcShareModal } from '../../src/components/kdr/KdrPcShareModal';
 import { SkConnectionModal } from '../../src/components/kdr/SkConnectionModal';
 
 const ACTION_TIME_BUTTONS: { key: ActionTimeKey; label: string; color: string }[] = [
@@ -89,6 +100,21 @@ const MINUTES_LIST = Array.from({ length: 60 }, (_, i) => i);
 const formatTimeHm = (date: Date): string =>
   `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 
+const formatTimeInputHm = (raw: string, prev: string): string => {
+  const digits = String(raw || '').replace(/\D/g, '').slice(0, 4);
+  const isDeleting = raw.length < prev.length;
+
+  if (digits.length === 0) return '';
+  if (digits.length === 1) return digits;
+  if (digits.length === 2) {
+    if (isDeleting && prev.endsWith(':')) {
+      return digits.slice(0, 1);
+    }
+    return isDeleting ? digits : `${digits}:`;
+  }
+  return `${digits.slice(0, 2)}:${digits.slice(2, 4)}`;
+};
+
 const formatDatePl = (date: Date): string =>
   `${String(date.getDate()).padStart(2, '0')}.${String(date.getMonth() + 1).padStart(2, '0')}.${date.getFullYear()}`;
 
@@ -97,6 +123,61 @@ const formatWindDirection = (degrees?: number): string => {
   const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
   const index = Math.round((((degrees % 360) + 360) % 360) / 45) % 8;
   return dirs[index];
+};
+
+const formatWmoWeatherCondition = (code?: number, isDay?: number): string => {
+  if (typeof code !== 'number' || !Number.isFinite(code)) return '';
+  switch (code) {
+    case 0:
+      return isDay === 0 ? 'Bezchmurnie' : 'Słonecznie';
+    case 1:
+      return isDay === 0 ? 'Przeważnie bezchmurnie' : 'Przeważnie słonecznie';
+    case 2:
+      return 'Częściowe zachmurzenie';
+    case 3:
+      return 'Pochmurno';
+    case 45:
+    case 48:
+      return 'Mgła';
+    case 51:
+    case 53:
+    case 55:
+      return 'Mżawka';
+    case 56:
+    case 57:
+      return 'Marznąca mżawka';
+    case 61:
+      return 'Słaby deszcz';
+    case 63:
+      return 'Deszcz';
+    case 65:
+      return 'Silny deszcz';
+    case 66:
+    case 67:
+      return 'Marznący deszcz';
+    case 71:
+      return 'Słaby śnieg';
+    case 73:
+      return 'Opady śniegu';
+    case 75:
+      return 'Silne opady śniegu';
+    case 77:
+      return 'Śnieg ziarnisty';
+    case 80:
+    case 81:
+    case 82:
+      return 'Przelotny deszcz';
+    case 85:
+    case 86:
+      return 'Przelotny śnieg';
+    case 95:
+      return 'Burza';
+    case 96:
+    case 99:
+      return 'Burza z gradem';
+    default:
+      return '';
+  }
 };
 
 const parseTimeHm = (value?: string): { hour: number; minute: number } => {
@@ -114,7 +195,8 @@ const parseTimeHm = (value?: string): { hour: number; minute: number } => {
 
 type DictationTarget =
   | { kind: 'note'; field: keyof KdrNote; label: string }
-  | { kind: 'crew'; field: keyof KdrCrewInfo; label: string };
+  | { kind: 'crew'; field: keyof KdrCrewInfo; label: string }
+  | { kind: 'commander'; index: number; label: string };
 
 interface TextSelectionRange {
   start: number;
@@ -165,11 +247,28 @@ const KdrFormContext = React.createContext<{
   updateDictationSelection: (targetKey: string, selection: TextSelectionRange) => void;
 } | null>(null);
 
-const Card = ({ title, children, separated = false }: { title: string; children: React.ReactNode; separated?: boolean }) => {
+const Card = ({
+  title,
+  children,
+  separated = false,
+  headerRight,
+}: {
+  title: string;
+  children: React.ReactNode;
+  separated?: boolean;
+  headerRight?: React.ReactNode;
+}) => {
   const { colors } = useTheme();
   return (
     <View style={[styles.card, { backgroundColor: colors.card, borderColor: separated ? colors.primary : colors.border }]}>
-      <Text style={[styles.cardTitle, { color: colors.text }]}>{title}</Text>
+      {headerRight ? (
+        <View style={styles.cardHeaderRow}>
+          <Text style={[styles.cardTitle, styles.cardTitleInRow, { color: colors.text }]}>{title}</Text>
+          {headerRight}
+        </View>
+      ) : (
+        <Text style={[styles.cardTitle, { color: colors.text }]}>{title}</Text>
+      )}
       {children}
     </View>
   );
@@ -522,6 +621,7 @@ const hasMeaningfulNoteContent = (n: KdrNote): boolean => {
     n.obiekt?.trim() ||
     n.wlasciciel?.trim() ||
     n.kierowalDzialaniami?.trim() ||
+    (n.kierujacyDzialaniami || []).some((c) => c.name?.trim() || c.fromTime?.trim()) ||
     n.przybyliNaMiejsce?.trim() ||
     n.ulegloZniszczeniu?.trim() ||
     n.przekazanieMiejsca?.trim() ||
@@ -575,17 +675,23 @@ const KdrScreen = () => {
   const manualDictationStop = useRef(false);
   const [gettingLocation, setGettingLocation] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [pcShareModalVisible, setPcShareModalVisible] = useState(false);
+  const [pcShareSession, setPcShareSession] = useState<KdrPcShareSession | null>(null);
+  const [pcShareLoading, setPcShareLoading] = useState(false);
+  const [pcShareError, setPcShareError] = useState<string | null>(null);
+  const pcShareSyncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const getTargetKey = (target: DictationTarget) => `${target.kind}:${String(target.field)}`;
+  const getTargetKey = (target: DictationTarget) =>
+    target.kind === 'commander'
+      ? `commander:${target.index}`
+      : `${target.kind}:${String(target.field)}`;
 
   const registerDictationFocus = useCallback((target: DictationTarget, currentText: string) => {
     dictationTargetRef.current = target;
-    setDictationTarget((prev) =>
-      prev.kind === target.kind && prev.field === target.field ? prev : target,
-    );
-    const key = getTargetKey(target);
-    if (!selectionByFieldRef.current[key]) {
-      selectionByFieldRef.current[key] = { start: currentText.length, end: currentText.length };
+    const nextKey = getTargetKey(target);
+    setDictationTarget((prev) => (getTargetKey(prev) === nextKey ? prev : target));
+    if (!selectionByFieldRef.current[nextKey]) {
+      selectionByFieldRef.current[nextKey] = { start: currentText.length, end: currentText.length };
     }
   }, []);
 
@@ -620,6 +726,19 @@ const KdrScreen = () => {
 
   useEffect(() => {
     incidentIdRef.current = incidentId;
+    if (!incidentId) {
+      setPcShareSession(null);
+      return;
+    }
+    let active = true;
+    getActiveKdrPcShare(incidentId).then((sess) => {
+      if (active) {
+        setPcShareSession(sess);
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [incidentId]);
 
   // Sygnał obecności (presence) dla panelu SK:
@@ -679,14 +798,11 @@ const KdrScreen = () => {
 
           const incidents = await loadStoredIncidents();
           if (!active) return;
-          const stillExists = incidents.some((item) => item.incidentId === incidentIdRef.current);
-          if (!stillExists) {
-            const freshCreatedAt = Date.now();
-            incidentCreatedAtRef.current = freshCreatedAt;
-            isExistingIncidentRef.current = false;
-            setIncidentId(createIncidentId());
-            setNote({ ...createEmptyKdrNote(), createdAt: freshCreatedAt });
-            setSyncStatus(isSkConfigComplete(cfg) ? 'pending' : 'unconfigured');
+          const existing = incidents.find((item) => item.incidentId === incidentIdRef.current);
+          if (existing) {
+            setSyncStatus(isSkConfigComplete(cfg) ? existing.syncStatus : 'unconfigured');
+          } else {
+            setSyncStatus(isSkConfigComplete(cfg) ? 'synced' : 'unconfigured');
           }
         }
 
@@ -750,6 +866,28 @@ const KdrScreen = () => {
     const currentSelection = selectionByFieldRef.current[targetKey] ?? null;
 
     setNote((current) => {
+      if (target.kind === 'commander') {
+        const currentList = getNoteCommanders(current);
+        const idx = target.index;
+        const existingItem = currentList[idx] || createEmptyCommanderEntry(idx + 1);
+        const existingVal = String(existingItem.name ?? '');
+        const { text: nextVal, nextCursor } = insertTextAtSelection(
+          existingVal,
+          newText,
+          currentSelection,
+        );
+        selectionByFieldRef.current[targetKey] = { start: nextCursor, end: nextCursor };
+        const nextList = [...currentList];
+        nextList[idx] = { ...existingItem, name: nextVal };
+        return ensureActionDate({
+          ...current,
+          kierujacyDzialaniami: nextList,
+          kierowalDzialaniami: nextList[0]?.name ?? '',
+          kierowalOdGodziny: nextList[0]?.fromTime ?? '',
+          manuallyEdited: { ...current.manuallyEdited, kierowalDzialaniami: true },
+        });
+      }
+
       if (target.kind === 'crew') {
         const existingCrew = current.obsada || { dowodca: '', kierowca: '', ratownicy: '' };
         const existingVal = String(existingCrew[target.field] ?? '');
@@ -1005,7 +1143,60 @@ const KdrScreen = () => {
     }));
   };
 
-  const copyKdrCallsign = () => {
+  const updateCommandersList = (
+    updater: (list: KdrCommanderEntry[]) => KdrCommanderEntry[],
+    manualField: 'kierowalDzialaniami' | 'kierowalOdGodziny' = 'kierowalDzialaniami',
+  ) => {
+    markManual(manualField, (current) => {
+      const updated = updater(getNoteCommanders(current));
+      const safeList = (updated.length > 0 ? updated : [createEmptyCommanderEntry(1)]).map(
+        (entry, idx) => ({
+          ...entry,
+          id: `KDR-${idx + 1}`,
+        }),
+      );
+      return {
+        ...current,
+        kierujacyDzialaniami: safeList,
+        kierowalDzialaniami: safeList[0]?.name ?? '',
+        kierowalOdGodziny: safeList[0]?.fromTime ?? '',
+      };
+    });
+  };
+
+  const updateCommanderField = (index: number, field: 'name' | 'fromTime', value: string) => {
+    updateCommandersList(
+      (list) => {
+        const next = [...list];
+        const currentEntry = next[index] || createEmptyCommanderEntry(index + 1);
+        next[index] = { ...currentEntry, [field]: value };
+        return next;
+      },
+      field === 'fromTime' ? 'kierowalOdGodziny' : 'kierowalDzialaniami',
+    );
+  };
+
+  const addCommanderEntry = () => {
+    updateCommandersList((list) => [
+      ...list,
+      {
+        ...createEmptyCommanderEntry(list.length + 1),
+        fromTime: formatTimeHm(new Date()),
+      },
+    ]);
+  };
+
+  const removeCommanderEntry = (index: number) => {
+    if (
+      dictationTargetRef.current.kind === 'commander' &&
+      dictationTargetRef.current.index >= index
+    ) {
+      resetDictationTargetToOpis();
+    }
+    updateCommandersList((list) => list.filter((_, idx) => idx !== index));
+  };
+
+  const copyKdrCallsignForIndex = (index: number) => {
     const callsign = skConfig.kdrName.trim();
     if (!callsign) {
       Alert.alert(
@@ -1018,7 +1209,7 @@ const KdrScreen = () => {
       );
       return;
     }
-    setField('kierowalDzialaniami', callsign);
+    updateCommanderField(index, 'name', callsign);
   };
 
   const copyKdrCallsignToCommander = () => {
@@ -1037,16 +1228,15 @@ const KdrScreen = () => {
     updateCrewField('dowodca', callsign);
   };
 
-  const fetchOnSceneTimeForCommander = () => {
-    const onSceneTime = note.czasyZdarzenia?.naMiejscu;
-    if (!onSceneTime) {
-      Alert.alert(
-        'Brak godziny „Na miejscu”',
-        'Nie zaznaczono jeszcze przycisku „Na miejscu” na górnej belce. Możesz go kliknąć lub wpisać godzinę ręcznie.',
-      );
-      return;
+  const fetchTimeForCommander = (index: number) => {
+    if (index === 0) {
+      const onSceneTime = note.czasyZdarzenia?.naMiejscu;
+      if (onSceneTime) {
+        updateCommanderField(0, 'fromTime', onSceneTime);
+        return;
+      }
     }
-    setField('kierowalOdGodziny', onSceneTime);
+    updateCommanderField(index, 'fromTime', formatTimeHm(new Date()));
   };
 
   const openSkModal = () => {
@@ -1063,13 +1253,7 @@ const KdrScreen = () => {
       localSaveTimer.current = null;
     }
 
-    if (analysis.kind === 'sk_changed') {
-      pendingLocalIncidentRef.current = null;
-      pendingSyncIncidentRef.current = null;
-      return;
-    }
-
-    if (analysis.kind === 'kdr_changed') {
+    if (analysis.kind === 'sk_changed' || analysis.kind === 'kdr_changed') {
       pendingSyncIncidentRef.current = null;
       if (pendingLocalIncidentRef.current) {
         const toFlush = pendingLocalIncidentRef.current;
@@ -1097,17 +1281,46 @@ const KdrScreen = () => {
     const saved = result.savedConfig;
 
     if (result.kind === 'sk_changed') {
-      const freshCreatedAt = Date.now();
-      incidentCreatedAtRef.current = freshCreatedAt;
-      isExistingIncidentRef.current = false;
-      setIncidentId(createIncidentId());
-      setNote({ ...createEmptyKdrNote(), createdAt: freshCreatedAt });
       setSkConfig(saved);
-      setSyncStatus(isSkConfigComplete(saved) ? 'pending' : 'unconfigured');
 
+      if (!isSkConfigComplete(saved)) {
+        setSyncStatus('unconfigured');
+        Alert.alert(
+          'Zmieniono kod SK',
+          'Kopie notatek z poprzedniego SK zostały usunięte z serwera Firebase. Wszystkie Twoje notatki i zdjęcia pozostały bezpieczne w pamięci telefonu.',
+        );
+        return;
+      }
+
+      if (incidentId && (isExistingIncidentRef.current || hasMeaningfulNoteContent(note))) {
+        const now = Date.now();
+        const createdAt = incidentCreatedAtRef.current;
+        const activeIncident: StoredIncident = {
+          incidentId,
+          skCode: saved.skCode,
+          kdrDisplayName: saved.kdrName,
+          note: { ...note, updatedAt: now, createdAt, syncStatus: 'pending' },
+          createdAt,
+          updatedAt: now,
+          syncStatus: 'pending',
+        };
+        await saveStoredIncident(activeIncident);
+        isExistingIncidentRef.current = true;
+        const status = await syncIncidentToSk(activeIncident, saved);
+        if (isMountedRef.current) {
+          setSyncStatus(status);
+        }
+        Alert.alert(
+          'Zmieniono kod SK',
+          'Nowy kod SK został zapisany. Bieżąca otwarta notatka została wysłana do nowego SK, a starsze notatki pozostały bezpieczne tylko w telefonie (usunięto ich kopie z serwera poprzedniego SK).',
+        );
+        return;
+      }
+
+      setSyncStatus('synced');
       Alert.alert(
         'Zmieniono kod SK',
-        'Nowy kod SK został zapisany. Notatki z poprzedniego SK zostały usunięte z telefonu i zaplanowane do usunięcia z serwera Firebase. Szablony opisu pozostały bezpieczne.',
+        'Nowy kod SK został zapisany. Starsze notatki zostały usunięte z serwera poprzedniego SK i pozostały bezpieczne w historii telefonu (nie będą wysyłane do nowego SK).',
       );
       return;
     }
@@ -1229,6 +1442,10 @@ const KdrScreen = () => {
         clearTimeout(localSaveTimer.current);
         localSaveTimer.current = null;
       }
+      if (pcShareSyncTimer.current) {
+        clearTimeout(pcShareSyncTimer.current);
+        pcShareSyncTimer.current = null;
+      }
       const toFlushLocal = pendingLocalIncidentRef.current;
       const toFlushSync = pendingSyncIncidentRef.current;
       pendingLocalIncidentRef.current = null;
@@ -1262,7 +1479,7 @@ const KdrScreen = () => {
     const now = Date.now();
     const createdAt = incidentCreatedAtRef.current;
     const nextStatus: IncidentSyncStatus = skConfigured ? 'pending' : 'unconfigured';
-    const noteStatus: 'synced' | 'pending' | 'offline' = nextStatus === 'unconfigured' ? 'pending' : nextStatus;
+    const noteStatus: KdrNote['syncStatus'] = nextStatus === 'unconfigured' ? 'pending' : nextStatus;
     const incident: StoredIncident = {
       incidentId,
       skCode: skConfig.skCode || undefined,
@@ -1284,12 +1501,22 @@ const KdrScreen = () => {
       }
     }, 300);
 
+    if (pcShareSyncTimer.current) clearTimeout(pcShareSyncTimer.current);
+    if (isKdrPcShareActive(pcShareSession)) {
+      pcShareSyncTimer.current = setTimeout(() => {
+        pcShareSyncTimer.current = null;
+        void syncActiveKdrPcShareIfPresent(incident, skConfig.kdrName);
+      }, 1200);
+    }
+
     if (syncTimer.current) clearTimeout(syncTimer.current);
 
     if (!skConfigured) {
       pendingSyncIncidentRef.current = null;
       setSyncStatus('unconfigured');
-      return;
+      return () => {
+        if (pcShareSyncTimer.current) clearTimeout(pcShareSyncTimer.current);
+      };
     }
 
     setSyncStatus('pending');
@@ -1313,8 +1540,70 @@ const KdrScreen = () => {
     }, 1500);
     return () => {
       if (syncTimer.current) clearTimeout(syncTimer.current);
+      if (pcShareSyncTimer.current) clearTimeout(pcShareSyncTimer.current);
     };
-  }, [note, skConfig, skConfigLoaded, skConfigured, incidentId]);
+  }, [note, skConfig, skConfigLoaded, skConfigured, incidentId, pcShareSession]);
+
+  const buildCurrentIncidentSnapshot = (): StoredIncident => {
+    const now = Date.now();
+    const createdAt = incidentCreatedAtRef.current;
+    const nextStatus: IncidentSyncStatus = skConfigured ? syncStatus : 'unconfigured';
+    const noteStatus: KdrNote['syncStatus'] =
+      nextStatus === 'unconfigured' ? 'pending' : nextStatus;
+    return {
+      incidentId: incidentId || createIncidentId(),
+      skCode: skConfig.skCode || undefined,
+      kdrDisplayName: skConfig.kdrName || undefined,
+      note: { ...note, updatedAt: now, createdAt, syncStatus: noteStatus },
+      createdAt,
+      updatedAt: now,
+      syncStatus: nextStatus,
+    };
+  };
+
+  const startOrRefreshPcShare = async (forceNewCode: boolean) => {
+    setPcShareModalVisible(true);
+    setPcShareLoading(true);
+    setPcShareError(null);
+    try {
+      const snapshot = buildCurrentIncidentSnapshot();
+      if (!incidentId) {
+        setIncidentId(snapshot.incidentId);
+      }
+      const session = await createOrUpdateKdrPcShare(snapshot, {
+        forceNewCode,
+        kdrDisplayName: skConfig.kdrName,
+      });
+      if (isMountedRef.current) {
+        setPcShareSession(session);
+      }
+    } catch (err: any) {
+      if (isMountedRef.current) {
+        setPcShareError(err?.message || 'Nie udało się udostępnić notatki na komputer.');
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setPcShareLoading(false);
+      }
+    }
+  };
+
+  const handleOpenPcShare = () => {
+    void startOrRefreshPcShare(false);
+  };
+
+  const handleGenerateNewPcShareCode = () => {
+    void startOrRefreshPcShare(true);
+  };
+
+  const handleStopPcShare = async () => {
+    const currentId = incidentIdRef.current;
+    setPcShareSession(null);
+    setPcShareModalVisible(false);
+    if (currentId) {
+      await revokeKdrPcShare(currentId);
+    }
+  };
 
   const getLocationAndWeather = async () => {
     setGettingLocation(true);
@@ -1336,15 +1625,19 @@ const KdrScreen = () => {
       let weatherText = '';
       try {
         const response = await fetchWithTimeout(
-          `https://api.open-meteo.com/v1/forecast?latitude=${location.coords.latitude}&longitude=${location.coords.longitude}&current=temperature_2m,wind_speed_10m,wind_direction_10m,precipitation&timezone=auto`,
+          `https://api.open-meteo.com/v1/forecast?latitude=${location.coords.latitude}&longitude=${location.coords.longitude}&current=temperature_2m,wind_speed_10m,wind_direction_10m,precipitation,weather_code,is_day&timezone=auto`,
           {},
           10000,
         );
         if (response.ok) {
           const weather = await response.json();
           const windDir = formatWindDirection(weather.current?.wind_direction_10m);
+          const condition = formatWmoWeatherCondition(
+            weather.current?.weather_code,
+            weather.current?.is_day,
+          );
           weatherText = weather.current
-            ? `${weather.current.temperature_2m}°C, wiatr ${weather.current.wind_speed_10m} km/h${windDir ? ` ${windDir}` : ''}`
+            ? `${condition ? `${condition}, ` : ''}${weather.current.temperature_2m}°C, wiatr ${weather.current.wind_speed_10m} km/h${windDir ? ` ${windDir}` : ''}`
             : '';
         }
       } catch {
@@ -1596,18 +1889,22 @@ const KdrScreen = () => {
                   const isOfflineState = !isConnected || syncStatus === 'offline';
                   const badgeLabel = isOfflineState
                     ? 'Offline'
-                    : !skConfigured || syncStatus === 'unconfigured'
-                      ? 'Brak SK'
-                      : syncStatus === 'synced'
-                        ? 'Synchronizacja'
-                        : 'Synchronizuje';
+                    : syncStatus === 'local_only'
+                      ? 'Tylko w tel.'
+                      : !skConfigured || syncStatus === 'unconfigured'
+                        ? 'Brak SK'
+                        : syncStatus === 'synced'
+                          ? 'Synchronizacja'
+                          : 'Synchronizuje';
                   const badgeColor = isOfflineState
                     ? '#FF5252'
-                    : !skConfigured || syncStatus === 'unconfigured'
-                      ? '#FFB74D'
-                      : syncStatus === 'synced'
-                        ? '#6FE16F'
-                        : '#FFB74D';
+                    : syncStatus === 'local_only'
+                      ? '#CFD8DC'
+                      : !skConfigured || syncStatus === 'unconfigured'
+                        ? '#FFB74D'
+                        : syncStatus === 'synced'
+                          ? '#6FE16F'
+                          : '#FFB74D';
                   return (
                     <View
                       style={[
@@ -1771,10 +2068,11 @@ const KdrScreen = () => {
                     setField('incidentType', value);
                     if (
                       value === 'AF' &&
-                      dictationTargetRef.current.kind === 'note' &&
-                      (dictationTargetRef.current.field === 'przyczynaOpis' ||
-                        dictationTargetRef.current.field === 'kierowalDzialaniami' ||
-                        dictationTargetRef.current.field === 'koordynatorMedyczny')
+                      (dictationTargetRef.current.kind === 'commander' ||
+                        (dictationTargetRef.current.kind === 'note' &&
+                          (dictationTargetRef.current.field === 'przyczynaOpis' ||
+                            dictationTargetRef.current.field === 'kierowalDzialaniami' ||
+                            dictationTargetRef.current.field === 'koordynatorMedyczny')))
                     ) {
                       resetDictationTargetToOpis();
                     }
@@ -2053,74 +2351,143 @@ const KdrScreen = () => {
             />
           </CollapsibleSection>
 
-          {/* 31. Kierował działaniami */}
-          <Card title="31. Kierował działaniami">
-            <View style={styles.actionInputRow}>
-              <TextInput
-                value={note.kierowalDzialaniami}
-                onChangeText={(value) => setField('kierowalDzialaniami', value)}
-                onFocus={() =>
-                  registerDictationFocus(
-                    { kind: 'note', field: 'kierowalDzialaniami', label: '31. Kierował' },
-                    note.kierowalDzialaniami,
-                  )
-                }
-                onSelectionChange={(e) => {
-                  const sel = e?.nativeEvent?.selection;
-                  if (sel && typeof sel.start === 'number' && typeof sel.end === 'number') {
-                    updateDictationSelection('note:kierowalDzialaniami', { start: sel.start, end: sel.end });
-                  }
-                }}
-                placeholder="Stopień, imię i nazwisko / kryptonim KDR..."
-                placeholderTextColor={colors.textSecondary}
-                style={[
-                  styles.inlineInput,
-                  styles.inlineInputText,
-                  {
-                    color: colors.text,
-                    backgroundColor: colors.background,
-                    borderColor: note.manuallyEdited.kierowalDzialaniami ? colors.primary : colors.border,
-                  },
-                ]}
-              />
+          {/* 31. Kierował działaniami (wielu KDR z przyciskiem + KDR w nagłówku) */}
+          <Card
+            title="31. Kierował działaniami"
+            headerRight={
               <TouchableOpacity
-                onPress={copyKdrCallsign}
-                style={[styles.inlineActionBtn, { backgroundColor: colors.primary }]}
-                testID="kdr-copy-callsign-btn"
+                onPress={addCommanderEntry}
+                activeOpacity={0.8}
+                style={[styles.addCommanderHeaderBtn, { borderColor: colors.primary }]}
+                testID="kdr-add-commander-btn"
               >
-                <Text style={styles.inlineActionBtnText}>Auto</Text>
+                <Text style={[styles.addCommanderBtnText, { color: colors.primary }]}>+ KDR</Text>
               </TouchableOpacity>
-            </View>
+            }
+          >
+            {getNoteCommanders(note).map((commander, index, allCommanders) => {
+              const showEntryHeader = allCommanders.length > 1;
+              const isLast = index === allCommanders.length - 1;
+              return (
+                <View
+                  key={commander.id || `KDR-${index + 1}`}
+                  style={[
+                    showEntryHeader && styles.commanderItemBox,
+                    showEntryHeader && isLast && styles.noBottomMargin,
+                    showEntryHeader && {
+                      backgroundColor: colors.background,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
+                  {showEntryHeader ? (
+                    <View style={styles.commanderItemHeader}>
+                      <Text style={[styles.commanderItemBadge, { color: colors.primary }]}>
+                        KDR {index + 1}
+                      </Text>
+                      <TouchableOpacity
+                        onPress={() => removeCommanderEntry(index)}
+                        hitSlop={8}
+                        style={styles.commanderDeleteBtn}
+                        accessibilityLabel={`Usuń KDR ${index + 1}`}
+                      >
+                        <Ionicons name="trash-outline" size={17} color="#C8102E" />
+                      </TouchableOpacity>
+                    </View>
+                  ) : null}
 
-            <View style={[styles.actionInputRow, { marginTop: 10 }]}>
-              <Text style={[styles.inlineLabel, { color: colors.textSecondary, minWidth: 82 }]}>
-                Od godziny
-              </Text>
-              <TextInput
-                value={note.kierowalOdGodziny}
-                onChangeText={(value) => setField('kierowalOdGodziny', value)}
-                placeholder="HH:MM"
-                placeholderTextColor={colors.textSecondary}
-                style={[
-                  styles.inlineInput,
-                  {
-                    flex: 1,
-                    color: colors.text,
-                    backgroundColor: colors.background,
-                    borderColor: note.manuallyEdited.kierowalOdGodziny ? colors.primary : colors.border,
-                    textAlign: 'center',
-                  },
-                ]}
-              />
-              <TouchableOpacity
-                onPress={fetchOnSceneTimeForCommander}
-                style={[styles.inlineActionBtn, { backgroundColor: '#1565C0' }]}
-                testID="kdr-fetch-onscene-time-btn"
-              >
-                <Ionicons name="time-outline" size={15} color="#fff" />
-                <Text style={styles.inlineActionBtnText}>Pobierz</Text>
-              </TouchableOpacity>
-            </View>
+                  <View style={styles.actionInputRow}>
+                    <TextInput
+                      value={commander.name}
+                      onChangeText={(value) => updateCommanderField(index, 'name', value)}
+                      onFocus={() =>
+                        registerDictationFocus(
+                          {
+                            kind: 'commander',
+                            index,
+                            label: showEntryHeader ? `31. KDR ${index + 1}` : '31. Kierował',
+                          },
+                          commander.name,
+                        )
+                      }
+                      onSelectionChange={(e) => {
+                        const sel = e?.nativeEvent?.selection;
+                        if (sel && typeof sel.start === 'number' && typeof sel.end === 'number') {
+                          updateDictationSelection(`commander:${index}`, {
+                            start: sel.start,
+                            end: sel.end,
+                          });
+                        }
+                      }}
+                      placeholder="Stopień, imię i nazwisko / kryptonim KDR..."
+                      placeholderTextColor={colors.textSecondary}
+                      style={[
+                        styles.inlineInput,
+                        styles.inlineInputText,
+                        {
+                          color: colors.text,
+                          backgroundColor: showEntryHeader ? colors.card : colors.background,
+                          borderColor: note.manuallyEdited.kierowalDzialaniami
+                            ? colors.primary
+                            : colors.border,
+                        },
+                      ]}
+                    />
+                    <TouchableOpacity
+                      onPress={() => copyKdrCallsignForIndex(index)}
+                      style={[styles.inlineActionBtn, { backgroundColor: colors.primary }]}
+                      testID={index === 0 ? 'kdr-copy-callsign-btn' : `kdr-copy-callsign-btn-${index}`}
+                    >
+                      <Text style={styles.inlineActionBtnText}>Auto</Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  <View style={[styles.actionInputRow, { marginTop: 8 }]}>
+                    <Text style={[styles.inlineLabel, { color: colors.textSecondary, minWidth: 82 }]}>
+                      Od godziny
+                    </Text>
+                    <TextInput
+                      value={commander.fromTime}
+                      onChangeText={(value) =>
+                        updateCommanderField(
+                          index,
+                          'fromTime',
+                          formatTimeInputHm(value, commander.fromTime),
+                        )
+                      }
+                      placeholder="HH:MM"
+                      placeholderTextColor={colors.textSecondary}
+                      keyboardType="number-pad"
+                      maxLength={5}
+                      style={[
+                        styles.inlineInput,
+                        {
+                          flex: 1,
+                          color: colors.text,
+                          backgroundColor: showEntryHeader ? colors.card : colors.background,
+                          borderColor: note.manuallyEdited.kierowalOdGodziny
+                            ? colors.primary
+                            : colors.border,
+                          textAlign: 'center',
+                        },
+                      ]}
+                    />
+                    <TouchableOpacity
+                      onPress={() => fetchTimeForCommander(index)}
+                      style={[styles.inlineActionBtn, { backgroundColor: '#1565C0' }]}
+                      testID={
+                        index === 0
+                          ? 'kdr-fetch-onscene-time-btn'
+                          : `kdr-fetch-onscene-time-btn-${index}`
+                      }
+                    >
+                      <Ionicons name="time-outline" size={15} color="#fff" />
+                      <Text style={styles.inlineActionBtnText}>Pobierz</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              );
+            })}
           </Card>
 
           {/* 32. Koordynacja medycznych działań ratowniczych */}
@@ -2265,6 +2632,42 @@ const KdrScreen = () => {
             </View>
           </Card>
 
+          <TouchableOpacity
+            onPress={handleOpenPcShare}
+            activeOpacity={0.85}
+            style={[
+              styles.pcShareButton,
+              {
+                backgroundColor: isKdrPcShareActive(pcShareSession) ? '#1565C0' : colors.card,
+                borderColor: '#1565C0',
+              },
+            ]}
+            testID="kdr-open-pc-share-btn"
+          >
+            <Ionicons
+              name="desktop-outline"
+              size={22}
+              color={isKdrPcShareActive(pcShareSession) ? '#FFFFFF' : '#1565C0'}
+            />
+            <View style={styles.pcShareTextWrap}>
+              <Text
+                style={[
+                  styles.pcShareButtonText,
+                  { color: isKdrPcShareActive(pcShareSession) ? '#FFFFFF' : '#1565C0' },
+                ]}
+              >
+                {isKdrPcShareActive(pcShareSession)
+                  ? `Udostępniono (PC / KDR): ${formatKdrShareCode(pcShareSession.shareCode)}`
+                  : 'Przekaż KDR / Otwórz na PC (www)'}
+              </Text>
+              {isKdrPcShareActive(pcShareSession) ? (
+                <Text style={styles.pcShareButtonSubtext}>
+                  Dotknij, aby zobaczyć kod lub zakończyć udostępnianie
+                </Text>
+              ) : null}
+            </View>
+          </TouchableOpacity>
+
           <TouchableOpacity onPress={handleExport} disabled={exporting} style={[styles.exportButton, { backgroundColor: colors.primary }]}>
             {exporting ? (
               <ActivityIndicator color="#fff" />
@@ -2282,6 +2685,19 @@ const KdrScreen = () => {
           visible={templatesModalVisible}
           onClose={() => setTemplatesModalVisible(false)}
           onInsertTemplate={handleInsertTemplateToOpis}
+        />
+
+        {/* Modal: Jednorazowy kod udostępniania notatki na PC (SWD) */}
+        <KdrPcShareModal
+          visible={pcShareModalVisible}
+          session={pcShareSession}
+          loading={pcShareLoading}
+          error={pcShareError}
+          onClose={() => setPcShareModalVisible(false)}
+          onGenerateNewCode={handleGenerateNewPcShareCode}
+          onStopSharing={() => {
+            void handleStopPcShare();
+          }}
         />
 
         {/* Modal: Połączenie z SK / KDR + potwierdzenie zmian */}
@@ -2605,7 +3021,15 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   content: { padding: 12, paddingBottom: 28 },
   card: { borderWidth: 1, borderRadius: 14, padding: 13, marginBottom: 10 },
+  cardHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginBottom: 10,
+  },
   cardTitle: { fontSize: 15.5, fontWeight: '800', marginBottom: 10 },
+  cardTitleInRow: { flex: 1, marginBottom: 0 },
   autoParseButton: { height: 44, borderRadius: 9, marginTop: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   autoParseButtonText: { color: '#fff', fontSize: 14, fontWeight: '800' },
   fieldWrap: { marginBottom: 10 },
@@ -2641,6 +3065,65 @@ const styles = StyleSheet.create({
     borderRadius: 9,
   },
   inlineActionBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
+  commanderItemBox: {
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 10,
+    marginBottom: 10,
+  },
+  commanderItemHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  commanderItemBadge: {
+    fontSize: 12,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+  commanderDeleteBtn: {
+    padding: 2,
+  },
+  addCommanderHeaderBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addCommanderBtnText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+  },
+  pcShareButton: {
+    minHeight: 52,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginTop: 6,
+    marginBottom: 4,
+  },
+  pcShareTextWrap: {
+    alignItems: 'center',
+  },
+  pcShareButtonText: {
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  pcShareButtonSubtext: {
+    color: 'rgba(255,255,255,0.88)',
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 2,
+  },
   exportButton: { height: 52, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 6, marginBottom: 12 },
   exportButtonText: { color: '#fff', fontSize: 16, fontWeight: '800' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },

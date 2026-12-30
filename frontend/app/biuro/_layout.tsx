@@ -61,6 +61,12 @@ export default function BiuroLayout() {
           headerShown: false,
         }}
       />
+      <Stack.Screen
+        name="testy-psp"
+        options={{
+          headerShown: false,
+        }}
+      />
     </Stack>
   );
 }

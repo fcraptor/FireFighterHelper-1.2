@@ -12,7 +12,7 @@ import {
   Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import * as Clipboard from 'expo-clipboard';
@@ -55,7 +55,16 @@ const THEME_OPTIONS: { value: ThemePreference; label: string; icon: keyof typeof
 
 export default function UstawieniaScreen() {
   const { colors, theme, themePreference, setThemePreference } = useTheme();
+  const router = useRouter();
   const isMountedRef = useRef(true);
+
+  const handleGoBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/' as any);
+    }
+  };
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -131,7 +140,7 @@ export default function UstawieniaScreen() {
     if (result.kind === 'sk_changed') {
       Alert.alert(
         'Zmieniono kod SK',
-        'Nowy kod SK został zapisany. Notatki z poprzedniego SK zostały usunięte z telefonu i zaplanowane do usunięcia z serwera Firebase. Szablony opisu pozostały bezpieczne.',
+        'Nowy kod SK został zapisany. Kopie notatek z poprzedniego SK zostały usunięte z serwera Firebase, natomiast wszystkie Twoje notatki, zdjęcia i szablony pozostały bezpieczne w pamięci telefonu (nie zostaną automatycznie wysłane do nowego SK).',
       );
     } else if (result.kind === 'kdr_changed') {
       const offlineNote =
@@ -297,7 +306,16 @@ export default function UstawieniaScreen() {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
       <View style={[styles.header, { backgroundColor: colors.primary }]}>
-        <Ionicons name="settings" size={28} color="#FFFFFF" />
+        <TouchableOpacity
+          onPress={handleGoBack}
+          style={styles.backButton}
+          hitSlop={8}
+          accessibilityLabel="Wróć"
+          testID="settings-back-button"
+        >
+          <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
+        </TouchableOpacity>
+        <Ionicons name="settings" size={26} color="#FFFFFF" />
         <Text style={styles.headerTitle}>Ustawienia</Text>
       </View>
 
@@ -635,6 +653,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 16,
     gap: 12,
+  },
+  backButton: {
+    padding: 2,
+    marginRight: 2,
   },
   headerTitle: {
     fontSize: 24,

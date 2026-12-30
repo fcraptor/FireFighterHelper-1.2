@@ -7,6 +7,7 @@ import { useTheme } from '../../src/contexts/ThemeContext';
 import { useFavorites } from '../../src/contexts/FavoritesContext';
 import { fetchBiuro } from '../../src/utils/dataService';
 import { isTestyKppBiuroItem } from '../../src/utils/kppHelpers';
+import { isTestyWiedzyPspBiuroItem } from '../../src/utils/igoHelpers';
 
 // Color palette for dynamic tiles
 const TILE_COLORS = [
@@ -56,6 +57,16 @@ export default function BiuroScreen() {
       } as any);
       return;
     }
+    if (isTestyWiedzyPspBiuroItem(key, item?.tytul)) {
+      router.push({
+        pathname: '/biuro/testy-psp',
+        params: {
+          pdfUrl: item?.pdf_link || '',
+          pdfTitle: 'Testy wiedzy PSP',
+        },
+      } as any);
+      return;
+    }
     if (item?.pdf_link) {
       router.push({
         pathname: '/biuro/pdf-viewer',
@@ -66,10 +77,13 @@ export default function BiuroScreen() {
 
   const handleFavorite = (key: string, item: BiuroItem) => {
     const itemId = `biuro-${key}`;
+    const displayTitle = isTestyWiedzyPspBiuroItem(key, item?.tytul)
+      ? 'Testy wiedzy PSP'
+      : item?.tytul || key;
     toggleFavorite({
       id: itemId,
       type: 'biuro',
-      title: item?.tytul || key,
+      title: displayTitle,
       pdfLink: item?.pdf_link,
     });
   };
@@ -114,6 +128,13 @@ export default function BiuroScreen() {
       ),
   );
 
+  const hasDynamicTestyWiedzyPsp = Boolean(
+    data &&
+      Object.entries(data).some(
+        ([key, item]) => !key.startsWith('_') && isTestyWiedzyPspBiuroItem(key, item?.tytul),
+      ),
+  );
+
   const handleFallbackTestyKppFavorite = () => {
     toggleFavorite({
       id: 'biuro-testy_kpp',
@@ -124,55 +145,107 @@ export default function BiuroScreen() {
   };
   const isFallbackTestyKppFavorite = isFavorite('biuro-testy_kpp');
 
+  const handleFallbackTestyWiedzyPspFavorite = () => {
+    toggleFavorite({
+      id: 'biuro-testy_wiedzy',
+      type: 'biuro',
+      title: 'Testy wiedzy PSP',
+      route: '/biuro/testy-psp',
+    });
+  };
+  const isFallbackTestyWiedzyPspFavorite = isFavorite('biuro-testy_wiedzy');
+
   // Get color based on index
   const getColor = (index: number) => TILE_COLORS[index % TILE_COLORS.length];
+
+  const renderHorizontalTile = ({
+    tileKey,
+    title,
+    description,
+    iconName,
+    iconColor,
+    isFav,
+    onPress,
+    onFavoritePress,
+    tileTestID,
+    favTestID,
+  }: {
+    tileKey: string;
+    title: string;
+    description?: string;
+    iconName: keyof typeof Ionicons.glyphMap;
+    iconColor: string;
+    isFav: boolean;
+    onPress: () => void;
+    onFavoritePress: () => void;
+    tileTestID?: string;
+    favTestID?: string;
+  }) => (
+    <TouchableOpacity
+      key={tileKey}
+      style={[styles.tile, { backgroundColor: colors.card, borderColor: colors.border }]}
+      onPress={onPress}
+      activeOpacity={0.85}
+      testID={tileTestID}
+    >
+      <View style={[styles.tileIcon, { backgroundColor: iconColor }]}>
+        <Ionicons name={iconName} size={28} color="#FFFFFF" />
+      </View>
+      <View style={styles.tileContent}>
+        <Text style={[styles.tileTitle, { color: colors.text }]}>{title}</Text>
+        {description ? (
+          <Text style={[styles.tileDescription, { color: colors.textSecondary }]}>
+            {description}
+          </Text>
+        ) : null}
+      </View>
+      <TouchableOpacity
+        style={styles.favoriteButton}
+        onPress={(e) => {
+          e.stopPropagation();
+          onFavoritePress();
+        }}
+        hitSlop={8}
+        testID={favTestID}
+        accessibilityLabel={`Dodaj ${title} do ulubionych`}
+      >
+        <Ionicons
+          name={isFav ? 'star' : 'star-outline'}
+          size={24}
+          color={isFav ? colors.accent : colors.textSecondary}
+        />
+      </TouchableOpacity>
+      <Ionicons name="chevron-forward" size={22} color={colors.textSecondary} />
+    </TouchableOpacity>
+  );
 
   // Render tiles from data
   const renderTiles = () => {
     if (!data) return null;
-    
+
     // Filter out internal keys like _subtitles
     const entries = Object.entries(data).filter(([key]) => !key.startsWith('_'));
-    
+
     return entries.map(([key, item], index) => {
       const itemId = `biuro-${key}`;
       const isFav = isFavorite(itemId);
-      const iconName = (item.ikona || 'document-text') as keyof typeof Ionicons.glyphMap;
+      const isTestyPsp = isTestyWiedzyPspBiuroItem(key, item?.tytul);
+      const iconName = (
+        isTestyPsp ? 'school' : item.ikona || 'document-text'
+      ) as keyof typeof Ionicons.glyphMap;
       const tileColor = getColor(index);
+      const displayTitle = isTestyPsp ? 'Testy wiedzy PSP' : item.tytul || key;
 
-      return (
-        <TouchableOpacity
-          key={key}
-          style={[styles.tile, { backgroundColor: colors.card, borderColor: colors.border }]}
-          onPress={() => handleTilePress(key, item)}
-          activeOpacity={0.8}
-        >
-          <View style={[styles.tileIcon, { backgroundColor: tileColor }]}>
-            <Ionicons name={iconName} size={36} color="#FFFFFF" />
-          </View>
-          <Text style={[styles.tileTitle, { color: colors.text }]}>
-            {item.tytul || key}
-          </Text>
-          {item.pod_tytul ? (
-            <Text style={[styles.tileDescription, { color: colors.textSecondary }]}>
-              {item.pod_tytul}
-            </Text>
-          ) : null}
-          <TouchableOpacity
-            style={styles.favoriteButton}
-            onPress={(e) => {
-              e.stopPropagation();
-              handleFavorite(key, item);
-            }}
-          >
-            <Ionicons
-              name={isFav ? 'star' : 'star-outline'}
-              size={24}
-              color={isFav ? colors.accent : colors.textSecondary}
-            />
-          </TouchableOpacity>
-        </TouchableOpacity>
-      );
+      return renderHorizontalTile({
+        tileKey: key,
+        title: displayTitle,
+        description: item.pod_tytul,
+        iconName,
+        iconColor: tileColor,
+        isFav,
+        onPress: () => handleTilePress(key, item),
+        onFavoritePress: () => handleFavorite(key, item),
+      });
     });
   };
 
@@ -186,122 +259,72 @@ export default function BiuroScreen() {
         ) : (
           <View style={styles.tilesContainer}>
             {/* Stały kafel: Kalendarz PSP (na górze listy) */}
-            <TouchableOpacity
-              style={[styles.tile, { backgroundColor: colors.card, borderColor: colors.border }]}
-              onPress={() => router.push('/biuro/kalendarz-psp' as any)}
-              activeOpacity={0.8}
-              testID="biuro-kalendarz-psp-tile"
-            >
-              <View style={[styles.tileIcon, { backgroundColor: '#C8102E' }]}>
-                <Ionicons name="calendar" size={36} color="#FFFFFF" />
-              </View>
-              <Text style={[styles.tileTitle, { color: colors.text }]}>Kalendarz PSP</Text>
-              <Text style={[styles.tileDescription, { color: colors.textSecondary }]}>
-                Grafik służb, urlopy, dyżury i notatki
-              </Text>
-              <TouchableOpacity
-                style={styles.favoriteButton}
-                onPress={(e) => {
-                  e.stopPropagation();
-                  handleKalendarzFavorite();
-                }}
-              >
-                <Ionicons
-                  name={isKalendarzFavorite ? 'star' : 'star-outline'}
-                  size={24}
-                  color={isKalendarzFavorite ? colors.accent : colors.textSecondary}
-                />
-              </TouchableOpacity>
-            </TouchableOpacity>
+            {renderHorizontalTile({
+              tileKey: 'static-kalendarz-psp',
+              title: 'Kalendarz PSP',
+              description: 'Grafik służb, urlopy, dyżury i notatki',
+              iconName: 'calendar',
+              iconColor: '#C8102E',
+              isFav: isKalendarzFavorite,
+              onPress: () => router.push('/biuro/kalendarz-psp' as any),
+              onFavoritePress: handleKalendarzFavorite,
+              tileTestID: 'biuro-kalendarz-psp-tile',
+            })}
 
             {/* Stały kafel: Baza Wiedzy KG */}
-            <TouchableOpacity
-              style={[styles.tile, { backgroundColor: colors.card, borderColor: colors.border }]}
-              onPress={() => router.push('/biuro/baza-wiedzy' as any)}
-              activeOpacity={0.8}
-            >
-              <View style={[styles.tileIcon, { backgroundColor: '#1565C0' }]}>
-                <Ionicons name="library" size={36} color="#FFFFFF" />
-              </View>
-              <Text style={[styles.tileTitle, { color: colors.text }]}>Baza Wiedzy KG</Text>
-              <Text style={[styles.tileDescription, { color: colors.textSecondary }]}>
-                Materiały szkoleniowe KG PSP
-              </Text>
-              <TouchableOpacity
-                style={styles.favoriteButton}
-                onPress={(e) => {
-                  e.stopPropagation();
-                  handleBazaWiedzyFavorite();
-                }}
-                testID="biuro-baza-wiedzy-favorite-btn"
-              >
-                <Ionicons
-                  name={isBazaWiedzyFavorite ? 'star' : 'star-outline'}
-                  size={24}
-                  color={isBazaWiedzyFavorite ? colors.accent : colors.textSecondary}
-                />
-              </TouchableOpacity>
-            </TouchableOpacity>
+            {renderHorizontalTile({
+              tileKey: 'static-baza-wiedzy',
+              title: 'Baza Wiedzy KG',
+              description: 'Materiały szkoleniowe KG PSP',
+              iconName: 'library',
+              iconColor: '#1565C0',
+              isFav: isBazaWiedzyFavorite,
+              onPress: () => router.push('/biuro/baza-wiedzy' as any),
+              onFavoritePress: handleBazaWiedzyFavorite,
+              favTestID: 'biuro-baza-wiedzy-favorite-btn',
+            })}
 
             {/* Stały kafel: Moje materiały */}
-            <TouchableOpacity
-              style={[styles.tile, { backgroundColor: colors.card, borderColor: colors.border }]}
-              onPress={() => router.push('/biuro/moje-materialy' as any)}
-              activeOpacity={0.8}
-              testID="biuro-moje-materialy-tile"
-            >
-              <View style={[styles.tileIcon, { backgroundColor: '#00897B' }]}>
-                <Ionicons name="folder-open" size={36} color="#FFFFFF" />
-              </View>
-              <Text style={[styles.tileTitle, { color: colors.text }]}>Moje materiały</Text>
-              <Text style={[styles.tileDescription, { color: colors.textSecondary }]}>
-                Własne notatki, zdjęcia, pliki PDF oraz eksport/import
-              </Text>
-              <TouchableOpacity
-                style={styles.favoriteButton}
-                onPress={(e) => {
-                  e.stopPropagation();
-                  handleMojeMaterialyFavorite();
-                }}
-                testID="biuro-moje-materialy-favorite-btn"
-              >
-                <Ionicons
-                  name={isMojeMaterialyFavorite ? 'star' : 'star-outline'}
-                  size={24}
-                  color={isMojeMaterialyFavorite ? colors.accent : colors.textSecondary}
-                />
-              </TouchableOpacity>
-            </TouchableOpacity>
+            {renderHorizontalTile({
+              tileKey: 'static-moje-materialy',
+              title: 'Moje materiały',
+              description: 'Własne notatki, zdjęcia, pliki PDF oraz eksport/import',
+              iconName: 'folder-open',
+              iconColor: '#00897B',
+              isFav: isMojeMaterialyFavorite,
+              onPress: () => router.push('/biuro/moje-materialy' as any),
+              onFavoritePress: handleMojeMaterialyFavorite,
+              tileTestID: 'biuro-moje-materialy-tile',
+              favTestID: 'biuro-moje-materialy-favorite-btn',
+            })}
 
-            {!hasDynamicTestyKpp ? (
-              <TouchableOpacity
-                style={[styles.tile, { backgroundColor: colors.card, borderColor: colors.border }]}
-                onPress={() => router.push('/biuro/testy-kpp' as any)}
-                activeOpacity={0.8}
-                testID="biuro-testy-kpp-fallback-tile"
-              >
-                <View style={[styles.tileIcon, { backgroundColor: '#2E7D32' }]}>
-                  <Ionicons name="medkit" size={36} color="#FFFFFF" />
-                </View>
-                <Text style={[styles.tileTitle, { color: colors.text }]}>Testy KPP</Text>
-                <Text style={[styles.tileDescription, { color: colors.textSecondary }]}>
-                  Nauka, klucz odpowiedzi, symulator egzaminu i PDF
-                </Text>
-                <TouchableOpacity
-                  style={styles.favoriteButton}
-                  onPress={(e) => {
-                    e.stopPropagation();
-                    handleFallbackTestyKppFavorite();
-                  }}
-                >
-                  <Ionicons
-                    name={isFallbackTestyKppFavorite ? 'star' : 'star-outline'}
-                    size={24}
-                    color={isFallbackTestyKppFavorite ? colors.accent : colors.textSecondary}
-                  />
-                </TouchableOpacity>
-              </TouchableOpacity>
-            ) : null}
+            {!hasDynamicTestyWiedzyPsp
+              ? renderHorizontalTile({
+                  tileKey: 'fallback-testy-psp',
+                  title: 'Testy wiedzy PSP',
+                  description: 'Pytania i odpowiedzi, 16 działów, klucz odpowiedzi i PDF (baza marzec 2026)',
+                  iconName: 'school',
+                  iconColor: '#1565C0',
+                  isFav: isFallbackTestyWiedzyPspFavorite,
+                  onPress: () => router.push('/biuro/testy-psp' as any),
+                  onFavoritePress: handleFallbackTestyWiedzyPspFavorite,
+                  tileTestID: 'biuro-testy-psp-fallback-tile',
+                })
+              : null}
+
+            {!hasDynamicTestyKpp
+              ? renderHorizontalTile({
+                  tileKey: 'fallback-testy-kpp',
+                  title: 'Testy KPP',
+                  description: 'Nauka, klucz odpowiedzi, symulator egzaminu i PDF',
+                  iconName: 'medkit',
+                  iconColor: '#2E7D32',
+                  isFav: isFallbackTestyKppFavorite,
+                  onPress: () => router.push('/biuro/testy-kpp' as any),
+                  onFavoritePress: handleFallbackTestyKppFavorite,
+                  tileTestID: 'biuro-testy-kpp-fallback-tile',
+                })
+              : null}
 
             {data && Object.keys(data).filter(k => !k.startsWith('_')).length > 0 ? renderTiles() : null}
 
@@ -336,39 +359,37 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   tilesContainer: {
-    gap: 16,
+    gap: 12,
   },
   tile: {
+    flexDirection: 'row',
+    alignItems: 'center',
     borderRadius: 16,
     borderWidth: 1,
-    padding: 20,
-    alignItems: 'center',
-    position: 'relative',
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
+    padding: 16,
+    gap: 14,
   },
   tileIcon: {
-    borderRadius: 50,
-    padding: 16,
-    marginBottom: 12,
+    width: 52,
+    height: 52,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  tileContent: {
+    flex: 1,
   },
   tileTitle: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '700',
-    marginBottom: 4,
-    textAlign: 'center',
   },
   tileDescription: {
     fontSize: 13,
-    textAlign: 'center',
+    lineHeight: 18,
+    marginTop: 2,
   },
   favoriteButton: {
-    position: 'absolute',
-    top: 12,
-    right: 12,
     padding: 4,
   },
   emptyContainer: {

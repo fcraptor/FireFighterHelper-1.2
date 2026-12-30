@@ -62,6 +62,7 @@ test('parseMaterialsBackupPayload parses valid all and single backup payloads', 
         id: 'MAT-1',
         title: 'Schemat autopompy',
         content: 'Ciśnienie robocze 8 bar',
+        links: ['straz.gov.pl', 'https://www.gov.pl/web/kgpsp', 'javascript:alert(1)'],
         createdAt: 1000,
         updatedAt: 2000,
         attachment: {
@@ -84,8 +85,75 @@ test('parseMaterialsBackupPayload parses valid all and single backup payloads', 
   assert.strictEqual(parsed.scope, 'single');
   assert.strictEqual(parsed.items.length, 1);
   assert.strictEqual(parsed.items[0].id, 'MAT-1');
+  assert.deepStrictEqual(parsed.items[0].links, [
+    'https://straz.gov.pl',
+    'https://www.gov.pl/web/kgpsp',
+  ]);
   assert.strictEqual(parsed.items[0].attachment.type, 'image');
   assert.strictEqual(parsed.items[0].attachment.dataBase64, 'AAAA');
+});
+
+test('normalizeMaterialUrl normalizes valid URLs and rejects unsafe or invalid inputs', () => {
+  assert.strictEqual(helpers.normalizeMaterialUrl('straz.gov.pl'), 'https://straz.gov.pl');
+  assert.strictEqual(
+    helpers.normalizeMaterialUrl('  www.gov.pl/web/kgpsp  '),
+    'https://www.gov.pl/web/kgpsp',
+  );
+  assert.strictEqual(
+    helpers.normalizeMaterialUrl('HTTP://example.org/test?a=1'),
+    'http://example.org/test?a=1',
+  );
+  assert.strictEqual(helpers.normalizeMaterialUrl('javascript:alert(1)'), null);
+  assert.strictEqual(helpers.normalizeMaterialUrl('file:///etc/passwd'), null);
+  assert.strictEqual(helpers.normalizeMaterialUrl('notatka bez domeny'), null);
+  assert.strictEqual(helpers.normalizeMaterialUrl('tylko_slowo'), null);
+  assert.strictEqual(helpers.normalizeMaterialUrl(''), null);
+});
+
+test('extractUrlsFromText and splitTextWithLinks handle inline links and trailing punctuation', () => {
+  const text = 'Zobacz stronę https://straz.gov.pl/aktualnosci, oraz www.gov.pl/web/kgpsp.';
+  assert.deepStrictEqual(helpers.extractUrlsFromText(text), [
+    'https://straz.gov.pl/aktualnosci',
+    'https://www.gov.pl/web/kgpsp',
+  ]);
+
+  const segments = helpers.splitTextWithLinks(text);
+  assert.deepStrictEqual(segments, [
+    { type: 'text', value: 'Zobacz stronę ' },
+    {
+      type: 'link',
+      value: 'https://straz.gov.pl/aktualnosci',
+      url: 'https://straz.gov.pl/aktualnosci',
+    },
+    { type: 'text', value: ', oraz ' },
+    {
+      type: 'link',
+      value: 'www.gov.pl/web/kgpsp',
+      url: 'https://www.gov.pl/web/kgpsp',
+    },
+    { type: 'text', value: '.' },
+  ]);
+});
+
+test('getMaterialLinks and getPrimaryMaterialLink return first saved link first, then text links', () => {
+  const item = {
+    links: ['pierwsza.pl', 'https://druga.pl/info'],
+    content: 'Dodatkowo zobacz https://trzecia.pl oraz https://druga.pl/info',
+  };
+  assert.deepStrictEqual(helpers.getMaterialLinks(item), [
+    'https://pierwsza.pl',
+    'https://druga.pl/info',
+    'https://trzecia.pl',
+  ]);
+  assert.strictEqual(helpers.getPrimaryMaterialLink(item), 'https://pierwsza.pl');
+
+  const contentOnly = {
+    content: 'Link w tekście: www.psp.wlkp.pl/strona',
+  };
+  assert.strictEqual(helpers.getPrimaryMaterialLink(contentOnly), 'https://www.psp.wlkp.pl/strona');
+
+  const noLinks = { content: 'Zwykła notatka bez adresu' };
+  assert.strictEqual(helpers.getPrimaryMaterialLink(noLinks), null);
 });
 
 test('parseMaterialsBackupPayload rejects invalid JSON or wrong format', () => {

@@ -17,6 +17,7 @@ import {
   MyMaterialsBackupPayload,
   parseMaterialsBackupPayload,
   sanitizeFileSlug,
+  sanitizeMaterialLinks,
 } from '../utils/myMaterialsHelpers';
 
 export const MY_MATERIALS_STORAGE_KEY = '@my-materials/items';
@@ -194,6 +195,7 @@ export const saveMyMaterial = async (input: {
   id?: string;
   title: string;
   content: string;
+  links?: string[];
   attachment?: {
     type: MyMaterialAttachmentType;
     uri?: string;
@@ -206,6 +208,7 @@ export const saveMyMaterial = async (input: {
   const id = input.id?.trim() || createMyMaterialId();
   const cleanTitle = input.title.trim();
   const cleanContent = input.content.trim();
+  const cleanLinks = sanitizeMaterialLinks(input.links);
 
   let persistedAttachment: MyMaterialAttachment | undefined;
   if (input.attachment && (input.attachment.uri || input.attachment.base64)) {
@@ -229,6 +232,7 @@ export const saveMyMaterial = async (input: {
       content: cleanContent,
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
+      ...(cleanLinks.length > 0 ? { links: cleanLinks } : {}),
       ...(persistedAttachment ? { attachment: persistedAttachment } : {}),
     };
 
@@ -312,12 +316,14 @@ const buildExportPayload = async (
     if (item.attachment) {
       exportedAttachment = await readAttachmentAsBase64(item.attachment);
     }
+    const cleanLinks = sanitizeMaterialLinks(item.links);
     exportedItems.push({
       id: item.id,
       title: item.title,
       content: item.content,
       createdAt: item.createdAt,
       updatedAt: item.updatedAt,
+      ...(cleanLinks.length > 0 ? { links: cleanLinks } : {}),
       ...(exportedAttachment ? { attachment: exportedAttachment } : {}),
     });
   }
@@ -385,6 +391,28 @@ export const exportAllMyMaterials = async (): Promise<number> => {
   return items.length;
 };
 
+export const exportSelectedMyMaterials = async (ids: string[]): Promise<number> => {
+  const idSet = new Set(ids);
+  if (idSet.size === 0) return 0;
+
+  const items = await loadMyMaterials();
+  const selected = items.filter((item) => idSet.has(item.id));
+  if (selected.length === 0) return 0;
+
+  const isSingle = selected.length === 1;
+  const payload = await buildExportPayload(selected, isSingle ? 'single' : 'all');
+  const dateTag = new Date().toISOString().slice(0, 10);
+  const fileName = isSingle
+    ? `material-${sanitizeFileSlug(selected[0].title, 'material')}.json`
+    : `moje-materialy-${dateTag}.json`;
+  const dialogTitle = isSingle
+    ? `Eksportuj: ${selected[0].title}`
+    : `Eksportuj wybrane materiały (${selected.length})`;
+
+  await sharePayloadAsJsonFile(payload, fileName, dialogTitle);
+  return selected.length;
+};
+
 export const shareSingleMyMaterial = async (item: MyMaterialItem): Promise<void> => {
   const payload = await buildExportPayload([item], 'single');
   const slug = sanitizeFileSlug(item.title, 'material');
@@ -450,6 +478,8 @@ export const importMyMaterialsFromPicker = async (): Promise<ImportMyMaterialsRe
 
   const readyToMerge: MyMaterialItem[] = [];
   for (const expItem of payload.items) {
+    const cleanLinks = sanitizeMaterialLinks(expItem.links);
+
     // Nie zapisuj pliku na dysk, jeśli materiał o tym ID już istnieje (unikamy osieroconych plików)
     if (existingIds.has(expItem.id)) {
       readyToMerge.push({
@@ -458,6 +488,7 @@ export const importMyMaterialsFromPicker = async (): Promise<ImportMyMaterialsRe
         content: expItem.content,
         createdAt: expItem.createdAt,
         updatedAt: expItem.updatedAt,
+        ...(cleanLinks.length > 0 ? { links: cleanLinks } : {}),
       });
       continue;
     }
@@ -478,6 +509,7 @@ export const importMyMaterialsFromPicker = async (): Promise<ImportMyMaterialsRe
       content: expItem.content,
       createdAt: expItem.createdAt,
       updatedAt: expItem.updatedAt,
+      ...(cleanLinks.length > 0 ? { links: cleanLinks } : {}),
       ...(persistedAttachment ? { attachment: persistedAttachment } : {}),
     });
   }

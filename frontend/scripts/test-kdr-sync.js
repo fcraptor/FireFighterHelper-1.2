@@ -205,4 +205,69 @@ test('buildPresenceFirebasePath builds sanitized presence path or returns null w
   assert.strictEqual(helpers.buildPresenceFirebasePath('SKKP-433-10', '   '), null);
 });
 
+test('KDR PC 6-digit share code helpers format, validate, and build Firebase path', () => {
+  const gen = helpers.generateKdrShareCode();
+  assert.match(gen, /^\d{6}$/);
+  assert.strictEqual(helpers.normalizeKdrShareCode(' 482-915 '), '482915');
+  assert.strictEqual(helpers.formatKdrShareCode('482915'), '482-915');
+  assert.strictEqual(helpers.buildKdrShareFirebasePath('482-915'), 'kdr_shares/482915');
+  assert.strictEqual(helpers.buildKdrShareFirebasePath('12345'), null);
+
+  const session = {
+    shareCode: '482915',
+    incidentId: 'INC-1',
+    createdAt: NOW,
+    expiresAt: NOW + helpers.KDR_PC_SHARE_TTL_MS,
+  };
+  assert.strictEqual(helpers.isKdrPcShareActive(session, NOW + 60 * 1000), true);
+  assert.strictEqual(
+    helpers.isKdrPcShareActive(session, NOW + helpers.KDR_PC_SHARE_TTL_MS),
+    false,
+  );
+});
+
+test('buildHandoverCommanders preserves KDR 1 and appends incoming KDR 2 with handover time', () => {
+  const handedOver = helpers.buildHandoverCommanders(
+    [{ id: 'KDR-1', name: 'OSP 439-21', fromTime: '12:05' }],
+    'OSP 439-21',
+    '12:05',
+    'JRG 431-21',
+    '12:18',
+  );
+  assert.deepStrictEqual(handedOver, [
+    { id: 'KDR-1', name: 'OSP 439-21', fromTime: '12:05' },
+    { id: 'KDR-2', name: 'JRG 431-21', fromTime: '12:18' },
+  ]);
+
+  // Gdy KDR 1 nie wpisał siebie w pkt 31 -> uzupełnia KDR 1 z kdrDisplayName + naMiejscu
+  const seeded = helpers.buildHandoverCommanders([], 'OSP 439-21', '12:05', 'JRG 431-21', '12:18');
+  assert.deepStrictEqual(seeded, [
+    { id: 'KDR-1', name: 'OSP 439-21', fromTime: '12:05' },
+    { id: 'KDR-2', name: 'JRG 431-21', fromTime: '12:18' },
+  ]);
+
+  // Brak duplikatu, jeśli ten sam KDR przejmuje ponownie swoją notatkę
+  const noDup = helpers.buildHandoverCommanders(
+    [{ id: 'KDR-1', name: 'JRG 431-21', fromTime: '12:10' }],
+    'JRG 431-21',
+    '12:10',
+    'jrg 431-21',
+    '12:20',
+  );
+  assert.strictEqual(noDup.length, 1);
+
+  // Brak skonfigurowanego kryptonimu u KDR 2 -> pusty wiersz KDR 2 z godziną przejęcia
+  const emptyNew = helpers.buildHandoverCommanders(
+    [{ id: 'KDR-1', name: 'OSP 439-21', fromTime: '12:05' }],
+    'OSP 439-21',
+    '12:05',
+    '',
+    '12:18',
+  );
+  assert.deepStrictEqual(emptyNew, [
+    { id: 'KDR-1', name: 'OSP 439-21', fromTime: '12:05' },
+    { id: 'KDR-2', name: '', fromTime: '12:18' },
+  ]);
+});
+
 console.log(`All ${passed} KDR sync helper tests passed!`);

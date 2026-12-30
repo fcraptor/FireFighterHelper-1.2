@@ -505,7 +505,7 @@ export default function HomeScreen() {
 
     // Search in biuro items
     const biuroItems = [
-      { title: 'Testy wiedzy', route: '/biuro' },
+      { title: 'Testy wiedzy PSP', route: '/biuro/testy-psp' },
       { title: 'Testy KPP', route: '/biuro/testy-kpp' },
       { title: 'Pogadanki dzieci', route: '/biuro' },
     ];
@@ -549,7 +549,26 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
-      <SearchBar onSearch={handleSearch} placeholder="Szukaj tytułów..." />
+      <View style={styles.topBar}>
+        <SearchBar
+          onSearch={handleSearch}
+          placeholder="Szukaj ..."
+          style={styles.topSearchBar}
+        />
+        <TouchableOpacity
+          style={[
+            styles.settingsTopButton,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+          onPress={() => router.push('/ustawienia' as any)}
+          activeOpacity={0.8}
+          hitSlop={6}
+          accessibilityLabel="Ustawienia"
+          testID="home-settings-button"
+        >
+          <Ionicons name="settings-outline" size={22} color={colors.text} />
+        </TouchableOpacity>
+      </View>
       
       {syncing && (
         <View style={styles.syncBanner}>
@@ -776,6 +795,27 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    gap: 12,
+  },
+  topSearchBar: {
+    flex: 1,
+    marginHorizontal: 0,
+    marginVertical: 0,
+  },
+  settingsTopButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   syncBanner: {
     backgroundColor: '#C8102E',

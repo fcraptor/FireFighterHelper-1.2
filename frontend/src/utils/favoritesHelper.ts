@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { FavoriteItem } from '../types';
 import { CategoryConfig } from './categoryConfig';
 import { isTestyKppBiuroItem } from './kppHelpers';
+import { isTestyWiedzyPspBiuroItem } from './igoHelpers';
 
 export interface FavoriteVisual {
   icon: keyof typeof Ionicons.glyphMap;
@@ -64,11 +65,19 @@ export function getFavoriteVisual(
         typeLabel: 'Procedura',
       };
     case 'biuro': {
-      if (isTestyKppBiuroItem(item.id.replace(/^biuro-/, ''), item.title)) {
+      const biuroKey = item.id.replace(/^biuro-/, '');
+      if (isTestyKppBiuroItem(biuroKey, item.title)) {
         return {
           icon: 'medkit',
           color: '#2E7D32',
           typeLabel: 'Testy KPP',
+        };
+      }
+      if (isTestyWiedzyPspBiuroItem(biuroKey, item.title)) {
+        return {
+          icon: 'school',
+          color: '#1565C0',
+          typeLabel: 'Testy PSP',
         };
       }
       return {
@@ -154,13 +163,27 @@ export function navigateToFavorite(
       break;
     }
     case 'biuro': {
-      if (isTestyKppBiuroItem(item.id.replace(/^biuro-/, ''), item.title)) {
+      const biuroKey = item.id.replace(/^biuro-/, '');
+      if (isTestyKppBiuroItem(biuroKey, item.title)) {
         router.push(
           {
             pathname: '/biuro/testy-kpp',
             params: {
               pdfUrl: item.pdfLink || '',
               pdfTitle: item.title || 'Testy KPP',
+            },
+          },
+          navOptions,
+        );
+        break;
+      }
+      if (isTestyWiedzyPspBiuroItem(biuroKey, item.title)) {
+        router.push(
+          {
+            pathname: '/biuro/testy-psp',
+            params: {
+              pdfUrl: item.pdfLink || '',
+              pdfTitle: 'Testy wiedzy PSP',
             },
           },
           navOptions,

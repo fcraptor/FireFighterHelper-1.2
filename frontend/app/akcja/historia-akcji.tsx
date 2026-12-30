@@ -19,6 +19,7 @@ import {
   subscribeKdrIncidentsChanged,
   syncPendingIncidentsDetailed,
 } from '../../src/services/kdrSyncService';
+import { KdrTakeoverModal } from '../../src/components/kdr/KdrTakeoverModal';
 
 type SortKey = 'time' | 'type' | 'city';
 type SortDirection = 'asc' | 'desc';
@@ -63,6 +64,7 @@ export default function HistoriaAkcjiScreen() {
   const [sortBy, setSortBy] = useState<SortKey>('time');
   const [sortDir, setSortDir] = useState<SortDirection>('desc');
   const [syncing, setSyncing] = useState(false);
+  const [takeoverModalVisible, setTakeoverModalVisible] = useState(false);
   const isMountedRef = useRef(true);
 
   useEffect(() => {
@@ -212,6 +214,7 @@ export default function HistoriaAkcjiScreen() {
 
   const statusLabel = (status: StoredIncident['syncStatus']) => {
     if (status === 'synced') return 'Zsynchronizowano z SK';
+    if (status === 'local_only') return 'Tylko w telefonie (poprzednie SK)';
     if (status === 'offline') return 'Tryb offline';
     if (status === 'unconfigured') return 'Brak konfiguracji SK';
     return 'Oczekuje na wysłanie';
@@ -220,24 +223,51 @@ export default function HistoriaAkcjiScreen() {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['left', 'right']}>
       <View style={styles.topActionsRow}>
-        <TouchableOpacity
-          onPress={handleManualSync}
-          disabled={syncing}
-          style={[
-            styles.syncButton,
-            { backgroundColor: colors.card, borderColor: colors.border },
-          ]}
-          testID="history-sync-btn"
-        >
-          {syncing ? (
-            <ActivityIndicator size="small" color={colors.primary} />
-          ) : (
-            <Ionicons name="sync" size={20} color={colors.primary} />
-          )}
-          <Text style={[styles.syncButtonText, { color: colors.text }]} numberOfLines={1}>
-            {syncing ? 'Wysyłanie...' : 'Synchronizuj'}
-          </Text>
-        </TouchableOpacity>
+        <View style={styles.leftActionsGroup}>
+          <TouchableOpacity
+            onPress={handleManualSync}
+            disabled={syncing}
+            style={[
+              styles.compactActionBtn,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+            testID="history-sync-btn"
+          >
+            {syncing ? (
+              <ActivityIndicator size="small" color={colors.primary} />
+            ) : (
+              <Ionicons name="sync" size={18} color={colors.primary} />
+            )}
+            <Text
+              style={[styles.compactActionText, { color: colors.text }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+            >
+              {syncing ? 'Wysyła...' : 'Synchronizuj'}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => setTakeoverModalVisible(true)}
+            activeOpacity={0.85}
+            style={[
+              styles.compactActionBtn,
+              { backgroundColor: colors.card, borderColor: '#1565C0' },
+            ]}
+            testID="history-takeover-btn"
+          >
+            <Ionicons name="swap-horizontal-outline" size={18} color="#1565C0" />
+            <Text
+              style={[styles.compactActionText, { color: '#1565C0' }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+            >
+              Przejmij
+            </Text>
+          </TouchableOpacity>
+        </View>
 
         <TouchableOpacity
           onPress={() => openIncident('')}
@@ -288,7 +318,12 @@ export default function HistoriaAkcjiScreen() {
         contentContainerStyle={styles.listContent}
         ListEmptyComponent={<View style={styles.empty}><Ionicons name="archive-outline" size={48} color={colors.textSecondary} /><Text style={[styles.emptyText, { color: colors.textSecondary }]}>Brak zapisanych akcji</Text></View>}
         renderItem={({ item }) => {
-          const statusColor = item.syncStatus === 'synced' ? '#2E7D32' : '#F57C00';
+          const statusColor =
+            item.syncStatus === 'synced'
+              ? '#2E7D32'
+              : item.syncStatus === 'local_only'
+                ? '#607D8B'
+                : '#F57C00';
           const displayTimestamp = item.createdAt || item.updatedAt;
           const objectText = (item.note.obiekt || '').trim();
           return (
@@ -319,15 +354,28 @@ export default function HistoriaAkcjiScreen() {
           );
         }}
       />
+      <KdrTakeoverModal
+        visible={takeoverModalVisible}
+        onClose={() => setTakeoverModalVisible(false)}
+        onTakenOver={(incident) => {
+          setTakeoverModalVisible(false);
+          setIncidents((prev) => [
+            incident,
+            ...prev.filter((item) => item.incidentId !== incident.incidentId),
+          ]);
+          openIncident(incident.incidentId);
+        }}
+      />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container:{flex:1},
-  topActionsRow:{flexDirection:'row',alignItems:'center',gap:10,marginHorizontal:16,marginTop:10,marginBottom:10},
-  syncButton:{flex:1,height:50,borderRadius:12,borderWidth:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7,paddingHorizontal:10},
-  syncButtonText:{fontSize:15,fontWeight:'700'},
+  topActionsRow:{flexDirection:'row',alignItems:'center',gap:8,marginHorizontal:16,marginTop:10,marginBottom:10},
+  leftActionsGroup:{flex:1,flexDirection:'row',alignItems:'center',gap:6},
+  compactActionBtn:{flex:1,height:50,borderRadius:12,borderWidth:1,flexDirection:'column',alignItems:'center',justifyContent:'center',gap:2,paddingHorizontal:4},
+  compactActionText:{fontSize:11,fontWeight:'700',textAlign:'center'},
   newButton:{flex:1,height:50,borderRadius:12,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7,paddingHorizontal:10},
   newButtonText:{color:'#fff',fontSize:15,fontWeight:'800'},
   sortBar:{flexDirection:'row',alignItems:'center',paddingHorizontal:16,marginBottom:10,gap:8},

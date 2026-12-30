@@ -1,7 +1,7 @@
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { SWD_WYPADKI_ROWS } from '../data/kdrSwdData';
-import { KdrNote } from '../types/kdr';
+import { getNoteCommanders, KdrNote } from '../types/kdr';
 import { photoUriToDataUrl } from './localPhotoStorage';
 
 const esc = (value: unknown): string =>
@@ -100,12 +100,14 @@ export const buildKdrHtml = (note: KdrNote, meta?: KdrExportMeta): string => {
   const jopSummary = formatUnitsSummary(note.jopPojazdy, note.jopOsoby);
   const podmiotySummary = formatUnitsSummary(note.pozostalePodmioty, note.pozostalePodmiotyOsoby);
 
+  const isAf = note.incidentType === 'AF';
+
   const card14_18 = [
     row('14. Jednostki ochr. ppoż.', jopSummary),
     row('14. Pozostałe podmioty', podmiotySummary),
-    row('16. Rodzaj prowadzonych działań', (note.prowadzonoDzialania || []).join('; ')),
-    row('17. Działania ratownicze z użyciem sprzętu', (note.uzytySprzet || []).join('; ')),
-    row('18. Miejsce prowadzenia działań', (note.miejscaDzialan || []).join('; ')),
+    !isAf ? row('16. Rodzaj prowadzonych działań', (note.prowadzonoDzialania || []).join('; ')) : '',
+    !isAf ? row('17. Działania ratownicze z użyciem sprzętu', (note.uzytySprzet || []).join('; ')) : '',
+    !isAf ? row('18. Miejsce prowadzenia działań', (note.miejscaDzialan || []).join('; ')) : '',
   ].join('');
 
   const streamsParts = [
@@ -195,12 +197,28 @@ export const buildKdrHtml = (note: KdrNote, meta?: KdrExportMeta): string => {
     row('30. Rodzaj budynku, obiektu', (note.rodzajBudynku || []).join(', ')),
   ].join('');
 
-  const kierowalSummary = [
-    (note.kierowalDzialaniami || '').trim(),
-    (note.kierowalOdGodziny || '').trim() ? `od godz. ${note.kierowalOdGodziny.trim()}` : '',
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const activeCommanders = getNoteCommanders(note).filter(
+    (c) => Boolean(c.name.trim() || c.fromTime.trim()),
+  );
+  const kierowalSummary =
+    activeCommanders.length <= 1
+      ? [
+          (activeCommanders[0]?.name || '').trim(),
+          (activeCommanders[0]?.fromTime || '').trim()
+            ? `od godz. ${activeCommanders[0].fromTime.trim()}`
+            : '',
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : activeCommanders
+          .map((c, idx) => {
+            const parts = [
+              c.name.trim(),
+              c.fromTime.trim() ? `od godz. ${c.fromTime.trim()}` : '',
+            ].filter(Boolean);
+            return `${idx + 1}. ${parts.join(' · ')}`;
+          })
+          .join('\n');
 
   const obsadaParts = [
     note.obsada?.dowodca?.trim() ? `Dowódca: ${note.obsada.dowodca.trim()}` : '',
@@ -209,8 +227,8 @@ export const buildKdrHtml = (note: KdrNote, meta?: KdrExportMeta): string => {
   ].filter(Boolean);
 
   const card31_33 = [
-    row('31. Kierował działaniami', kierowalSummary),
-    row('32. Koordynacja medycznych działań ratowniczych', note.koordynatorMedyczny),
+    !isAf ? row('31. Kierował działaniami', kierowalSummary) : '',
+    !isAf ? row('32. Koordynacja medycznych działań ratowniczych', note.koordynatorMedyczny) : '',
     row('33.2. Przybyli na miejsce zdarzenia', note.przybyliNaMiejsce),
     row('33.3. Uległo zniszczeniu lub spaleniu', note.ulegloZniszczeniu),
     row('33.4. Warunki atmosferyczne', note.pogoda),
@@ -226,7 +244,7 @@ export const buildKdrHtml = (note: KdrNote, meta?: KdrExportMeta): string => {
     h1 { color:#b31b34; font-size:18px; line-height:1.3; margin:0 0 4px } .date { color:#666; margin-bottom:16px }
     section { break-inside:avoid; border:1px solid #ddd; border-radius:8px; padding:10px; margin-bottom:10px }
     h2 { font-size:13.5px; margin:0 0 8px; color:#333 } table { width:100%; border-collapse:collapse }
-    th,td { text-align:left; vertical-align:top; border-top:1px solid #eee; padding:5px } th { width:42%; color:#555 }
+    th,td { text-align:left; vertical-align:top; border-top:1px solid #eee; padding:5px } th { width:42%; color:#555 } td { white-space:pre-line }
     .photos { display:flex; flex-wrap:wrap } .photo { width:48%; margin:1%; break-inside:avoid } img { width:100%; height:180px; object-fit:contain }
   </style></head><body>
     <h1>${esc(pdfTitle)}</h1><div class="date">${esc(date)}</div>

@@ -295,4 +295,17 @@ test('Nowe pola SWD: JRG, OSP KSRG, prądy piany, hydrant zew. z auto m³, budyn
   assert.ok(note.rodzajBudynku.includes('Wolnostojący'));
 });
 
+// --- 13. Domyślne zaznaczenie poz. 10 w pkt 16 (Zabezpieczenie miejsca zdarzenia) ---
+test('Nowa notatka KDR ma domyślnie zaznaczone 10. Zabezpieczenie miejsca zdarzenia bez duplikacji po parsowaniu', () => {
+  const empty = createEmptyKdrNote();
+  assert.deepStrictEqual(empty.prowadzonoDzialania, ['10. Zabezpieczenie miejsca zdarzenia']);
+
+  const parsed = runParse('Zabezpieczono miejsce zdarzenia, podano 1 prąd wody w natarciu.');
+  const count10 = parsed.prowadzonoDzialania.filter(
+    (item) => item === '10. Zabezpieczenie miejsca zdarzenia',
+  ).length;
+  assert.strictEqual(count10, 1);
+  assert.ok(parsed.prowadzonoDzialania.includes('1. Podawanie środków gaśniczych w natarciu'));
+});
+
 console.log(`ALL ${passed} KDR PARSER TESTS PASSED!`);

@@ -142,14 +142,13 @@ export const SkConnectionModal: React.FC<SkConnectionModalProps> = ({
     const description = isSkChange
       ? `Zmieniasz kod Stanowiska Kierowania z „${analysis.oldConfig.skCode}” na „${
           analysis.newConfig.skCode || 'brak'
-        }”.\n\nWszystkie zapisane notatki z poprzedniego SK zostaną usunięte z serwera Firebase oraz z pamięci telefonu, aby nie zsynchronizowały się z nowym SK.`
+        }”.\n\nKopie Twoich dotychczasowych notatek zostaną usunięte z serwera Firebase poprzedniego SK i nie będą automatycznie wysyłane do nowego SK.`
       : analysis.newConfig.kdrName
         ? `Zmieniasz kryptonim KDR z „${analysis.oldConfig.kdrName}” na „${analysis.newConfig.kdrName}”.\n\nTwoje notatki z ostatnich 6 miesięcy zostaną skopiowane na serwer pod nowy kryptonim, a stare kopie spod poprzedniego kryptonimu zostaną usunięte z Firebase.`
         : `Usuwasz kryptonim KDR „${analysis.oldConfig.kdrName}”.\n\nStare kopie Twoich notatek zostaną usunięte z serwera Firebase. Lokalna historia notatek w telefonie pozostanie bez zmian.`;
 
-    const safeNote = isSkChange
-      ? 'Szablony opisu pozostają bezpieczne w pamięci telefonu.'
-      : 'Szablony opisu, zdjęcia oraz lokalna kopia notatek pozostają bezpieczne w telefonie.';
+    const safeNote =
+      'Wszystkie Twoje notatki, zdjęcia oraz szablony opisu pozostają bezpieczne w pamięci telefonu.';
 
     return (
       <>

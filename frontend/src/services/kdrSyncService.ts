@@ -3,7 +3,7 @@ import NetInfo from '@react-native-community/netinfo';
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import * as FirebaseAuth from 'firebase/auth';
 import type { Auth, Persistence } from 'firebase/auth';
-import { getDatabase, ref, remove, set } from 'firebase/database';
+import { get, getDatabase, ref, remove, set } from 'firebase/database';
 import { Platform } from 'react-native';
 import { firebaseConfig, firebaseConfigIsComplete } from '../config/firebaseConfig';
 import {
@@ -18,23 +18,35 @@ import {
 } from '../data/kdrSwdData';
 import {
   createEmptyAccidents,
+  createEmptyCommanderEntry,
   createEmptyCrewInfo,
   createEmptyKdrNote,
+  getNoteCommanders,
   KdrAccidents,
+  KdrCommanderEntry,
   KdrNote,
   KdrVictimEntry,
 } from '../types/kdr';
 import { devError, devWarn } from '../utils/devLog';
 import {
   analyzeSkConfigChange,
+  buildHandoverCommanders,
   buildIncidentFirebasePath,
+  buildKdrShareFirebasePath,
   buildPresenceFirebasePath,
   collectIncidentFirebasePaths,
   doesIncidentBelongToConfig,
+  formatKdrShareCode,
+  generateKdrShareCode,
   isIncidentExpiredForServer,
+  isKdrPcShareActive,
   isSkConfigComplete,
+  KDR_PC_SHARE_BASE_URL,
+  KDR_PC_SHARE_TTL_MS,
   KDR_SERVER_RETENTION_DAYS,
+  KdrPcShareSession,
   mergePendingFirebaseDeletes,
+  normalizeKdrShareCode,
   normalizeSkCode,
   PendingFirebaseDelete,
   sanitizeFirebaseKey,
@@ -48,21 +60,34 @@ import { withTimeout } from '../utils/networkTimeout';
 export {
   analyzeSkConfigChange,
   buildIncidentFirebasePath,
+  buildKdrShareFirebasePath,
   buildPresenceFirebasePath,
+  formatKdrShareCode,
+  generateKdrShareCode,
   isIncidentExpiredForServer,
+  isKdrPcShareActive,
   isSkConfigComplete,
+  KDR_PC_SHARE_BASE_URL,
+  KDR_PC_SHARE_TTL_MS,
   KDR_SERVER_RETENTION_DAYS,
+  normalizeKdrShareCode,
   normalizeSkCode,
   sanitizeFirebaseKey,
 };
-export type { PendingFirebaseDelete, SkConfigChangeAnalysis, SkConfigChangeKind };
+export type {
+  KdrPcShareSession,
+  PendingFirebaseDelete,
+  SkConfigChangeAnalysis,
+  SkConfigChangeKind,
+};
 
 const SK_CODE_KEY = '@kdr/sk-code';
 const KDR_NAME_KEY = '@kdr/kdr-name';
 export const KDR_INCIDENTS_KEY = '@kdr/incidents';
 const KDR_PENDING_DELETES_KEY = '@kdr/pending-firebase-deletes';
+const KDR_PC_SHARES_KEY = '@kdr/pc-shares';
 
-export type IncidentSyncStatus = 'synced' | 'pending' | 'offline' | 'unconfigured';
+export type IncidentSyncStatus = 'synced' | 'pending' | 'offline' | 'unconfigured' | 'local_only';
 
 export interface SkConnectionConfig {
   skCode: string;
@@ -221,6 +246,7 @@ export const updateKdrPresence = async (
 
 let incidentsStorageQueue: Promise<unknown> = Promise.resolve();
 let pendingDeletesQueue: Promise<unknown> = Promise.resolve();
+let pcSharesStorageQueue: Promise<unknown> = Promise.resolve();
 const incidentsChangeListeners = new Set<() => void>();
 
 const notifyIncidentsChanged = () => {
@@ -252,6 +278,15 @@ const enqueueIncidentsStorage = <T>(task: () => Promise<T>): Promise<T> => {
 const enqueuePendingDeletesStorage = <T>(task: () => Promise<T>): Promise<T> => {
   const next = pendingDeletesQueue.then(task, task);
   pendingDeletesQueue = next.then(
+    () => undefined,
+    () => undefined,
+  );
+  return next;
+};
+
+const enqueuePcSharesStorage = <T>(task: () => Promise<T>): Promise<T> => {
+  const next = pcSharesStorageQueue.then(task, task);
+  pcSharesStorageQueue = next.then(
     () => undefined,
     () => undefined,
   );
@@ -329,6 +364,26 @@ export const normalizeKdrNote = (raw?: Partial<KdrNote> | null): KdrNote => {
       ? migrateRecordKeys(raw.zrodlaWodyIlosc, LEGACY_ZRODLA_WODY_MAP)
       : base.zrodlaWodyIlosc;
 
+  const normalizedCommanders: KdrCommanderEntry[] =
+    Array.isArray(raw.kierujacyDzialaniami) && raw.kierujacyDzialaniami.length > 0
+      ? raw.kierujacyDzialaniami
+          .filter((item): item is KdrCommanderEntry => Boolean(item && typeof item === 'object'))
+          .map((item, idx) => ({
+            id: typeof item.id === 'string' && item.id ? item.id : `KDR-${idx + 1}`,
+            name: String(item.name ?? ''),
+            fromTime: String(item.fromTime ?? ''),
+          }))
+      : [
+          {
+            ...createEmptyCommanderEntry(1),
+            name: String(raw.kierowalDzialaniami ?? ''),
+            fromTime: String(raw.kierowalOdGodziny ?? ''),
+          },
+        ];
+
+  const finalCommanders =
+    normalizedCommanders.length > 0 ? normalizedCommanders : [createEmptyCommanderEntry(1)];
+
   return {
     ...base,
     ...raw,
@@ -361,8 +416,9 @@ export const normalizeKdrNote = (raw?: Partial<KdrNote> | null): KdrNote => {
     wypadki,
     poszkodowani,
     rodzajBudynku: Array.isArray(raw.rodzajBudynku) ? raw.rodzajBudynku : base.rodzajBudynku,
-    kierowalDzialaniami: String(raw.kierowalDzialaniami ?? ''),
-    kierowalOdGodziny: String(raw.kierowalOdGodziny ?? ''),
+    kierowalDzialaniami: finalCommanders[0]?.name ?? '',
+    kierowalOdGodziny: finalCommanders[0]?.fromTime ?? '',
+    kierujacyDzialaniami: finalCommanders,
     przybyliNaMiejsce: String(raw.przybyliNaMiejsce ?? ''),
     ulegloZniszczeniu: String(raw.ulegloZniszczeniu ?? ''),
     przekazanieMiejsca: String(raw.przekazanieMiejsca ?? ''),
@@ -532,6 +588,7 @@ export const buildIncidentFirebasePayload = (
   } = incident.note;
   return sanitizeFirebasePayload({
     ...textNote,
+    ...(textNote.incidentType === 'AF' ? { prowadzonoDzialania: [] } : {}),
     incidentId: incident.incidentId,
     skCode: normalizeSkCode(config.skCode),
     kdrDisplayName: config.kdrName.trim(),
@@ -757,7 +814,7 @@ export const syncPendingIncidentsDetailed = async (
     const incidents = await loadStoredIncidents();
     const nowMs = Date.now();
     for (const incident of incidents) {
-      if (incident.syncStatus !== 'synced') {
+      if (incident.syncStatus !== 'synced' && incident.syncStatus !== 'local_only') {
         // Archiwalnych notatek starszych niż 180 dni nie wgrywamy ponownie na serwer
         if (isIncidentExpiredForServer(incident, nowMs)) {
           expiredSkippedCount += 1;
@@ -869,12 +926,12 @@ export const applySkConfigChange = async (
   const nowMs = Date.now();
 
   if (kind === 'sk_changed') {
-    // Zmiana kodu SK: usuwamy wszystkie notatki ze starego SK (z Firebase i z pamięci telefonu)
-    // oraz stary wpis obecności `presence/{oldSk}/{oldKdr}`.
-    // Szablony opisu (@kdr/opis-templates) nie są ruszane.
+    // Zmiana kodu SK (wariant hybrydowy):
+    // 1. Usuwamy kopie notatek ze starego SK z serwera Firebase oraz stary wpis obecności `presence/{oldSk}/{oldKdr}`.
+    // 2. Wszystkie lokalne notatki, zdjęcia oraz szablony opisu ZOSTAJĄ bezpieczne w pamięci telefonu
+    //    ze statusem `local_only`, aby nie wysłały się automatycznie hurtem do nowego SK.
     const existingIncidents = await loadStoredIncidents();
     const pathsToDelete = new Set<string>();
-    const photosToDelete: string[] = [];
 
     const oldPresencePath = buildPresenceFirebasePath(oldConfig.skCode, oldConfig.kdrName);
     if (oldPresencePath) {
@@ -885,18 +942,22 @@ export const applySkConfigChange = async (
       for (const path of collectIncidentFirebasePaths(incident, oldConfig)) {
         pathsToDelete.add(path);
       }
-      if (incident.note?.photos?.length) {
-        photosToDelete.push(...incident.note.photos);
-      }
     }
 
-    await enqueueIncidentsStorage(async () => {
-      await AsyncStorage.setItem(KDR_INCIDENTS_KEY, JSON.stringify([]));
-    });
-    notifyIncidentsChanged();
-
-    if (photosToDelete.length > 0) {
-      await Promise.all(photosToDelete.map((photo) => deleteLocalPhoto(photo)));
+    if (existingIncidents.length > 0) {
+      await enqueueIncidentsStorage(async () => {
+        const latest = await loadStoredIncidentsUnsafe();
+        const archivedLocally = latest.map((inc) => ({
+          ...inc,
+          syncStatus: 'local_only' as IncidentSyncStatus,
+          note: {
+            ...inc.note,
+            syncStatus: 'local_only' as const,
+          },
+        }));
+        await AsyncStorage.setItem(KDR_INCIDENTS_KEY, JSON.stringify(archivedLocally));
+      });
+      notifyIncidentsChanged();
     }
 
     if (pathsToDelete.size > 0) {
@@ -913,7 +974,7 @@ export const applySkConfigChange = async (
       migratedCount: 0,
       queuedMigrationCount: 0,
       deletedServerCount,
-      deletedLocalCount: existingIncidents.length,
+      deletedLocalCount: 0,
       expiredSkippedUploadCount: 0,
     };
   }
@@ -1035,6 +1096,7 @@ export const deleteIncident = async (incident: StoredIncident): Promise<void> =>
   notifyIncidentsChanged();
   await Promise.all((incident.note?.photos || []).map((photo) => deleteLocalPhoto(photo)));
   void removeIncidentFromFirebase(incident);
+  void revokeKdrPcShare(incident.incidentId);
 };
 
 export const deleteStoredIncident = async (incident: StoredIncident): Promise<void> => {
@@ -1048,4 +1110,376 @@ export const deleteStoredIncident = async (incident: StoredIncident): Promise<vo
   notifyIncidentsChanged();
   await Promise.all((incident.note?.photos || []).map((photo) => deleteLocalPhoto(photo)));
   void removeIncidentFromFirebase(incident);
+  void revokeKdrPcShare(incident.incidentId);
+};
+
+// --- UDOSTĘPNIANIE POJEDYNCZEJ NOTATKI NA KOMPUTER KDR (JEDNORAZOWY 6-CYFROWY KOD, 2H) ---
+
+const loadKdrPcSharesMapUnsafe = async (): Promise<Record<string, KdrPcShareSession>> => {
+  try {
+    const raw = await AsyncStorage.getItem(KDR_PC_SHARES_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const valid: Record<string, KdrPcShareSession> = {};
+    for (const [incId, item] of Object.entries(parsed as Record<string, unknown>)) {
+      if (!item || typeof item !== 'object') continue;
+      const rec = item as Partial<KdrPcShareSession>;
+      const cleanCode = normalizeKdrShareCode(rec.shareCode || '');
+      if (cleanCode.length === 6 && Number(rec.expiresAt) > 0) {
+        valid[incId] = {
+          shareCode: cleanCode,
+          incidentId: String(rec.incidentId || incId),
+          createdAt: Number(rec.createdAt) || Date.now(),
+          expiresAt: Number(rec.expiresAt),
+        };
+      }
+    }
+    return valid;
+  } catch {
+    return {};
+  }
+};
+
+const saveKdrPcSharesMapUnsafe = async (map: Record<string, KdrPcShareSession>): Promise<void> => {
+  await AsyncStorage.setItem(KDR_PC_SHARES_KEY, JSON.stringify(map));
+};
+
+export const buildKdrShareFirebasePayload = (
+  incident: StoredIncident,
+  shareCode: string,
+  expiresAt: number,
+  ownerUid: string,
+  kdrDisplayName?: string,
+  updatedAtIso: string = new Date().toISOString(),
+): Record<string, unknown> => {
+  const {
+    photos: _photos,
+    syncStatus: _noteSyncStatus,
+    manuallyEdited: _manuallyEdited,
+    ...textNote
+  } = incident.note;
+  return sanitizeFirebasePayload({
+    ...textNote,
+    ...(textNote.incidentType === 'AF' ? { prowadzonoDzialania: [] } : {}),
+    incidentId: incident.incidentId,
+    kdrDisplayName: (kdrDisplayName ?? incident.kdrDisplayName ?? '').trim(),
+    shareCode: normalizeKdrShareCode(shareCode),
+    expiresAt,
+    ownerUid,
+    createdAt: incident.createdAt,
+    updatedAt: updatedAtIso,
+  }) as Record<string, unknown>;
+};
+
+export const getActiveKdrPcShare = async (
+  incidentId: string,
+): Promise<KdrPcShareSession | null> => {
+  if (!incidentId) return null;
+  const expiredPathsToDelete: string[] = [];
+  const nowMs = Date.now();
+
+  const activeSession = await enqueuePcSharesStorage(async () => {
+    const map = await loadKdrPcSharesMapUnsafe();
+    let changed = false;
+    for (const [incId, sess] of Object.entries(map)) {
+      const prevCode = sess.shareCode;
+      if (!isKdrPcShareActive(sess, nowMs)) {
+        const expiredPath = buildKdrShareFirebasePath(prevCode);
+        if (expiredPath) expiredPathsToDelete.push(expiredPath);
+        delete map[incId];
+        changed = true;
+      }
+    }
+    if (changed) {
+      await saveKdrPcSharesMapUnsafe(map);
+    }
+    return map[incidentId] ?? null;
+  });
+
+  if (expiredPathsToDelete.length > 0) {
+    await enqueuePendingFirebaseDeletes(
+      expiredPathsToDelete.map((path) => ({ path, queuedAt: nowMs })),
+    );
+    void flushPendingFirebaseDeletes();
+  }
+
+  return activeSession;
+};
+
+export const createOrUpdateKdrPcShare = async (
+  incident: StoredIncident,
+  options?: { forceNewCode?: boolean; kdrDisplayName?: string },
+): Promise<KdrPcShareSession> => {
+  if (!firebaseConfigIsComplete || !database) {
+    throw new Error('Brak konfiguracji połączenia z bazą Firebase.');
+  }
+  const online = await isNetworkAvailable();
+  if (!online) {
+    throw new Error('Brak połączenia z internetem. Włącz transmisję danych lub Wi-Fi i spróbuj ponownie.');
+  }
+
+  const ownerUid = await ensureAnonymousAuth();
+  if (!ownerUid) {
+    throw new Error('Nie udało się nawiązać bezpiecznej sesji z serwerem Firebase.');
+  }
+
+  const nowMs = Date.now();
+  const pathsToRevoke: string[] = [];
+
+  const existingActive = await enqueuePcSharesStorage(async () => {
+    const map = await loadKdrPcSharesMapUnsafe();
+    let changed = false;
+    for (const [incId, sess] of Object.entries(map)) {
+      const prevCode = sess.shareCode;
+      if (!isKdrPcShareActive(sess, nowMs)) {
+        const p = buildKdrShareFirebasePath(prevCode);
+        if (p) pathsToRevoke.push(p);
+        delete map[incId];
+        changed = true;
+      }
+    }
+    const current = map[incident.incidentId] ?? null;
+    if (current && options?.forceNewCode) {
+      const p = buildKdrShareFirebasePath(current.shareCode);
+      if (p) pathsToRevoke.push(p);
+      delete map[incident.incidentId];
+      changed = true;
+    }
+    if (changed) {
+      await saveKdrPcSharesMapUnsafe(map);
+    }
+    return options?.forceNewCode ? null : current;
+  });
+
+  const targetSession: KdrPcShareSession = existingActive ?? {
+    shareCode: generateKdrShareCode(),
+    incidentId: incident.incidentId,
+    createdAt: nowMs,
+    expiresAt: nowMs + KDR_PC_SHARE_TTL_MS,
+  };
+
+  const sharePath = buildKdrShareFirebasePath(targetSession.shareCode);
+  if (!sharePath) {
+    throw new Error('Nie udało się wygenerować kodu udostępniania.');
+  }
+
+  const payload = buildKdrShareFirebasePayload(
+    incident,
+    targetSession.shareCode,
+    targetSession.expiresAt,
+    ownerUid,
+    options?.kdrDisplayName,
+    new Date(nowMs).toISOString(),
+  );
+
+  await withTimeout(
+    set(ref(database, sharePath), payload),
+    FIREBASE_TIMEOUT_MS,
+    'Przekroczono limit czasu wysyłania notatki na serwer.',
+  );
+
+  await enqueuePcSharesStorage(async () => {
+    const map = await loadKdrPcSharesMapUnsafe();
+    map[incident.incidentId] = targetSession;
+    await saveKdrPcSharesMapUnsafe(map);
+  });
+
+  if (pathsToRevoke.length > 0) {
+    await enqueuePendingFirebaseDeletes(
+      pathsToRevoke
+        .filter((p) => p !== sharePath)
+        .map((path) => ({ path, queuedAt: nowMs })),
+    );
+    void flushPendingFirebaseDeletes();
+  }
+
+  return targetSession;
+};
+
+export const syncActiveKdrPcShareIfPresent = async (
+  incident: StoredIncident,
+  kdrDisplayName?: string,
+): Promise<boolean> => {
+  if (!firebaseConfigIsComplete || !database || !incident.incidentId) return false;
+  const activeSession = await getActiveKdrPcShare(incident.incidentId);
+  if (!activeSession) return false;
+
+  if (!(await isNetworkAvailable())) return false;
+  const ownerUid = await ensureAnonymousAuth();
+  if (!ownerUid) return false;
+
+  const sharePath = buildKdrShareFirebasePath(activeSession.shareCode);
+  if (!sharePath) return false;
+
+  try {
+    const payload = buildKdrShareFirebasePayload(
+      incident,
+      activeSession.shareCode,
+      activeSession.expiresAt,
+      ownerUid,
+      kdrDisplayName,
+      new Date().toISOString(),
+    );
+    await withTimeout(
+      set(ref(database, sharePath), payload),
+      FIREBASE_TIMEOUT_MS,
+      'Przekroczono limit czasu odświeżenia udostępnianej notatki.',
+    );
+    return true;
+  } catch (err) {
+    devWarn('[KDR] Failed to live-update active PC share:', err);
+    return false;
+  }
+};
+
+export const revokeKdrPcShare = async (incidentId: string): Promise<void> => {
+  if (!incidentId) return;
+  const removedSession = await enqueuePcSharesStorage(async () => {
+    const map = await loadKdrPcSharesMapUnsafe();
+    const target = map[incidentId] ?? null;
+    if (target) {
+      delete map[incidentId];
+      await saveKdrPcSharesMapUnsafe(map);
+    }
+    return target;
+  });
+
+  if (!removedSession) return;
+  const sharePath = buildKdrShareFirebasePath(removedSession.shareCode);
+  if (!sharePath) return;
+
+  const nowMs = Date.now();
+  const canDeleteNow = firebaseConfigIsComplete && Boolean(database) && (await isNetworkAvailable());
+  if (!canDeleteNow || !database) {
+    await enqueuePendingFirebaseDeletes([{ path: sharePath, queuedAt: nowMs }]);
+    return;
+  }
+
+  try {
+    await ensureAnonymousAuth();
+    await withTimeout(
+      remove(ref(database, sharePath)),
+      FIREBASE_TIMEOUT_MS,
+      'Przekroczono limit czasu zakończenia udostępniania.',
+    );
+  } catch (err) {
+    devWarn('[KDR] Failed to delete PC share immediately, queueing retry:', err);
+    await enqueuePendingFirebaseDeletes([{ path: sharePath, queuedAt: nowMs }]);
+  }
+};
+
+const formatNowHm = (date: Date): string =>
+  `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+
+/**
+ * Pobiera przekazaną notatkę KDR spod 6-cyfrowego kodu (`kdr_shares/{code}`),
+ * zapisuje ją w telefonie przejmującego KDR jako nową notatkę i automatycznie dopisuje
+ * przejmującego KDR jako kolejną pozycję w punkcie 31 (z aktualną godziną przejęcia).
+ */
+export const takeOverKdrNoteByShareCode = async (
+  rawShareCode: string,
+): Promise<StoredIncident> => {
+  const cleanCode = normalizeKdrShareCode(rawShareCode);
+  if (cleanCode.length !== 6) {
+    throw new Error('Wpisz pełny 6-cyfrowy kod przekazania notatki (np. 482-915).');
+  }
+  if (!firebaseConfigIsComplete || !database) {
+    throw new Error('Brak konfiguracji połączenia z bazą Firebase.');
+  }
+  const online = await isNetworkAvailable();
+  if (!online) {
+    throw new Error('Brak połączenia z internetem. Włącz transmisję danych lub Wi-Fi i spróbuj ponownie.');
+  }
+
+  const ownerUid = await ensureAnonymousAuth();
+  if (!ownerUid) {
+    throw new Error('Nie udało się nawiązać bezpiecznej sesji z serwerem Firebase.');
+  }
+
+  const sharePath = buildKdrShareFirebasePath(cleanCode);
+  if (!sharePath) {
+    throw new Error('Nieprawidłowy kod notatki.');
+  }
+
+  let rawData: Record<string, unknown> | null = null;
+  try {
+    const snap = await withTimeout(
+      get(ref(database, sharePath)),
+      FIREBASE_TIMEOUT_MS,
+      'Przekroczono limit czasu pobierania notatki z serwera.',
+    );
+    if (snap.exists() && snap.val() && typeof snap.val() === 'object') {
+      rawData = snap.val() as Record<string, unknown>;
+    }
+  } catch (err: any) {
+    const msg = String(err?.message || '').toLowerCase();
+    if (msg.includes('permission_denied') || err?.code === 'PERMISSION_DENIED') {
+      throw new Error('Kod wygasł (upłynęły 2 godziny) lub jest nieprawidłowy. Poproś poprzedniego KDR o wygenerowanie nowego kodu.');
+    }
+    throw new Error(err?.message || 'Nie udało się pobrać notatki z serwera.');
+  }
+
+  if (!rawData) {
+    throw new Error('Nie znaleziono aktywnej notatki pod tym kodem. Sprawdź kod u poprzedniego KDR.');
+  }
+
+  const nowMs = Date.now();
+  const expiresAt = Number(rawData.expiresAt) || 0;
+  if (expiresAt > 0 && expiresAt <= nowMs) {
+    throw new Error('Ten kod wygasł (upłynęły 2 godziny). Poproś poprzedniego KDR o nowy kod.');
+  }
+
+  const prevKdrDisplayName = String(rawData.kdrDisplayName ?? '').trim();
+  const importedBase = normalizeKdrNote(rawData as Partial<KdrNote>);
+  const skConfig = await loadSkConnectionConfig();
+  const skConfigured = isSkConfigComplete(skConfig);
+
+  const existingCommanders = getNoteCommanders(importedBase);
+  const nextCommanders = buildHandoverCommanders(
+    existingCommanders,
+    prevKdrDisplayName,
+    importedBase.czasyZdarzenia?.naMiejscu || '',
+    skConfig.kdrName,
+    formatNowHm(new Date(nowMs)),
+  );
+
+  const newIncidentId = createIncidentId();
+  const initialSyncStatus: IncidentSyncStatus = skConfigured ? 'pending' : 'unconfigured';
+  const noteSyncStatus: KdrNote['syncStatus'] = skConfigured ? 'pending' : 'pending';
+
+  const takenOverNote: KdrNote = {
+    ...importedBase,
+    incidentId: newIncidentId,
+    createdAt: nowMs,
+    updatedAt: nowMs,
+    syncStatus: noteSyncStatus,
+    kierujacyDzialaniami: nextCommanders,
+    kierowalDzialaniami: nextCommanders[0]?.name ?? '',
+    kierowalOdGodziny: nextCommanders[0]?.fromTime ?? '',
+    photos: [],
+    manuallyEdited: {},
+  };
+
+  const newIncident: StoredIncident = {
+    incidentId: newIncidentId,
+    skCode: skConfig.skCode || undefined,
+    kdrDisplayName: skConfig.kdrName || undefined,
+    note: takenOverNote,
+    createdAt: nowMs,
+    updatedAt: nowMs,
+    syncStatus: initialSyncStatus,
+  };
+
+  await saveStoredIncident(newIncident);
+
+  if (skConfigured) {
+    const syncedStatus = await syncIncidentToSk(newIncident, skConfig);
+    return {
+      ...newIncident,
+      syncStatus: syncedStatus,
+    };
+  }
+
+  return newIncident;
 };

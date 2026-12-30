@@ -1,11 +1,13 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  BackHandler,
   FlatList,
   Image,
   Keyboard,
   KeyboardAvoidingView,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -26,6 +28,7 @@ import { ZoomableImage } from '../../src/components/ZoomableImage';
 import {
   deleteMyMaterial,
   exportAllMyMaterials,
+  exportSelectedMyMaterials,
   importMyMaterialsFromPicker,
   loadMyMaterials,
   MyMaterialAttachmentType,
@@ -33,9 +36,19 @@ import {
   saveMyMaterial,
   shareSingleMyMaterial,
 } from '../../src/services/myMaterialsStorage';
+import {
+  formatLinkDisplay,
+  getMaterialLinks,
+  getPrimaryMaterialLink,
+  normalizeMaterialUrl,
+  sanitizeMaterialLinks,
+  splitTextWithLinks,
+} from '../../src/utils/myMaterialsHelpers';
 
 const ACCENT_TEAL = '#00897B';
 const PDF_RED = '#C62828';
+const LINK_BLUE_LIGHT = '#1565C0';
+const LINK_BLUE_DARK = '#64B5F6';
 
 interface DraftAttachment {
   type: MyMaterialAttachmentType;
@@ -67,6 +80,8 @@ export default function MojeMaterialyScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   // Podgląd wybranego materiału
   const [selectedItem, setSelectedItem] = useState<MyMaterialItem | null>(null);
@@ -79,9 +94,14 @@ export default function MojeMaterialyScreen() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState('');
   const [draftContent, setDraftContent] = useState('');
+  const [draftLinks, setDraftLinks] = useState<string[]>([]);
+  const [draftLinkInput, setDraftLinkInput] = useState('');
+  const [linkError, setLinkError] = useState('');
   const [draftAttachment, setDraftAttachment] = useState<DraftAttachment | null>(null);
   const [titleError, setTitleError] = useState('');
   const [saving, setSaving] = useState(false);
+
+  const linkColor = isDark ? LINK_BLUE_DARK : LINK_BLUE_LIGHT;
 
   const refreshItems = useCallback(async () => {
     const loaded = await loadMyMaterials();
@@ -102,15 +122,32 @@ export default function MojeMaterialyScreen() {
       const inTitle = item.title.toLowerCase().includes(q);
       const inContent = (item.content || '').toLowerCase().includes(q);
       const inFile = (item.attachment?.fileName || '').toLowerCase().includes(q);
-      return inTitle || inContent || inFile;
+      const inLinks = (item.links || []).some((link) => link.toLowerCase().includes(q));
+      return inTitle || inContent || inFile || inLinks;
     });
   }, [items, searchQuery]);
+
+  const handleOpenUrl = useCallback(async (rawUrl: string) => {
+    const normalized = normalizeMaterialUrl(rawUrl);
+    if (!normalized) {
+      Alert.alert('Nieprawidłowy link', 'Nie udało się otworzyć zapisanego adresu WWW.');
+      return;
+    }
+    try {
+      await Linking.openURL(normalized);
+    } catch {
+      Alert.alert('Błąd otwierania strony', 'Nie udało się otworzyć podanego adresu w przeglądarce.');
+    }
+  }, []);
 
   const openAddModal = () => {
     Keyboard.dismiss();
     setEditingId(null);
     setDraftTitle('');
     setDraftContent('');
+    setDraftLinks([]);
+    setDraftLinkInput('');
+    setLinkError('');
     setDraftAttachment(null);
     setTitleError('');
     setEditorVisible(true);
@@ -123,6 +160,9 @@ export default function MojeMaterialyScreen() {
     setEditingId(item.id);
     setDraftTitle(item.title);
     setDraftContent(item.content || '');
+    setDraftLinks(item.links ? [...item.links] : []);
+    setDraftLinkInput('');
+    setLinkError('');
     setDraftAttachment(
       item.attachment
         ? {
@@ -138,6 +178,30 @@ export default function MojeMaterialyScreen() {
     setTimeout(() => {
       setEditorVisible(true);
     }, 60);
+  };
+
+  const handleAddDraftLink = () => {
+    const trimmed = draftLinkInput.trim();
+    if (!trimmed) {
+      setLinkError('Wpisz adres strony WWW.');
+      return;
+    }
+    const normalized = normalizeMaterialUrl(trimmed);
+    if (!normalized) {
+      setLinkError('Podaj poprawny adres WWW (np. straz.gov.pl lub https://...).');
+      return;
+    }
+    if (draftLinks.some((existing) => existing.toLowerCase() === normalized.toLowerCase())) {
+      setLinkError('Ten adres WWW jest już dodany.');
+      return;
+    }
+    setDraftLinks((prev) => [...prev, normalized]);
+    setDraftLinkInput('');
+    setLinkError('');
+  };
+
+  const handleRemoveDraftLink = (indexToRemove: number) => {
+    setDraftLinks((prev) => prev.filter((_, idx) => idx !== indexToRemove));
   };
 
   const closeEditorModal = () => {
@@ -216,6 +280,17 @@ export default function MojeMaterialyScreen() {
       return;
     }
 
+    let finalLinks = [...draftLinks];
+    const pendingLink = draftLinkInput.trim();
+    if (pendingLink) {
+      const normalizedPending = normalizeMaterialUrl(pendingLink);
+      if (!normalizedPending) {
+        setLinkError('Podaj poprawny adres WWW (np. straz.gov.pl lub https://...).');
+        return;
+      }
+      finalLinks = sanitizeMaterialLinks([...finalLinks, normalizedPending]);
+    }
+
     Keyboard.dismiss();
     setSaving(true);
     try {
@@ -223,6 +298,7 @@ export default function MojeMaterialyScreen() {
         id: editingId || undefined,
         title: cleanTitle,
         content: draftContent,
+        links: finalLinks,
         attachment: draftAttachment,
       });
       await refreshItems();
@@ -231,6 +307,52 @@ export default function MojeMaterialyScreen() {
       Alert.alert('Błąd', 'Nie udało się zapisać materiału.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const exitSelectionMode = useCallback(() => {
+    setSelectionMode(false);
+    setSelectedIds([]);
+  }, []);
+
+  const toggleItemSelection = useCallback((id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((itemId) => itemId !== id) : [...prev, id],
+    );
+  }, []);
+
+  const enterSelectionModeWith = useCallback((id: string) => {
+    Keyboard.dismiss();
+    setSelectionMode(true);
+    setSelectedIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  }, []);
+
+  useEffect(() => {
+    if (!selectionMode) return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      exitSelectionMode();
+      return true;
+    });
+    return () => sub.remove();
+  }, [selectionMode, exitSelectionMode]);
+
+  useEffect(() => {
+    if (!selectionMode) return;
+    const validIds = new Set(items.map((item) => item.id));
+    setSelectedIds((prev) => {
+      const next = prev.filter((id) => validIds.has(id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [items, selectionMode]);
+
+  const handleToggleSelectAll = () => {
+    const visibleIds = filteredItems.map((item) => item.id);
+    if (visibleIds.length === 0) return;
+    const allVisibleSelected = visibleIds.every((id) => selectedIds.includes(id));
+    if (allVisibleSelected) {
+      setSelectedIds((prev) => prev.filter((id) => !visibleIds.includes(id)));
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...visibleIds])));
     }
   };
 
@@ -245,6 +367,23 @@ export default function MojeMaterialyScreen() {
       await exportAllMyMaterials();
     } catch (err: any) {
       Alert.alert('Błąd eksportu', err?.message || 'Nie udało się wyeksportować materiałów.');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleExportSelected = async () => {
+    if (exporting) return;
+    if (selectedIds.length === 0) {
+      Alert.alert('Brak zaznaczenia', 'Zaznacz przynajmniej jeden materiał do eksportu.');
+      return;
+    }
+    setExporting(true);
+    try {
+      await exportSelectedMyMaterials(selectedIds);
+      exitSelectionMode();
+    } catch (err: any) {
+      Alert.alert('Błąd eksportu', err?.message || 'Nie udało się wyeksportować zaznaczonych materiałów.');
     } finally {
       setExporting(false);
     }
@@ -318,7 +457,7 @@ export default function MojeMaterialyScreen() {
     } as any);
   };
 
-  const renderThumbnail = (item: MyMaterialItem) => {
+  const renderThumbnail = (item: MyMaterialItem, hasLink: boolean) => {
     if (item.attachment?.type === 'image' && item.attachment.uri) {
       return (
         <Image
@@ -346,6 +485,22 @@ export default function MojeMaterialyScreen() {
       );
     }
 
+    if (hasLink && !item.content) {
+      return (
+        <View
+          style={[
+            styles.thumbBox,
+            {
+              backgroundColor: isDark ? 'rgba(21, 101, 192, 0.22)' : '#E3F2FD',
+              borderColor: isDark ? 'rgba(100, 181, 246, 0.45)' : '#90CAF9',
+            },
+          ]}
+        >
+          <Ionicons name="globe-outline" size={26} color={linkColor} />
+        </View>
+      );
+    }
+
     return (
       <View
         style={[
@@ -362,36 +517,84 @@ export default function MojeMaterialyScreen() {
   };
 
   const renderMaterialRow = ({ item }: { item: MyMaterialItem }) => {
+    const primaryLink = getPrimaryMaterialLink(item);
+    const hasLink = Boolean(primaryLink);
+    const isLinkOnly = !item.attachment && !item.content && hasLink;
     const typeLabel =
       item.attachment?.type === 'image'
         ? 'Zdjęcie'
         : item.attachment?.type === 'pdf'
           ? 'PDF'
-          : 'Notatka';
+          : isLinkOnly
+            ? 'Link WWW'
+            : 'Notatka';
+
+    const previewText = item.content
+      ? item.content
+      : item.attachment?.fileName && item.attachment.type === 'pdf'
+        ? item.attachment.fileName
+        : primaryLink
+          ? formatLinkDisplay(primaryLink)
+          : null;
+
+    const isSelected = selectionMode && selectedIds.includes(item.id);
 
     return (
       <TouchableOpacity
         activeOpacity={0.78}
         onPress={() => {
+          if (selectionMode) {
+            toggleItemSelection(item.id);
+            return;
+          }
           setConfirmDeleteVisible(false);
           setSelectedItem(item);
         }}
-        style={[styles.rowCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+        onLongPress={() => {
+          if (!selectionMode) {
+            enterSelectionModeWith(item.id);
+          } else {
+            toggleItemSelection(item.id);
+          }
+        }}
+        delayLongPress={300}
+        style={[
+          styles.rowCard,
+          {
+            backgroundColor: isSelected
+              ? isDark
+                ? 'rgba(0, 137, 123, 0.16)'
+                : '#E0F2F1'
+              : colors.card,
+            borderColor: isSelected ? ACCENT_TEAL : colors.border,
+          },
+        ]}
         testID={`my-material-row-${item.id}`}
       >
-        {renderThumbnail(item)}
+        {selectionMode ? (
+          <View
+            style={[
+              styles.selectionCheckbox,
+              {
+                backgroundColor: isSelected ? ACCENT_TEAL : 'transparent',
+                borderColor: isSelected ? ACCENT_TEAL : colors.textSecondary,
+              },
+            ]}
+            testID={`my-material-checkbox-${item.id}`}
+          >
+            {isSelected ? <Ionicons name="checkmark" size={16} color="#FFFFFF" /> : null}
+          </View>
+        ) : null}
+
+        {renderThumbnail(item, hasLink)}
 
         <View style={styles.rowCenter}>
           <Text style={[styles.rowTitle, { color: colors.text }]} numberOfLines={2}>
             {item.title}
           </Text>
-          {item.content ? (
+          {previewText ? (
             <Text style={[styles.rowPreview, { color: colors.textSecondary }]} numberOfLines={1}>
-              {item.content}
-            </Text>
-          ) : item.attachment?.fileName && item.attachment.type === 'pdf' ? (
-            <Text style={[styles.rowPreview, { color: colors.textSecondary }]} numberOfLines={1}>
-              {item.attachment.fileName}
+              {previewText}
             </Text>
           ) : null}
           <View style={styles.rowMeta}>
@@ -404,16 +607,27 @@ export default function MojeMaterialyScreen() {
                       ? isDark
                         ? 'rgba(198, 40, 40, 0.22)'
                         : '#FFEBEE'
-                      : isDark
-                        ? 'rgba(0, 137, 123, 0.2)'
-                        : '#E0F2F1',
+                      : isLinkOnly
+                        ? isDark
+                          ? 'rgba(21, 101, 192, 0.22)'
+                          : '#E3F2FD'
+                        : isDark
+                          ? 'rgba(0, 137, 123, 0.2)'
+                          : '#E0F2F1',
                 },
               ]}
             >
               <Text
                 style={[
                   styles.typePillText,
-                  { color: item.attachment?.type === 'pdf' ? PDF_RED : ACCENT_TEAL },
+                  {
+                    color:
+                      item.attachment?.type === 'pdf'
+                        ? PDF_RED
+                        : isLinkOnly
+                          ? linkColor
+                          : ACCENT_TEAL,
+                  },
                 ]}
               >
                 {typeLabel}
@@ -425,7 +639,32 @@ export default function MojeMaterialyScreen() {
           </View>
         </View>
 
-        <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
+        {!selectionMode ? (
+          <View style={styles.rowRightActions}>
+            {primaryLink ? (
+              <TouchableOpacity
+                onPress={(e) => {
+                  e.stopPropagation();
+                  void handleOpenUrl(primaryLink);
+                }}
+                activeOpacity={0.75}
+                hitSlop={6}
+                accessibilityLabel="Otwórz stronę WWW"
+                testID={`my-material-link-btn-${item.id}`}
+                style={[
+                  styles.rowLinkBtn,
+                  {
+                    backgroundColor: isDark ? 'rgba(21, 101, 192, 0.22)' : '#E3F2FD',
+                    borderColor: isDark ? 'rgba(100, 181, 246, 0.4)' : '#BBDEFB',
+                  },
+                ]}
+              >
+                <Ionicons name="link-outline" size={20} color={linkColor} />
+              </TouchableOpacity>
+            ) : null}
+            <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
+          </View>
+        ) : null}
       </TouchableOpacity>
     );
   };
@@ -435,58 +674,124 @@ export default function MojeMaterialyScreen() {
       style={[styles.container, { backgroundColor: colors.background }]}
       edges={['left', 'right']}
     >
-      {/* Górny pasek akcji: Dodaj / Eksport / Import */}
+      {/* Górny pasek akcji: Dodaj / Eksport / Import lub tryb zaznaczania */}
       <View
         style={[
           styles.actionsBar,
           { backgroundColor: colors.card, borderBottomColor: colors.border },
         ]}
       >
-        <TouchableOpacity
-          onPress={openAddModal}
-          activeOpacity={0.85}
-          style={[styles.primaryActionBtn, { backgroundColor: ACCENT_TEAL }]}
-          testID="my-materials-add-btn"
-        >
-          <Ionicons name="add-circle-outline" size={19} color="#FFFFFF" />
-          <Text style={styles.primaryActionText}>Dodaj</Text>
-        </TouchableOpacity>
+        {selectionMode ? (
+          <>
+            <TouchableOpacity
+              onPress={exitSelectionMode}
+              disabled={exporting}
+              activeOpacity={0.8}
+              style={[
+                styles.secondaryActionBtn,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+              testID="my-materials-cancel-selection-btn"
+            >
+              <Ionicons name="close" size={18} color={colors.text} />
+              <Text style={[styles.secondaryActionText, { color: colors.text }]}>Anuluj</Text>
+            </TouchableOpacity>
 
-        <TouchableOpacity
-          onPress={handleExportAll}
-          disabled={exporting}
-          activeOpacity={0.8}
-          style={[
-            styles.secondaryActionBtn,
-            { backgroundColor: colors.surface, borderColor: colors.border },
-          ]}
-          testID="my-materials-export-btn"
-        >
-          {exporting ? (
-            <ActivityIndicator size="small" color={ACCENT_TEAL} />
-          ) : (
-            <Ionicons name="share-outline" size={18} color={colors.text} />
-          )}
-          <Text style={[styles.secondaryActionText, { color: colors.text }]}>Eksport</Text>
-        </TouchableOpacity>
+            <TouchableOpacity
+              onPress={handleToggleSelectAll}
+              disabled={exporting || filteredItems.length === 0}
+              activeOpacity={0.8}
+              style={[
+                styles.secondaryActionBtn,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+              testID="my-materials-select-all-btn"
+            >
+              <Ionicons
+                name={
+                  filteredItems.length > 0 &&
+                  filteredItems.every((it) => selectedIds.includes(it.id))
+                    ? 'checkbox-outline'
+                    : 'square-outline'
+                }
+                size={18}
+                color={colors.text}
+              />
+              <Text style={[styles.secondaryActionText, { color: colors.text }]}>Wszystkie</Text>
+            </TouchableOpacity>
 
-        <TouchableOpacity
-          onPress={handleImport}
-          disabled={importing}
-          activeOpacity={0.8}
-          style={[
-            styles.secondaryActionBtn,
-            { backgroundColor: colors.surface, borderColor: colors.border },
-          ]}
-          testID="my-materials-import-btn"
-        >
-          {importing ? (
-            <ActivityIndicator size="small" color={ACCENT_TEAL} />
-          ) : (
-            <Ionicons name="download-outline" size={18} color={colors.text} />
-          )}
-          <Text style={[styles.secondaryActionText, { color: colors.text }]}>Import</Text>
-        </TouchableOpacity>
+            <TouchableOpacity
+              onPress={handleExportSelected}
+              disabled={exporting || selectedIds.length === 0}
+              activeOpacity={0.85}
+              style={[
+                styles.primaryActionBtn,
+                {
+                  backgroundColor: ACCENT_TEAL,
+                  opacity: selectedIds.length === 0 ? 0.5 : 1,
+                },
+              ]}
+              testID="my-materials-export-selected-btn"
+            >
+              {exporting ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Ionicons name="share-outline" size={18} color="#FFFFFF" />
+              )}
+              <Text style={styles.primaryActionText}>
+                Eksport ({selectedIds.length})
+              </Text>
+            </TouchableOpacity>
+          </>
+        ) : (
+          <>
+            <TouchableOpacity
+              onPress={openAddModal}
+              activeOpacity={0.85}
+              style={[styles.primaryActionBtn, { backgroundColor: ACCENT_TEAL }]}
+              testID="my-materials-add-btn"
+            >
+              <Ionicons name="add-circle-outline" size={19} color="#FFFFFF" />
+              <Text style={styles.primaryActionText}>Dodaj</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={handleExportAll}
+              disabled={exporting}
+              activeOpacity={0.8}
+              style={[
+                styles.secondaryActionBtn,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+              testID="my-materials-export-btn"
+            >
+              {exporting ? (
+                <ActivityIndicator size="small" color={ACCENT_TEAL} />
+              ) : (
+                <Ionicons name="share-outline" size={18} color={colors.text} />
+              )}
+              <Text style={[styles.secondaryActionText, { color: colors.text }]}>Eksport</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={handleImport}
+              disabled={importing}
+              activeOpacity={0.8}
+              style={[
+                styles.secondaryActionBtn,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+              testID="my-materials-import-btn"
+            >
+              {importing ? (
+                <ActivityIndicator size="small" color={ACCENT_TEAL} />
+              ) : (
+                <Ionicons name="download-outline" size={18} color={colors.text} />
+              )}
+              <Text style={[styles.secondaryActionText, { color: colors.text }]}>Import</Text>
+            </TouchableOpacity>
+          </>
+        )}
       </View>
 
       {/* Wyszukiwarka (widoczna gdy są materiały) */}
@@ -523,6 +828,7 @@ export default function MojeMaterialyScreen() {
       ) : (
         <FlatList
           data={filteredItems}
+          extraData={{ selectionMode, selectedIds }}
           keyExtractor={(item) => item.id}
           renderItem={renderMaterialRow}
           contentContainerStyle={
@@ -544,7 +850,7 @@ export default function MojeMaterialyScreen() {
               </Text>
               <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
                 {items.length === 0
-                  ? 'Dodaj własne notatki, zdjęcia (np. plan obiektu, schemat autopompy) lub pliki PDF. Możesz je w każdej chwili wyeksportować lub udostępnić innej osobie.'
+                  ? 'Dodaj własne notatki, linki WWW, zdjęcia (np. plan obiektu, schemat autopompy) lub pliki PDF. Możesz je w każdej chwili wyeksportować lub udostępnić innej osobie.'
                   : 'Spróbuj wpisać inną frazę.'}
               </Text>
             </View>
@@ -656,8 +962,66 @@ export default function MojeMaterialyScreen() {
                     ]}
                   >
                     <Text selectable style={[styles.detailTextBody, { color: colors.text }]}>
-                      {selectedItem.content}
+                      {splitTextWithLinks(selectedItem.content).map((segment, idx) =>
+                        segment.type === 'link' && segment.url ? (
+                          <Text
+                            key={`seg-${idx}`}
+                            onPress={() => void handleOpenUrl(segment.url!)}
+                            style={[styles.inlineClickableLink, { color: linkColor }]}
+                          >
+                            {segment.value}
+                          </Text>
+                        ) : (
+                          <Text key={`seg-${idx}`}>{segment.value}</Text>
+                        ),
+                      )}
                     </Text>
+                  </View>
+                ) : null}
+
+                {getMaterialLinks(selectedItem).length > 0 ? (
+                  <View
+                    style={[
+                      styles.detailLinksCard,
+                      { backgroundColor: colors.card, borderColor: colors.border },
+                    ]}
+                  >
+                    <View style={styles.detailLinksHeader}>
+                      <Ionicons name="link-outline" size={18} color={linkColor} />
+                      <Text style={[styles.detailLinksTitle, { color: colors.text }]}>
+                        Adresy WWW
+                      </Text>
+                    </View>
+                    <View style={styles.detailLinksList}>
+                      {getMaterialLinks(selectedItem).map((url, idx) => (
+                        <TouchableOpacity
+                          key={`${url}-${idx}`}
+                          onPress={() => void handleOpenUrl(url)}
+                          activeOpacity={0.75}
+                          style={[
+                            styles.detailLinkItem,
+                            {
+                              backgroundColor: isDark
+                                ? 'rgba(21, 101, 192, 0.14)'
+                                : '#F0F7FF',
+                              borderColor: isDark
+                                ? 'rgba(100, 181, 246, 0.35)'
+                                : '#BBDEFB',
+                            },
+                          ]}
+                          testID={`my-material-detail-link-${idx}`}
+                        >
+                          <Ionicons name="globe-outline" size={18} color={linkColor} />
+                          <Text
+                            style={[styles.detailLinkText, { color: linkColor }]}
+                            numberOfLines={2}
+                          >
+                            {url}
+                          </Text>
+                          <Ionicons name="open-outline" size={17} color={linkColor} />
+                        </TouchableOpacity>
+                      ))}
+                    </View>
                   </View>
                 ) : null}
 
@@ -709,10 +1073,12 @@ export default function MojeMaterialyScreen() {
                   </View>
                 ) : null}
 
-                {!selectedItem.content && !selectedItem.attachment ? (
+                {!selectedItem.content &&
+                !selectedItem.attachment &&
+                getMaterialLinks(selectedItem).length === 0 ? (
                   <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
-                    Ten materiał zawiera tylko tytuł. Kliknij „Edytuj”, aby dodać treść, zdjęcie lub
-                    plik PDF.
+                    Ten materiał zawiera tylko tytuł. Kliknij „Edytuj”, aby dodać treść, adres WWW,
+                    zdjęcie lub plik PDF.
                   </Text>
                 ) : null}
               </ScrollView>
@@ -859,6 +1225,78 @@ export default function MojeMaterialyScreen() {
                   ]}
                   testID="my-material-content-input"
                 />
+              </View>
+
+              <View style={styles.formGroup}>
+                <Text style={[styles.formLabel, { color: colors.text }]}>
+                  Adresy WWW (opcjonalnie)
+                </Text>
+                <View style={styles.linkInputRow}>
+                  <TextInput
+                    value={draftLinkInput}
+                    onChangeText={(txt) => {
+                      setDraftLinkInput(txt);
+                      if (linkError) setLinkError('');
+                    }}
+                    placeholder="np. https://straz.gov.pl"
+                    placeholderTextColor={colors.textSecondary}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    keyboardType="url"
+                    returnKeyType="done"
+                    onSubmitEditing={handleAddDraftLink}
+                    style={[
+                      styles.textInput,
+                      styles.linkInputField,
+                      {
+                        backgroundColor: colors.background,
+                        borderColor: linkError ? colors.error : colors.border,
+                        color: colors.text,
+                      },
+                    ]}
+                    testID="my-material-link-input"
+                  />
+                  <TouchableOpacity
+                    onPress={handleAddDraftLink}
+                    activeOpacity={0.8}
+                    style={[styles.addLinkBtn, { backgroundColor: LINK_BLUE_LIGHT }]}
+                    testID="my-material-add-link-btn"
+                  >
+                    <Ionicons name="add" size={18} color="#FFFFFF" />
+                    <Text style={styles.addLinkBtnText}>Dodaj</Text>
+                  </TouchableOpacity>
+                </View>
+                {linkError ? (
+                  <Text style={[styles.formError, { color: colors.error }]}>{linkError}</Text>
+                ) : null}
+                {draftLinks.length > 0 ? (
+                  <View style={styles.draftLinksList}>
+                    {draftLinks.map((url, idx) => (
+                      <View
+                        key={`${url}-${idx}`}
+                        style={[
+                          styles.draftLinkRow,
+                          { backgroundColor: colors.background, borderColor: colors.border },
+                        ]}
+                      >
+                        <Ionicons name="link-outline" size={17} color={linkColor} />
+                        <Text
+                          style={[styles.draftLinkText, { color: linkColor }]}
+                          numberOfLines={1}
+                        >
+                          {url}
+                        </Text>
+                        <TouchableOpacity
+                          onPress={() => handleRemoveDraftLink(idx)}
+                          hitSlop={8}
+                          accessibilityLabel="Usuń adres WWW"
+                        >
+                          <Ionicons name="close-circle" size={20} color={colors.error} />
+                        </TouchableOpacity>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
               </View>
 
               <View style={styles.formGroup}>
@@ -1085,6 +1523,15 @@ const styles = StyleSheet.create({
     padding: 11,
     gap: 12,
   },
+  selectionCheckbox: {
+    width: 24,
+    height: 24,
+    borderRadius: 6,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
   thumbImage: {
     width: 56,
     height: 56,
@@ -1137,6 +1584,20 @@ const styles = StyleSheet.create({
   },
   rowDate: {
     fontSize: 11.5,
+  },
+  rowRightActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 0,
+  },
+  rowLinkBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
   // Modal podglądu
@@ -1199,6 +1660,43 @@ const styles = StyleSheet.create({
   detailTextBody: {
     fontSize: 15,
     lineHeight: 22,
+  },
+  inlineClickableLink: {
+    textDecorationLine: 'underline',
+    fontWeight: '600',
+  },
+  detailLinksCard: {
+    borderRadius: 13,
+    borderWidth: 1,
+    padding: 12,
+    gap: 10,
+  },
+  detailLinksHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  detailLinksTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  detailLinksList: {
+    gap: 8,
+  },
+  detailLinkItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 11,
+    paddingVertical: 10,
+  },
+  detailLinkText: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '600',
+    textDecorationLine: 'underline',
   },
   detailMediaCard: {
     borderRadius: 13,
@@ -1359,6 +1857,46 @@ const styles = StyleSheet.create({
   },
   formError: {
     fontSize: 12.5,
+    fontWeight: '600',
+  },
+  linkInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  linkInputField: {
+    flex: 1,
+  },
+  addLinkBtn: {
+    height: 44,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  addLinkBtnText: {
+    color: '#FFFFFF',
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  draftLinksList: {
+    gap: 6,
+    marginTop: 4,
+  },
+  draftLinkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderRadius: 9,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  draftLinkText: {
+    flex: 1,
+    fontSize: 13.5,
     fontWeight: '600',
   },
   attachButtonsRow: {

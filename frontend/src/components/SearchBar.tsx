@@ -1,14 +1,19 @@
 import React, { useState } from 'react';
-import { View, TextInput, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, TextInput, StyleSheet, TouchableOpacity, StyleProp, ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../contexts/ThemeContext';
 
 interface SearchBarProps {
   onSearch: (query: string) => void;
   placeholder?: string;
+  style?: StyleProp<ViewStyle>;
 }
 
-export const SearchBar: React.FC<SearchBarProps> = ({ onSearch, placeholder = 'Szukaj...' }) => {
+export const SearchBar: React.FC<SearchBarProps> = ({
+  onSearch,
+  placeholder = 'Szukaj ...',
+  style,
+}) => {
   const { colors } = useTheme();
   const [query, setQuery] = useState('');
 
@@ -23,8 +28,14 @@ export const SearchBar: React.FC<SearchBarProps> = ({ onSearch, placeholder = 'S
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      <Ionicons name="search" size={20} color={colors.textSecondary} style={styles.icon} />
+    <View
+      style={[
+        styles.container,
+        { backgroundColor: colors.surface, borderColor: colors.border },
+        style,
+      ]}
+    >
+      <Ionicons name="search" size={19} color={colors.textSecondary} style={styles.icon} />
       <TextInput
         style={[styles.input, { color: colors.text }]}
         value={query}
@@ -36,7 +47,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({ onSearch, placeholder = 'S
       />
       {query.length > 0 && (
         <TouchableOpacity onPress={handleClear} style={styles.clearButton}>
-          <Ionicons name="close-circle" size={20} color={colors.textSecondary} />
+          <Ionicons name="close-circle" size={19} color={colors.textSecondary} />
         </TouchableOpacity>
       )}
     </View>
@@ -50,7 +61,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     paddingHorizontal: 12,
-    height: 48,
+    height: 42,
     marginHorizontal: 16,
     marginVertical: 8,
   },
@@ -59,8 +70,9 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '500',
+    paddingVertical: 0,
   },
   clearButton: {
     padding: 4,
