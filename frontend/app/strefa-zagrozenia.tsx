@@ -9,6 +9,8 @@ import {
   Dimensions,
   ActivityIndicator,
   Alert,
+  Modal,
+  Pressable,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -37,7 +39,36 @@ import {
   PowiatEntry,
 } from '../src/utils/hydrants';
 import { HydrantManagementPanel, HydrantSelectionMode } from '../src/components/HydrantManagementPanel';
+import { AedManagementPanel } from '../src/components/AedManagementPanel';
+import { MilestoneManagementPanel } from '../src/components/MilestoneManagementPanel';
 import { CountySelectionModal } from '../src/components/CountySelectionModal';
+import {
+  AedPoint,
+  AedWithDistance,
+  CachedOverlayRegion,
+  MIN_ZOOM_FOR_AED,
+  MIN_ZOOM_FOR_MILESTONES,
+  MapOverlayKind,
+  RoadMilestone,
+  RoadMilestoneWithDistance,
+  VoivodeshipEntry,
+  addCachedOverlayRegion,
+  fetchAedForBounds,
+  fetchMilestonesForBounds,
+  filterOverlayPointsForViewport,
+  getAedDetailLines,
+  getAedLabel,
+  getMilestoneBadgeText,
+  getMilestoneDescription,
+  getMilestoneLabel,
+  getNearestAeds,
+  getNearestMilestones,
+  isBboxCoveredByCachedRegions,
+} from '../src/utils/mapOverlays';
+import {
+  loadVoivodeshipOverlay,
+  resolveVoivodeshipFromLocation,
+} from '../src/services/mapOverlaysStorage';
 import { LEAFLET_CSS, LEAFLET_JS } from '../src/data/leafletBundle';
 import { devError } from '../src/utils/devLog';
 import { fetchWithTimeout } from '../src/utils/networkTimeout';
@@ -47,6 +78,11 @@ const WIND_CACHE_DURATION_MS = 10 * 60 * 1000;
 const HYDRANTS_DEBOUNCE_MS = 900;
 const HYDRANTS_MAX_RESULTS = 500;
 const HYDRANTS_CACHE_KEY = 'ffh_hydrants_cache';
+const AED_CACHE_KEY = 'ffh_aed_cache';
+const MILESTONES_CACHE_KEY = 'ffh_milestones_cache';
+const AED_MAX_RESULTS = 400;
+const MILESTONES_MAX_RESULTS = 300;
+const MILESTONES_MAX_CACHED = 1000;
 
 interface CachedHydrant extends Hydrant {
   cachedAt: number;
@@ -54,6 +90,26 @@ interface CachedHydrant extends Hydrant {
 
 interface HydrantsCache {
   hydrants: CachedHydrant[];
+  lastUpdated: number;
+}
+
+interface CachedAed extends AedPoint {
+  cachedAt: number;
+}
+
+interface AedCache {
+  aeds: CachedAed[];
+  regions?: CachedOverlayRegion[];
+  lastUpdated: number;
+}
+
+interface CachedMilestone extends RoadMilestone {
+  cachedAt: number;
+}
+
+interface MilestonesCache {
+  milestones: CachedMilestone[];
+  regions?: CachedOverlayRegion[];
   lastUpdated: number;
 }
 
@@ -79,7 +135,81 @@ interface WindState {
 
 type SelectionMode = 'geolocation' | 'map-point';
 type MapView = 'osm' | 'satellite';
-type ActiveMapMode = 'hazardZone' | 'hydrants';
+type ActiveMapMode = 'hydrants' | 'aed' | 'mileage' | 'hazardZone';
+
+interface MapModeOption {
+  id: ActiveMapMode;
+  label: string;
+  headerTitle: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  bgColor: string;
+  textColor: string;
+  borderColor: string;
+}
+
+const MAP_MODE_OPTIONS: MapModeOption[] = [
+  {
+    id: 'hydrants',
+    label: 'Hydranty',
+    headerTitle: 'Hydranty',
+    icon: 'water',
+    bgColor: '#C8102E',
+    textColor: '#FFFFFF',
+    borderColor: '#C8102E',
+  },
+  {
+    id: 'aed',
+    label: 'AED',
+    headerTitle: 'AED',
+    icon: 'heart',
+    bgColor: '#2E7D32',
+    textColor: '#FFFFFF',
+    borderColor: '#2E7D32',
+  },
+  {
+    id: 'mileage',
+    label: 'Pikietaż',
+    headerTitle: 'Pikietaż dróg',
+    icon: 'trail-sign-outline',
+    bgColor: '#FFFFFF',
+    textColor: '#0F172A',
+    borderColor: '#CBD5E1',
+  },
+  {
+    id: 'hazardZone',
+    label: 'Strefa',
+    headerTitle: 'Tworzenie strefy zagrożenia',
+    icon: 'warning',
+    bgColor: '#FFD600',
+    textColor: '#1A1A1A',
+    borderColor: '#EAB308',
+  },
+];
+
+const escapePopupHtml = (raw: string): string =>
+  raw
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/\r?\n/g, '<br/>');
+
+const formatPolishNoun = (count: number, one: string, few: string, many: string): string => {
+  if (count === 1) return one;
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 >= 2 && mod10 <= 4 && !(mod100 >= 12 && mod100 <= 14)) {
+    return few;
+  }
+  return many;
+};
+
+interface MapToastState {
+  message: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  accentColor: string;
+}
 
 const MAP_BASE_URL = 'https://firefighter-helper.local';
 const MAP_REFERRER_POLICY = 'strict-origin-when-cross-origin';
@@ -142,8 +272,9 @@ export default function StrefaZagrozenia() {
   const windCacheRef = useRef<Map<string, { timestamp: number; value: Omit<WindState, 'loading' | 'error'> }>>(new Map());
   const windDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // ========================== HYDRANT MODE STATE ==========================
+  // ========================== HYDRANT / AED / MILEAGE STATE ==========================
   const [activeMapMode, setActiveMapMode] = useState<ActiveMapMode>(initialMapMode);
+  const [mapModeMenuVisible, setMapModeMenuVisible] = useState(false);
   const [hydrantSelectionMode, setHydrantSelectionMode] = useState<HydrantSelectionMode>('geolocation');
   const [referencePoint, setReferencePoint] = useState<ReferencePoint | null>(null);
   const [hydrants, setHydrants] = useState<Hydrant[]>([]);
@@ -153,21 +284,67 @@ export default function StrefaZagrozenia() {
   const [statusMessage, setStatusMessage] = useState<string>('');
   const [countyModalVisible, setCountyModalVisible] = useState<boolean>(false);
 
+  const [aeds, setAeds] = useState<AedPoint[]>([]);
+  const [selectedAedId, setSelectedAedId] = useState<string | null>(null);
+  const [aedsLoading, setAedsLoading] = useState(false);
+  const [aedsError, setAedsError] = useState('');
+
+  const [milestones, setMilestones] = useState<RoadMilestone[]>([]);
+  const [selectedMilestoneId, setSelectedMilestoneId] = useState<string | null>(null);
+  const [milestonesLoading, setMilestonesLoading] = useState(false);
+  const [milestonesError, setMilestonesError] = useState('');
+  const [mapToast, setMapToast] = useState<MapToastState | null>(null);
+  const mapToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showMapToast = useCallback(
+    (message: string, icon: keyof typeof Ionicons.glyphMap, accentColor: string) => {
+      if (mapToastTimerRef.current) clearTimeout(mapToastTimerRef.current);
+      setMapToast({ message, icon, accentColor });
+      mapToastTimerRef.current = setTimeout(() => {
+        setMapToast(null);
+        mapToastTimerRef.current = null;
+      }, 2000);
+    },
+    [],
+  );
+
+  const clearMapToast = useCallback(() => {
+    if (mapToastTimerRef.current) {
+      clearTimeout(mapToastTimerRef.current);
+      mapToastTimerRef.current = null;
+    }
+    setMapToast(null);
+  }, []);
+
   const currentBoundsRef = useRef<BBox | null>(null);
   const currentZoomRef = useRef<number>(6);
   const hydrantsDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const aedsDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const milestonesDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hydrantsRequestIdRef = useRef(0);
+  const aedsRequestIdRef = useRef(0);
+  const milestonesRequestIdRef = useRef(0);
   const hydrantAutoStartRef = useRef(false);
 
   const activeMapModeRef = useRef<ActiveMapMode>(initialMapMode);
   const hydrantSelectionModeRef = useRef<HydrantSelectionMode>('geolocation');
   const referencePointRef = useRef<ReferencePoint | null>(null);
   const hydrantsRef = useRef<Hydrant[]>([]);
+  const aedsRef = useRef<AedPoint[]>([]);
+  const milestonesRef = useRef<RoadMilestone[]>([]);
+  const aedRegionsRef = useRef<CachedOverlayRegion[]>([]);
+  const milestoneRegionsRef = useRef<CachedOverlayRegion[]>([]);
+  const loadedAedVoivodeshipsRef = useRef<Set<string>>(new Set());
+  const loadedMilestoneVoivodeshipsRef = useRef<Set<string>>(new Set());
+  const resolvedVoivodeshipRef = useRef<VoivodeshipEntry | null>(null);
+  const resolvedVoivodeshipCoordsRef = useRef<{ lat: number; lng: number } | null>(null);
 
   useEffect(() => { activeMapModeRef.current = activeMapMode; }, [activeMapMode]);
   useEffect(() => { hydrantSelectionModeRef.current = hydrantSelectionMode; }, [hydrantSelectionMode]);
   useEffect(() => { referencePointRef.current = referencePoint; }, [referencePoint]);
   useEffect(() => { hydrantsRef.current = hydrants; }, [hydrants]);
+  useEffect(() => { aedsRef.current = aeds; }, [aeds]);
+  useEffect(() => { milestonesRef.current = milestones; }, [milestones]);
 
   const flushPendingWebViewScripts = useCallback(() => {
     if (!webViewRef.current || pendingWebViewScriptsRef.current.length === 0) return;
@@ -204,6 +381,32 @@ export default function StrefaZagrozenia() {
     if (!referencePoint) return [];
     return getNearestHydrants(hydrants, referencePoint, 5);
   }, [hydrants, referencePoint]);
+
+  const aedsById = useMemo(() => {
+    const map: Record<string, { aed: AedPoint; label: string }> = {};
+    aeds.forEach((item, idx) => {
+      map[item.id] = { aed: item, label: getAedLabel(item, idx) };
+    });
+    return map;
+  }, [aeds]);
+
+  const nearestAeds: AedWithDistance[] = useMemo(() => {
+    if (!referencePoint) return [];
+    return getNearestAeds(aeds, referencePoint, 5);
+  }, [aeds, referencePoint]);
+
+  const milestonesById = useMemo(() => {
+    const map: Record<string, { milestone: RoadMilestone; label: string }> = {};
+    milestones.forEach((item, idx) => {
+      map[item.id] = { milestone: item, label: getMilestoneLabel(item, idx) };
+    });
+    return map;
+  }, [milestones]);
+
+  const nearestMilestones: RoadMilestoneWithDistance[] = useMemo(() => {
+    if (!referencePoint) return [];
+    return getNearestMilestones(milestones, referencePoint, 5);
+  }, [milestones, referencePoint]);
 
   // ========================== HYDRANT DATA LOGIC ==========================
   const saveHydrantsToCache = useCallback(async (newHydrants: Hydrant[]) => {
@@ -267,6 +470,14 @@ export default function StrefaZagrozenia() {
 
       const payload = merged.map((h) => ({ id: h.id, lat: h.lat, lng: h.lng }));
       injectWebViewScript(`renderHydrants(${JSON.stringify(payload)});`);
+
+      if (activeMapModeRef.current === 'hydrants') {
+        const msg =
+          merged.length > 0
+            ? `Znaleziono ${merged.length} ${formatPolishNoun(merged.length, 'hydrant', 'hydranty', 'hydrantów')} w obszarze`
+            : 'Brak hydrantów w tym obszarze';
+        showMapToast(msg, 'water', '#C8102E');
+      }
     } catch (error) {
       if (requestId === hydrantsRequestIdRef.current) {
         const overpassError = error instanceof OverpassError ? error : null;
@@ -283,7 +494,367 @@ export default function StrefaZagrozenia() {
         setHydrantsLoading(false);
       }
     }
-  }, [injectWebViewScript, saveHydrantsToCache]);
+  }, [injectWebViewScript, saveHydrantsToCache, showMapToast]);
+
+  // ========================== AED & MILESTONE DATA LOGIC ==========================
+  const renderVisibleAedsOnMap = useCallback(
+    (sourceItems?: AedPoint[]) => {
+      if (activeMapModeRef.current !== 'aed') return;
+      const all = sourceItems ?? aedsRef.current;
+      const visible = filterOverlayPointsForViewport(all, currentBoundsRef.current, 250);
+      const payload = visible.map((a) => ({ id: a.id, lat: a.lat, lng: a.lng }));
+      injectWebViewScript(`renderAeds(${JSON.stringify(payload)});`);
+    },
+    [injectWebViewScript],
+  );
+
+  const renderVisibleMilestonesOnMap = useCallback(
+    (sourceItems?: RoadMilestone[]) => {
+      if (activeMapModeRef.current !== 'mileage') return;
+      const all = sourceItems ?? milestonesRef.current;
+      const visible = filterOverlayPointsForViewport(all, currentBoundsRef.current, 220);
+      const payload = visible.map((m) => ({
+        id: m.id,
+        lat: m.lat,
+        lng: m.lng,
+        badge: getMilestoneBadgeText(m),
+      }));
+      injectWebViewScript(`renderMilestones(${JSON.stringify(payload)});`);
+    },
+    [injectWebViewScript],
+  );
+
+  const mergeAedItems = useCallback(
+    (incoming: AedPoint[]) => {
+      const existingMap = new Map(aedsRef.current.map((a) => [a.id, a]));
+      incoming.forEach((a) => existingMap.set(a.id, a));
+      const merged = Array.from(existingMap.values());
+      aedsRef.current = merged;
+      setAeds(merged);
+      return merged;
+    },
+    [],
+  );
+
+  const mergeMilestoneItems = useCallback(
+    (incoming: RoadMilestone[]) => {
+      const existingMap = new Map(milestonesRef.current.map((m) => [m.id, m]));
+      incoming.forEach((m) => existingMap.set(m.id, m));
+      const merged = Array.from(existingMap.values());
+      milestonesRef.current = merged;
+      setMilestones(merged);
+      return merged;
+    },
+    [],
+  );
+
+  const resolveVoivodeshipCached = useCallback(async (lat: number, lng: number) => {
+    const prevCoords = resolvedVoivodeshipCoordsRef.current;
+    if (
+      resolvedVoivodeshipRef.current &&
+      prevCoords &&
+      Math.abs(prevCoords.lat - lat) < 0.08 &&
+      Math.abs(prevCoords.lng - lng) < 0.08
+    ) {
+      return resolvedVoivodeshipRef.current;
+    }
+
+    const found = await resolveVoivodeshipFromLocation(lat, lng);
+    if (found) {
+      resolvedVoivodeshipRef.current = found;
+      resolvedVoivodeshipCoordsRef.current = { lat, lng };
+    }
+    return found;
+  }, []);
+
+  const ensureVoivodeshipOverlayForPoint = useCallback(
+    async (kind: MapOverlayKind, lat: number, lng: number): Promise<boolean> => {
+      const isAed = kind === 'aed';
+      const loadedSet = isAed ? loadedAedVoivodeshipsRef.current : loadedMilestoneVoivodeshipsRef.current;
+
+      if (isAed) {
+        setAedsLoading(true);
+        setAedsError('');
+      } else {
+        setMilestonesLoading(true);
+        setMilestonesError('');
+      }
+
+      try {
+        const voivodeship = await resolveVoivodeshipCached(lat, lng);
+        if (!voivodeship) {
+          return false;
+        }
+
+        if (loadedSet.has(voivodeship.slug)) {
+          if (isAed) renderVisibleAedsOnMap();
+          else renderVisibleMilestonesOnMap();
+          return true;
+        }
+
+        const result = await loadVoivodeshipOverlay(kind, voivodeship);
+        if (!result) {
+          return false;
+        }
+
+        loadedSet.add(voivodeship.slug);
+
+        if (isAed) {
+          const merged = mergeAedItems(result.items as AedPoint[]);
+          renderVisibleAedsOnMap(merged);
+          if (activeMapModeRef.current === 'aed') {
+            const count = result.items.length;
+            const msg =
+              count > 0
+                ? `Załadowano ${count} ${formatPolishNoun(count, 'punkt AED', 'punkty AED', 'punktów AED')} (${voivodeship.displayName})`
+                : `Brak punktów AED (${voivodeship.displayName})`;
+            showMapToast(msg, 'heart', '#2E7D32');
+          }
+        } else {
+          const merged = mergeMilestoneItems(result.items as RoadMilestone[]);
+          renderVisibleMilestonesOnMap(merged);
+          if (activeMapModeRef.current === 'mileage') {
+            const count = result.items.length;
+            const msg =
+              count > 0
+                ? `Załadowano ${count} ${formatPolishNoun(count, 'słupek pikietażowy', 'słupki pikietażowe', 'słupków pikietażowych')} (${voivodeship.displayName})`
+                : `Brak słupków pikietażowych (${voivodeship.displayName})`;
+            showMapToast(msg, 'trail-sign-outline', '#334155');
+          }
+        }
+
+        // Jeśli lokalny plik województwa ma > 14 dni, odśwież cicho w tle
+        if (result.isStale) {
+          void loadVoivodeshipOverlay(kind, voivodeship, { forceDownload: true }).then((fresh) => {
+            if (!fresh) return;
+            if (isAed) {
+              const merged = mergeAedItems(fresh.items as AedPoint[]);
+              renderVisibleAedsOnMap(merged);
+            } else {
+              const merged = mergeMilestoneItems(fresh.items as RoadMilestone[]);
+              renderVisibleMilestonesOnMap(merged);
+            }
+          });
+        }
+
+        return true;
+      } finally {
+        if (isAed) setAedsLoading(false);
+        else setMilestonesLoading(false);
+      }
+    },
+    [
+      mergeAedItems,
+      mergeMilestoneItems,
+      renderVisibleAedsOnMap,
+      renderVisibleMilestonesOnMap,
+      resolveVoivodeshipCached,
+      showMapToast,
+    ],
+  );
+
+  const saveAedsToCache = useCallback(
+    async (newAeds: AedPoint[], fetchedBbox?: BBox) => {
+      try {
+        const existingRaw = await AsyncStorage.getItem(AED_CACHE_KEY);
+        const existingMap: Map<string, CachedAed> = new Map();
+        let regions: CachedOverlayRegion[] = aedRegionsRef.current;
+
+        if (existingRaw) {
+          const existing: AedCache = JSON.parse(existingRaw);
+          if (Array.isArray(existing?.aeds)) {
+            existing.aeds.forEach((a) => existingMap.set(a.id, a));
+          }
+          if (regions.length === 0 && Array.isArray(existing?.regions)) {
+            regions = existing.regions;
+          }
+        }
+
+        const now = Date.now();
+        newAeds.forEach((a) => {
+          existingMap.set(a.id, { ...a, cachedAt: now });
+        });
+
+        if (fetchedBbox) {
+          regions = addCachedOverlayRegion(regions, fetchedBbox, now);
+          aedRegionsRef.current = regions;
+        }
+
+        const merged = Array.from(existingMap.values())
+          .sort((a, b) => b.cachedAt - a.cachedAt)
+          .slice(0, 800);
+        await AsyncStorage.setItem(
+          AED_CACHE_KEY,
+          JSON.stringify({ aeds: merged, regions, lastUpdated: now } satisfies AedCache),
+        );
+      } catch (e) {
+        devError('[AED] Błąd zapisu cache:', e);
+      }
+    },
+    [],
+  );
+
+  const saveMilestonesToCache = useCallback(
+    async (newMilestones: RoadMilestone[], fetchedBbox?: BBox) => {
+      try {
+        const existingRaw = await AsyncStorage.getItem(MILESTONES_CACHE_KEY);
+        const existingMap: Map<string, CachedMilestone> = new Map();
+        let regions: CachedOverlayRegion[] = milestoneRegionsRef.current;
+
+        if (existingRaw) {
+          const existing: MilestonesCache = JSON.parse(existingRaw);
+          if (Array.isArray(existing?.milestones)) {
+            existing.milestones.forEach((m) => existingMap.set(m.id, m));
+          }
+          if (regions.length === 0 && Array.isArray(existing?.regions)) {
+            regions = existing.regions;
+          }
+        }
+
+        const now = Date.now();
+        newMilestones.forEach((m) => {
+          existingMap.set(m.id, { ...m, cachedAt: now });
+        });
+
+        if (fetchedBbox) {
+          regions = addCachedOverlayRegion(regions, fetchedBbox, now);
+          milestoneRegionsRef.current = regions;
+        }
+
+        const merged = Array.from(existingMap.values())
+          .sort((a, b) => b.cachedAt - a.cachedAt)
+          .slice(0, MILESTONES_MAX_CACHED);
+        await AsyncStorage.setItem(
+          MILESTONES_CACHE_KEY,
+          JSON.stringify({
+            milestones: merged,
+            regions,
+            lastUpdated: now,
+          } satisfies MilestonesCache),
+        );
+      } catch (e) {
+        devError('[Pikietaż] Błąd zapisu cache:', e);
+      }
+    },
+    [],
+  );
+
+  const fetchAedsForCurrentBounds = useCallback(async (options?: { force?: boolean; forceRefresh?: boolean }) => {
+    const bbox = currentBoundsRef.current;
+    const zoom = currentZoomRef.current;
+    if (!bbox) return;
+
+    if (!options?.force && zoom < MIN_ZOOM_FOR_AED) {
+      setAedsLoading(false);
+      setAedsError(`Przybliż mapę, aby pobrać punkty AED (zoom ${zoom} < ${MIN_ZOOM_FOR_AED}).`);
+      return;
+    }
+
+    if (!options?.forceRefresh && isBboxCoveredByCachedRegions(bbox, aedRegionsRef.current)) {
+      setAedsLoading(false);
+      setAedsError('');
+      renderVisibleAedsOnMap();
+      return;
+    }
+
+    const requestId = ++aedsRequestIdRef.current;
+    setAedsLoading(true);
+    setAedsError('');
+
+    try {
+      const fetched = await fetchAedForBounds(bbox);
+      if (requestId !== aedsRequestIdRef.current) return;
+
+      const limited = fetched.slice(0, AED_MAX_RESULTS);
+      const merged = mergeAedItems(limited);
+      void saveAedsToCache(limited, bbox);
+
+      if (activeMapModeRef.current === 'aed') {
+        renderVisibleAedsOnMap(merged);
+        const msg =
+          limited.length > 0
+            ? `Znaleziono ${limited.length} ${formatPolishNoun(limited.length, 'punkt AED', 'punkty AED', 'punktów AED')} w obszarze`
+            : 'Brak punktów AED w tym obszarze';
+        showMapToast(msg, 'heart', '#2E7D32');
+      }
+    } catch (error) {
+      if (requestId === aedsRequestIdRef.current) {
+        const overpassError = error instanceof OverpassError ? error : null;
+        let message = 'Nie udało się pobrać punktów AED z OpenStreetMap.';
+        if (overpassError) {
+          if (overpassError.code === 'timeout') message = 'Serwer OpenStreetMap jest przeciążony.';
+          else if (overpassError.code === 'network') message = 'Brak połączenia z internetem.';
+          else if (overpassError.code === 'parse') message = 'Nieoczekiwana odpowiedź serwera OSM.';
+        }
+        setAedsError(message);
+      }
+    } finally {
+      if (requestId === aedsRequestIdRef.current) {
+        setAedsLoading(false);
+      }
+    }
+  }, [mergeAedItems, renderVisibleAedsOnMap, saveAedsToCache, showMapToast]);
+
+  const fetchMilestonesForCurrentBounds = useCallback(async (options?: { force?: boolean; forceRefresh?: boolean }) => {
+    const bbox = currentBoundsRef.current;
+    const zoom = currentZoomRef.current;
+    if (!bbox) return;
+
+    if (!options?.force && zoom < MIN_ZOOM_FOR_MILESTONES) {
+      setMilestonesLoading(false);
+      setMilestonesError(
+        `Przybliż mapę, aby pobrać słupki pikietażowe (zoom ${zoom} < ${MIN_ZOOM_FOR_MILESTONES}).`,
+      );
+      return;
+    }
+
+    if (
+      !options?.forceRefresh &&
+      isBboxCoveredByCachedRegions(bbox, milestoneRegionsRef.current)
+    ) {
+      setMilestonesLoading(false);
+      setMilestonesError('');
+      renderVisibleMilestonesOnMap();
+      return;
+    }
+
+    const requestId = ++milestonesRequestIdRef.current;
+    setMilestonesLoading(true);
+    setMilestonesError('');
+
+    try {
+      const fetched = await fetchMilestonesForBounds(bbox);
+      if (requestId !== milestonesRequestIdRef.current) return;
+
+      const limited = fetched.slice(0, MILESTONES_MAX_RESULTS);
+      const merged = mergeMilestoneItems(limited);
+      void saveMilestonesToCache(limited, bbox);
+
+      if (activeMapModeRef.current === 'mileage') {
+        renderVisibleMilestonesOnMap(merged);
+        const msg =
+          limited.length > 0
+            ? `Znaleziono ${limited.length} ${formatPolishNoun(limited.length, 'słupek pikietażowy', 'słupki pikietażowe', 'słupków pikietażowych')} w obszarze`
+            : 'Brak słupków pikietażowych w tym obszarze';
+        showMapToast(msg, 'trail-sign-outline', '#334155');
+      }
+    } catch (error) {
+      if (requestId === milestonesRequestIdRef.current) {
+        const overpassError = error instanceof OverpassError ? error : null;
+        let message = 'Nie udało się pobrać pikietażu dróg z OpenStreetMap.';
+        if (overpassError) {
+          if (overpassError.code === 'timeout') message = 'Serwer OpenStreetMap jest przeciążony.';
+          else if (overpassError.code === 'network') message = 'Brak połączenia z internetem.';
+          else if (overpassError.code === 'parse') message = 'Nieoczekiwana odpowiedź serwera OSM.';
+        }
+        setMilestonesError(message);
+      }
+    } finally {
+      if (requestId === milestonesRequestIdRef.current) {
+        setMilestonesLoading(false);
+      }
+    }
+  }, [mergeMilestoneItems, renderVisibleMilestonesOnMap, saveMilestonesToCache, showMapToast]);
 
   // ========================== POWIAT LOGIC ==========================
   const loadHydrantsByCounty = useCallback(async (powiat: PowiatEntry) => {
@@ -299,6 +870,13 @@ export default function StrefaZagrozenia() {
         const payload = loadedHydrants.map(h => ({ id: h.id, lat: h.lat, lng: h.lng }));
         injectWebViewScript(`renderHydrants(${JSON.stringify(payload)});`);
         setHydrantsError('');
+        if (activeMapModeRef.current === 'hydrants') {
+          const msg =
+            loadedHydrants.length > 0
+              ? `Znaleziono ${loadedHydrants.length} ${formatPolishNoun(loadedHydrants.length, 'hydrant', 'hydranty', 'hydrantów')} w obszarze`
+              : 'Brak hydrantów w tym obszarze';
+          showMapToast(msg, 'water', '#C8102E');
+        }
       } else {
         await fetchHydrantsForCurrentBounds({ force: true });
         setHydrantsError('Nie udało się pobrać paczki GeoJSON, więc pokazano dane z OSM dla bieżącego obszaru.');
@@ -310,7 +888,7 @@ export default function StrefaZagrozenia() {
       setStatusMessage('');
       setHydrantsLoading(false);
     }
-  }, [fetchHydrantsForCurrentBounds, injectWebViewScript]);
+  }, [fetchHydrantsForCurrentBounds, injectWebViewScript, showMapToast]);
 
   const startAutomatedCountySequence = useCallback(async () => {
     setHydrantsLoading(true);
@@ -367,13 +945,34 @@ export default function StrefaZagrozenia() {
     }, HYDRANTS_DEBOUNCE_MS);
   }, [fetchHydrantsForCurrentBounds]);
 
-  const setReferencePointFromGeolocation = useCallback(async () => {
+  const scheduleFetchAeds = useCallback(() => {
+    if (activeMapModeRef.current !== 'aed') return;
+    if (aedsDebounceRef.current) clearTimeout(aedsDebounceRef.current);
+    aedsDebounceRef.current = setTimeout(() => {
+      fetchAedsForCurrentBounds();
+    }, HYDRANTS_DEBOUNCE_MS);
+  }, [fetchAedsForCurrentBounds]);
+
+  const scheduleFetchMilestones = useCallback(() => {
+    if (activeMapModeRef.current !== 'mileage') return;
+    if (milestonesDebounceRef.current) clearTimeout(milestonesDebounceRef.current);
+    milestonesDebounceRef.current = setTimeout(() => {
+      fetchMilestonesForCurrentBounds();
+    }, HYDRANTS_DEBOUNCE_MS);
+  }, [fetchMilestonesForCurrentBounds]);
+
+  const setReferencePointFromGeolocation = useCallback(async (targetZoom: number = 16): Promise<ReferencePoint | null> => {
     setHydrantsError('');
+    setAedsError('');
+    setMilestonesError('');
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
-        setHydrantsError('Brak dostępu do lokalizacji. Włącz uprawnienia w ustawieniach.');
-        return;
+        const msg = 'Brak dostępu do lokalizacji. Włącz uprawnienia w ustawieniach.';
+        setHydrantsError(msg);
+        setAedsError(msg);
+        setMilestonesError(msg);
+        return null;
       }
 
       const location = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
@@ -385,15 +984,22 @@ export default function StrefaZagrozenia() {
 
       setReferencePoint(next);
       setSelectedHydrantId(null);
+      setSelectedAedId(null);
+      setSelectedMilestoneId(null);
 
       injectWebViewScript(
         `setHydrantReference(${next.lat}, ${next.lng});
-         clearHydrantSelection();
-         try { map.flyTo([${next.lat}, ${next.lng}], 16, { duration: 0.7 }); }
-         catch (e) { map.setView([${next.lat}, ${next.lng}], 16); }`
+         clearAllOverlaySelections();
+         try { map.flyTo([${next.lat}, ${next.lng}], ${targetZoom}, { duration: 0.7 }); }
+         catch (e) { map.setView([${next.lat}, ${next.lng}], ${targetZoom}); }`
       );
+      return next;
     } catch {
-      setHydrantsError('Nie udało się pobrać lokalizacji. Spróbuj ponownie.');
+      const msg = 'Nie udało się pobrać lokalizacji. Spróbuj ponownie.';
+      setHydrantsError(msg);
+      setAedsError(msg);
+      setMilestonesError(msg);
+      return null;
     }
   }, [injectWebViewScript]);
 
@@ -401,26 +1007,17 @@ export default function StrefaZagrozenia() {
     setSelectedHydrantId(hydrant.id);
     const currentRefPoint = referencePointRef.current;
 
-    const escapeHtml = (raw: string) =>
-      raw
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;')
-        .replace(/\r?\n/g, '<br/>');
-
-    const safeLabel = escapeHtml(
+    const safeLabel = escapePopupHtml(
       getHydrantLabel(hydrant, hydrants.findIndex((h) => h.id === hydrant.id)),
     );
     let popupHtml = `<b>${safeLabel}</b>`;
     const description = getHydrantDescription(hydrant);
-    if (description) popupHtml += `<br/>${escapeHtml(description)}`;
+    if (description) popupHtml += `<br/>${escapePopupHtml(description)}`;
     popupHtml += `<br/>${hydrant.lat.toFixed(5)}, ${hydrant.lng.toFixed(5)}`;
 
     if (currentRefPoint) {
       const distance = formatDistance(getNearestHydrants([hydrant], currentRefPoint, 1)[0]?.distanceMeters ?? 0);
-      popupHtml += `<br/><b>Odległość: ${escapeHtml(distance)}</b>`;
+      popupHtml += `<br/><b>Odległość: ${escapePopupHtml(distance)}</b>`;
     } else {
       popupHtml += `<br/><i>Brak punktu odniesienia</i>`;
     }
@@ -433,14 +1030,84 @@ export default function StrefaZagrozenia() {
     );
   }, [hydrants, injectWebViewScript]);
 
-  const clearHydrantMode = useCallback(() => {
+  const selectAed = useCallback((aed: AedPoint, centerOnAed: boolean) => {
+    setSelectedAedId(aed.id);
+    const currentRefPoint = referencePointRef.current;
+
+    const safeLabel = escapePopupHtml(
+      getAedLabel(aed, aeds.findIndex((item) => item.id === aed.id)),
+    );
+    let popupHtml = `<b class="aed-title">AED: ${safeLabel}</b>`;
+
+    const details = getAedDetailLines(aed);
+    if (details.length > 0) {
+      details.forEach((line) => {
+        popupHtml += `<br/><span class="popup-meta-lbl">${escapePopupHtml(line.label)}:</span> ${escapePopupHtml(line.value)}`;
+      });
+    } else {
+      popupHtml += `<br/><i>Brak dodatkowego opisu w bazie OSM</i>`;
+    }
+
+    popupHtml += `<br/><span class="popup-coords">${aed.lat.toFixed(5)}, ${aed.lng.toFixed(5)}</span>`;
+
+    if (currentRefPoint) {
+      const distance = formatDistance(getNearestAeds([aed], currentRefPoint, 1)[0]?.distanceMeters ?? 0);
+      popupHtml += `<br/><b class="aed-dist">Odległość: ${escapePopupHtml(distance)}</b>`;
+    } else {
+      popupHtml += `<br/><i>Brak punktu odniesienia</i>`;
+    }
+
+    const refLat = currentRefPoint ? currentRefPoint.lat : 'null';
+    const refLng = currentRefPoint ? currentRefPoint.lng : 'null';
+
+    injectWebViewScript(
+      `focusAed(${JSON.stringify(aed.id)}, ${refLat}, ${refLng}, ${JSON.stringify(popupHtml)}, ${centerOnAed ? 'true' : 'false'});`,
+    );
+  }, [aeds, injectWebViewScript]);
+
+  const selectMilestone = useCallback((milestone: RoadMilestone, centerOnMilestone: boolean) => {
+    setSelectedMilestoneId(milestone.id);
+    const currentRefPoint = referencePointRef.current;
+
+    const safeLabel = escapePopupHtml(
+      getMilestoneLabel(milestone, milestones.findIndex((item) => item.id === milestone.id)),
+    );
+    let popupHtml = `<b class="milestone-title">${safeLabel}</b>`;
+    const desc = getMilestoneDescription(milestone);
+    if (desc) popupHtml += `<br/>${escapePopupHtml(desc)}`;
+    popupHtml += `<br/><span class="popup-coords">${milestone.lat.toFixed(5)}, ${milestone.lng.toFixed(5)}</span>`;
+
+    if (currentRefPoint) {
+      const distance = formatDistance(
+        getNearestMilestones([milestone], currentRefPoint, 1)[0]?.distanceMeters ?? 0,
+      );
+      popupHtml += `<br/><b>Odległość: ${escapePopupHtml(distance)}</b>`;
+    } else {
+      popupHtml += `<br/><i>Brak punktu odniesienia</i>`;
+    }
+
+    const refLat = currentRefPoint ? currentRefPoint.lat : 'null';
+    const refLng = currentRefPoint ? currentRefPoint.lng : 'null';
+
+    injectWebViewScript(
+      `focusMilestone(${JSON.stringify(milestone.id)}, ${refLat}, ${refLng}, ${JSON.stringify(popupHtml)}, ${centerOnMilestone ? 'true' : 'false'});`,
+    );
+  }, [milestones, injectWebViewScript]);
+
+  const clearOverlayModes = useCallback(() => {
     if (hydrantsDebounceRef.current) clearTimeout(hydrantsDebounceRef.current);
-    setReferencePoint(null);
+    if (aedsDebounceRef.current) clearTimeout(aedsDebounceRef.current);
+    if (milestonesDebounceRef.current) clearTimeout(milestonesDebounceRef.current);
     setSelectedHydrantId(null);
+    setSelectedAedId(null);
+    setSelectedMilestoneId(null);
     setHydrantsError('');
+    setAedsError('');
+    setMilestonesError('');
     setHydrantsLoading(false);
-    injectWebViewScript('setHydrantModeActive(false);');
-  }, [injectWebViewScript]);
+    setAedsLoading(false);
+    setMilestonesLoading(false);
+  }, []);
 
   // ========================== WEBVIEW MESSAGE HANDLER ==========================
   const handleWebViewMessage = useCallback((event: any) => {
@@ -455,12 +1122,18 @@ export default function StrefaZagrozenia() {
       if (data.type === 'mapReady') {
         markMapReady(true);
         if (activeMapModeRef.current === 'hydrants') {
-          injectWebViewScript('setHydrantModeActive(true);');
-          setReferencePointFromGeolocation();
+          injectWebViewScript(`setMapOverlayMode('hydrants');`);
+          setReferencePointFromGeolocation(16);
           if (!hydrantAutoStartRef.current) {
             hydrantAutoStartRef.current = true;
             startAutomatedCountySequence();
           }
+        } else if (activeMapModeRef.current === 'aed') {
+          injectWebViewScript(`setMapOverlayMode('aed');`);
+          setReferencePointFromGeolocation(15);
+        } else if (activeMapModeRef.current === 'mileage') {
+          injectWebViewScript(`setMapOverlayMode('mileage');`);
+          setReferencePointFromGeolocation(15);
         }
         return;
       }
@@ -475,11 +1148,18 @@ export default function StrefaZagrozenia() {
           return;
         }
 
-        if (activeMapModeRef.current === 'hydrants' && hydrantSelectionModeRef.current === 'map-point') {
+        if (
+          (activeMapModeRef.current === 'hydrants' ||
+            activeMapModeRef.current === 'aed' ||
+            activeMapModeRef.current === 'mileage') &&
+          hydrantSelectionModeRef.current === 'map-point'
+        ) {
           const next: ReferencePoint = { lat: data.lat, lng: data.lng, source: 'map' };
           setReferencePoint(next);
           setSelectedHydrantId(null);
-          injectWebViewScript(`setHydrantReference(${data.lat}, ${data.lng}); clearHydrantSelection();`);
+          setSelectedAedId(null);
+          setSelectedMilestoneId(null);
+          injectWebViewScript(`setHydrantReference(${data.lat}, ${data.lng}); clearAllOverlaySelections();`);
         }
         return;
       }
@@ -492,7 +1172,19 @@ export default function StrefaZagrozenia() {
       if (data.type === 'boundsChanged') {
         currentBoundsRef.current = { south: data.south, west: data.west, north: data.north, east: data.east };
         if (typeof data.zoom === 'number') currentZoomRef.current = data.zoom;
-        scheduleFetchHydrants();
+        if (activeMapModeRef.current === 'hydrants') {
+          scheduleFetchHydrants();
+        } else if (activeMapModeRef.current === 'aed') {
+          renderVisibleAedsOnMap();
+          if (loadedAedVoivodeshipsRef.current.size === 0) {
+            scheduleFetchAeds();
+          }
+        } else if (activeMapModeRef.current === 'mileage') {
+          renderVisibleMilestonesOnMap();
+          if (loadedMilestoneVoivodeshipsRef.current.size === 0) {
+            scheduleFetchMilestones();
+          }
+        }
         return;
       }
 
@@ -501,16 +1193,36 @@ export default function StrefaZagrozenia() {
         if (entry) selectHydrant(entry.hydrant, false);
         return;
       }
+
+      if (data.type === 'aedClick') {
+        const entry = aedsById[data.id];
+        if (entry) selectAed(entry.aed, false);
+        return;
+      }
+
+      if (data.type === 'milestoneClick') {
+        const entry = milestonesById[data.id];
+        if (entry) selectMilestone(entry.milestone, false);
+        return;
+      }
     } catch (e) {
       devError('Error parsing WebView message:', e);
     }
   }, [
     mode,
     hydrantsById,
+    aedsById,
+    milestonesById,
     injectWebViewScript,
     markMapReady,
     selectHydrant,
+    selectAed,
+    selectMilestone,
     scheduleFetchHydrants,
+    scheduleFetchAeds,
+    scheduleFetchMilestones,
+    renderVisibleAedsOnMap,
+    renderVisibleMilestonesOnMap,
     setReferencePointFromGeolocation,
     startAutomatedCountySequence,
   ]);
@@ -577,10 +1289,16 @@ export default function StrefaZagrozenia() {
   }, [scheduleWindFetch]);
 
   const enterHydrantMode = useCallback(() => {
+    clearOverlayModes();
     activeMapModeRef.current = 'hydrants';
     setActiveMapMode('hydrants');
     setSelectedPoint(null);
-    injectWebViewScript('setHydrantModeActive(true);');
+    injectWebViewScript(`setMapOverlayMode('hydrants');`);
+
+    const currentRef = referencePointRef.current;
+    if (currentRef) {
+      injectWebViewScript(`setHydrantReference(${currentRef.lat}, ${currentRef.lng});`);
+    }
 
     const current = hydrantsRef.current;
     if (current.length > 0) {
@@ -589,12 +1307,97 @@ export default function StrefaZagrozenia() {
     }
 
     startAutomatedCountySequence();
-  }, [injectWebViewScript, startAutomatedCountySequence]);
+  }, [clearOverlayModes, injectWebViewScript, startAutomatedCountySequence]);
+
+  const enterAedMode = useCallback(async () => {
+    clearOverlayModes();
+    activeMapModeRef.current = 'aed';
+    setActiveMapMode('aed');
+    setSelectedPoint(null);
+    injectWebViewScript(`setMapOverlayMode('aed');`);
+
+    if (aedsRef.current.length > 0) {
+      renderVisibleAedsOnMap();
+    }
+
+    let ref = referencePointRef.current;
+    if (ref) {
+      injectWebViewScript(`setHydrantReference(${ref.lat}, ${ref.lng});`);
+      if (currentZoomRef.current < MIN_ZOOM_FOR_AED) {
+        injectWebViewScript(
+          `try { map.flyTo([${ref.lat}, ${ref.lng}], 15, { duration: 0.6 }); }
+           catch (e) { map.setView([${ref.lat}, ${ref.lng}], 15); }`,
+        );
+      }
+    } else {
+      ref = await setReferencePointFromGeolocation(15);
+    }
+
+    if (ref) {
+      const loadedFromVoivodeship = await ensureVoivodeshipOverlayForPoint('aed', ref.lat, ref.lng);
+      if (loadedFromVoivodeship) return;
+    }
+
+    void fetchAedsForCurrentBounds();
+  }, [
+    clearOverlayModes,
+    ensureVoivodeshipOverlayForPoint,
+    fetchAedsForCurrentBounds,
+    injectWebViewScript,
+    renderVisibleAedsOnMap,
+    setReferencePointFromGeolocation,
+  ]);
+
+  const enterMileageMode = useCallback(async () => {
+    clearOverlayModes();
+    activeMapModeRef.current = 'mileage';
+    setActiveMapMode('mileage');
+    setSelectedPoint(null);
+    injectWebViewScript(`setMapOverlayMode('mileage');`);
+
+    if (milestonesRef.current.length > 0) {
+      renderVisibleMilestonesOnMap();
+    }
+
+    let ref = referencePointRef.current;
+    if (ref) {
+      injectWebViewScript(`setHydrantReference(${ref.lat}, ${ref.lng});`);
+      if (currentZoomRef.current < MIN_ZOOM_FOR_MILESTONES) {
+        injectWebViewScript(
+          `try { map.flyTo([${ref.lat}, ${ref.lng}], 15, { duration: 0.6 }); }
+           catch (e) { map.setView([${ref.lat}, ${ref.lng}], 15); }`,
+        );
+      }
+    } else {
+      ref = await setReferencePointFromGeolocation(15);
+    }
+
+    if (ref) {
+      const loadedFromVoivodeship = await ensureVoivodeshipOverlayForPoint(
+        'milestones',
+        ref.lat,
+        ref.lng,
+      );
+      if (loadedFromVoivodeship) return;
+    }
+
+    void fetchMilestonesForCurrentBounds();
+  }, [
+    clearOverlayModes,
+    ensureVoivodeshipOverlayForPoint,
+    fetchMilestonesForCurrentBounds,
+    injectWebViewScript,
+    renderVisibleMilestonesOnMap,
+    setReferencePointFromGeolocation,
+  ]);
 
   const exitHydrantMode = useCallback(async () => {
+    clearOverlayModes();
+    clearMapToast();
     activeMapModeRef.current = 'hazardZone';
-    clearHydrantMode();
+    setReferencePoint(null);
     setActiveMapMode('hazardZone');
+    injectWebViewScript(`setMapOverlayMode('hazardZone');`);
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
@@ -616,12 +1419,16 @@ export default function StrefaZagrozenia() {
     } catch {
       setErrors({ center: 'Nie udało się pobrać lokalizacji. Spróbuj ponownie.' });
     }
-  }, [clearHydrantMode, injectWebViewScript, scheduleWindFetch]);
+  }, [clearOverlayModes, clearMapToast, injectWebViewScript, scheduleWindFetch]);
 
-  const toggleMapMode = useCallback(() => {
-    if (activeMapMode === 'hazardZone') enterHydrantMode();
-    else exitHydrantMode();
-  }, [activeMapMode, enterHydrantMode, exitHydrantMode]);
+  const handleSelectMapMode = useCallback((nextMode: ActiveMapMode) => {
+    setMapModeMenuVisible(false);
+    if (nextMode === activeMapModeRef.current) return;
+    if (nextMode === 'hydrants') enterHydrantMode();
+    else if (nextMode === 'aed') void enterAedMode();
+    else if (nextMode === 'mileage') void enterMileageMode();
+    else void exitHydrantMode();
+  }, [enterHydrantMode, enterAedMode, enterMileageMode, exitHydrantMode]);
 
   // Obsługa bezpośredniego przejścia do wyznaczania strefy (np. z karty Acetylen z promieniem 200 m)
   useEffect(() => {
@@ -642,6 +1449,14 @@ export default function StrefaZagrozenia() {
   const handleHydrantListPress = useCallback((hydrant: HydrantWithDistance) => {
     selectHydrant(hydrant, false);
   }, [selectHydrant]);
+
+  const handleAedListPress = useCallback((aed: AedWithDistance) => {
+    selectAed(aed, true);
+  }, [selectAed]);
+
+  const handleMilestoneListPress = useCallback((milestone: RoadMilestoneWithDistance) => {
+    selectMilestone(milestone, true);
+  }, [selectMilestone]);
 
   const switchMapLayer = (layer: MapView) => {
     setMapView(layer);
@@ -743,7 +1558,7 @@ export default function StrefaZagrozenia() {
 
   // ========================== EFFECTS ==========================
   useEffect(() => {
-    const loadCachedHydrants = async () => {
+    const loadCachedData = async () => {
       try {
         const cached = await AsyncStorage.getItem(HYDRANTS_CACHE_KEY);
         if (cached) {
@@ -757,8 +1572,44 @@ export default function StrefaZagrozenia() {
       } catch (e) {
         devError('[Hydranty] Błąd ładowania cache:', e);
       }
+
+      try {
+        const cachedAed = await AsyncStorage.getItem(AED_CACHE_KEY);
+        if (cachedAed) {
+          const data: AedCache = JSON.parse(cachedAed);
+          if (Array.isArray(data?.aeds) && data.aeds.length > 0) {
+            const aedList: AedPoint[] = data.aeds.map(({ cachedAt: _cachedAt, ...rest }) => rest);
+            aedsRef.current = aedList;
+            setAeds(aedList);
+          }
+          if (Array.isArray(data?.regions)) {
+            aedRegionsRef.current = data.regions;
+          }
+        }
+      } catch (e) {
+        devError('[AED] Błąd ładowania cache:', e);
+      }
+
+      try {
+        const cachedMilestones = await AsyncStorage.getItem(MILESTONES_CACHE_KEY);
+        if (cachedMilestones) {
+          const data: MilestonesCache = JSON.parse(cachedMilestones);
+          if (Array.isArray(data?.milestones) && data.milestones.length > 0) {
+            const msList: RoadMilestone[] = data.milestones.map(
+              ({ cachedAt: _cachedAt, ...rest }) => rest,
+            );
+            milestonesRef.current = msList;
+            setMilestones(msList);
+          }
+          if (Array.isArray(data?.regions)) {
+            milestoneRegionsRef.current = data.regions;
+          }
+        }
+      } catch (e) {
+        devError('[Pikietaż] Błąd ładowania cache:', e);
+      }
     };
-    loadCachedHydrants();
+    loadCachedData();
   }, []);
 
   useEffect(() => {
@@ -767,21 +1618,45 @@ export default function StrefaZagrozenia() {
   }, [mode, scheduleWindFetch, selectedPoint, updateWindFromCurrentLocation]);
 
   useEffect(() => {
-    if (activeMapMode === 'hydrants' && referencePoint) scheduleWindFetch(referencePoint.lat, referencePoint.lng);
+    if ((activeMapMode === 'hydrants' || activeMapMode === 'aed' || activeMapMode === 'mileage') && referencePoint) {
+      scheduleWindFetch(referencePoint.lat, referencePoint.lng);
+    }
   }, [activeMapMode, referencePoint, scheduleWindFetch]);
 
   useEffect(() => {
     return () => {
       if (windDebounceRef.current) clearTimeout(windDebounceRef.current);
       if (hydrantsDebounceRef.current) clearTimeout(hydrantsDebounceRef.current);
+      if (aedsDebounceRef.current) clearTimeout(aedsDebounceRef.current);
+      if (milestonesDebounceRef.current) clearTimeout(milestonesDebounceRef.current);
+      if (mapToastTimerRef.current) clearTimeout(mapToastTimerRef.current);
     };
   }, []);
 
   useEffect(() => {
-    if (activeMapMode !== 'hydrants' || !selectedHydrantId) return;
-    const entry = hydrantsById[selectedHydrantId];
-    if (entry) selectHydrant(entry.hydrant, false);
-  }, [activeMapMode, hydrantsById, referencePoint, selectHydrant, selectedHydrantId]);
+    if (activeMapMode === 'hydrants' && selectedHydrantId) {
+      const entry = hydrantsById[selectedHydrantId];
+      if (entry) selectHydrant(entry.hydrant, false);
+    } else if (activeMapMode === 'aed' && selectedAedId) {
+      const entry = aedsById[selectedAedId];
+      if (entry) selectAed(entry.aed, false);
+    } else if (activeMapMode === 'mileage' && selectedMilestoneId) {
+      const entry = milestonesById[selectedMilestoneId];
+      if (entry) selectMilestone(entry.milestone, false);
+    }
+  }, [
+    activeMapMode,
+    hydrantsById,
+    aedsById,
+    milestonesById,
+    referencePoint,
+    selectHydrant,
+    selectAed,
+    selectMilestone,
+    selectedHydrantId,
+    selectedAedId,
+    selectedMilestoneId,
+  ]);
 
   // ========================== LEAFLET HTML ==========================
   const leafletHTML = useMemo(() => `
@@ -797,9 +1672,40 @@ export default function StrefaZagrozenia() {
     html, body { width: 100%; height: 100%; overflow: hidden; }
     #map { width: 100%; height: 100%; }
     .leaflet-control-attribution { font-size: 10px !important; background: rgba(255,255,255,0.8) !important; }
-    .hydrant-popup { font-size: 13px; line-height: 1.4; }
+    .hydrant-popup { font-size: 13px; line-height: 1.45; }
     .hydrant-popup b { color: #C8102E; }
-    .hazard-pin-icon { background: transparent; border: none; }
+    .aed-popup { font-size: 13px; line-height: 1.45; max-width: 250px; }
+    .aed-popup .aed-title { color: #2E7D32; font-size: 13.5px; }
+    .aed-popup .aed-dist { color: #2E7D32; }
+    .milestone-popup { font-size: 13px; line-height: 1.45; }
+    .milestone-popup .milestone-title { color: #0F172A; font-size: 13.5px; }
+    .popup-meta-lbl { color: #475569; font-weight: 700; }
+    .popup-coords { color: #64748B; font-size: 11.5px; }
+    .hazard-pin-icon, .aed-pin-icon, .milestone-pin-icon { background: transparent; border: none; }
+    .aed-dot {
+      width: 26px; height: 26px; border-radius: 50%;
+      background: #2E7D32; border: 2px solid #FFFFFF;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.35);
+      display: flex; align-items: center; justify-content: center;
+      color: #FFFFFF; font-size: 9px; font-weight: 900; letter-spacing: 0.2px;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .aed-dot.active {
+      width: 32px; height: 32px; background: #1565C0; border-width: 3px; font-size: 10px;
+    }
+    .ms-badge {
+      display: inline-flex; align-items: center; justify-content: center;
+      background: #FFFFFF; color: #0F172A;
+      border: 1.5px solid #334155; border-top: 4px solid #C8102E;
+      border-radius: 5px; padding: 1px 5px;
+      font-size: 10px; font-weight: 800; white-space: nowrap;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.28);
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .ms-badge.active {
+      background: #1565C0; color: #FFFFFF; border-color: #FFFFFF; border-top-color: #FFD600;
+      transform: scale(1.12);
+    }
   </style>
   <script>${LEAFLET_JS}</script>
 </head>
@@ -828,9 +1734,14 @@ export default function StrefaZagrozenia() {
     var hazardCircles = [];
     var hydrantLayer = L.layerGroup();
     var hydrantMarkersById = {};
+    var aedLayer = L.layerGroup();
+    var aedMarkersById = {};
+    var milestoneLayer = L.layerGroup();
+    var milestoneMarkersById = {};
+    var milestoneDataById = {};
     var referenceMarker = null;
     var activeDashedLine = null;
-    var hydrantsVisible = false;
+    var activeOverlayMode = 'hydrants';
 
     function switchLayer(layerType) {
       if (layerType === 'satellite' && currentLayer !== 'satellite') {
@@ -887,25 +1798,72 @@ export default function StrefaZagrozenia() {
       }));
     }
 
-    function setHydrantModeActive(active) {
-      hydrantsVisible = !!active;
-      if (active) {
-        clearHazard();
-        if (!map.hasLayer(hydrantLayer)) map.addLayer(hydrantLayer);
-        emitBounds();
-      } else {
+    function createAedIcon(isActive) {
+      var size = isActive ? 32 : 26;
+      return L.divIcon({
+        className: 'aed-pin-icon',
+        html: '<div class="aed-dot' + (isActive ? ' active' : '') + '">AED</div>',
+        iconSize: [size, size],
+        iconAnchor: [size / 2, size / 2],
+        popupAnchor: [0, -(size / 2 + 2)]
+      });
+    }
+
+    function escapeDomText(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function createMilestoneIcon(badgeText, isActive) {
+      return L.divIcon({
+        className: 'milestone-pin-icon',
+        html: '<div class="ms-badge' + (isActive ? ' active' : '') + '">' + escapeDomText(badgeText) + '</div>',
+        iconSize: [44, 22],
+        iconAnchor: [22, 11],
+        popupAnchor: [0, -14]
+      });
+    }
+
+    function setMapOverlayMode(nextMode) {
+      activeOverlayMode = nextMode;
+      clearActiveLine();
+      map.closePopup();
+
+      if (nextMode !== 'hydrants') {
         if (map.hasLayer(hydrantLayer)) map.removeLayer(hydrantLayer);
         hydrantLayer.clearLayers();
         hydrantMarkersById = {};
-        clearReferenceMarker();
-        clearActiveLine();
-        map.closePopup();
       }
+      if (nextMode !== 'aed') {
+        if (map.hasLayer(aedLayer)) map.removeLayer(aedLayer);
+        aedLayer.clearLayers();
+        aedMarkersById = {};
+      }
+      if (nextMode !== 'mileage') {
+        if (map.hasLayer(milestoneLayer)) map.removeLayer(milestoneLayer);
+        milestoneLayer.clearLayers();
+        milestoneMarkersById = {};
+        milestoneDataById = {};
+      }
+
+      if (nextMode === 'hazardZone') {
+        clearReferenceMarker();
+        return;
+      }
+
+      clearHazard();
+      if (nextMode === 'hydrants' && !map.hasLayer(hydrantLayer)) map.addLayer(hydrantLayer);
+      if (nextMode === 'aed' && !map.hasLayer(aedLayer)) map.addLayer(aedLayer);
+      if (nextMode === 'mileage' && !map.hasLayer(milestoneLayer)) map.addLayer(milestoneLayer);
+      emitBounds();
+    }
+
+    function setHydrantModeActive(active) {
+      setMapOverlayMode(active ? 'hydrants' : 'hazardZone');
     }
 
     function renderHydrants(items) {
+      if (activeOverlayMode !== 'hydrants') return;
       if (!map.hasLayer(hydrantLayer)) map.addLayer(hydrantLayer);
-      hydrantsVisible = true;
       hydrantLayer.clearLayers();
       hydrantMarkersById = {};
       items.forEach(function(h) {
@@ -914,6 +1872,35 @@ export default function StrefaZagrozenia() {
         m.on('click', function() { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'hydrantClick', id: h.id })); });
         m.addTo(hydrantLayer);
         hydrantMarkersById[h.id] = m;
+      });
+    }
+
+    function renderAeds(items) {
+      if (activeOverlayMode !== 'aed') return;
+      if (!map.hasLayer(aedLayer)) map.addLayer(aedLayer);
+      aedLayer.clearLayers();
+      aedMarkersById = {};
+      items.forEach(function(a) {
+        var m = L.marker([a.lat, a.lng], { icon: createAedIcon(false) });
+        m.on('click', function() { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'aedClick', id: a.id })); });
+        m.addTo(aedLayer);
+        aedMarkersById[a.id] = m;
+      });
+    }
+
+    function renderMilestones(items) {
+      if (activeOverlayMode !== 'mileage') return;
+      if (!map.hasLayer(milestoneLayer)) map.addLayer(milestoneLayer);
+      milestoneLayer.clearLayers();
+      milestoneMarkersById = {};
+      milestoneDataById = {};
+      items.forEach(function(ms) {
+        var badge = ms.badge || 'km';
+        milestoneDataById[ms.id] = badge;
+        var m = L.marker([ms.lat, ms.lng], { icon: createMilestoneIcon(badge, false) });
+        m.on('click', function() { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'milestoneClick', id: ms.id })); });
+        m.addTo(milestoneLayer);
+        milestoneMarkersById[ms.id] = m;
       });
     }
 
@@ -937,6 +1924,20 @@ export default function StrefaZagrozenia() {
       });
     }
 
+    function resetAedStyles() {
+      Object.keys(aedMarkersById).forEach(function(k) {
+        aedMarkersById[k].setIcon(createAedIcon(false));
+        aedMarkersById[k].setZIndexOffset(0);
+      });
+    }
+
+    function resetMilestoneStyles() {
+      Object.keys(milestoneMarkersById).forEach(function(k) {
+        milestoneMarkersById[k].setIcon(createMilestoneIcon(milestoneDataById[k] || 'km', false));
+        milestoneMarkersById[k].setZIndexOffset(0);
+      });
+    }
+
     function focusHydrant(id, refLat, refLng, popupHtml, centerOnHydrant) {
       clearActiveLine();
       resetHydrantStyles();
@@ -953,14 +1954,52 @@ export default function StrefaZagrozenia() {
       }
     }
 
-    function clearHydrantSelection() {
+    function focusAed(id, refLat, refLng, popupHtml, centerOnAed) {
+      clearActiveLine();
+      resetAedStyles();
+      map.closePopup();
+      var m = aedMarkersById[id];
+      if (!m) return;
+      m.setIcon(createAedIcon(true));
+      m.setZIndexOffset(1000);
+      if (popupHtml) { m.bindPopup(popupHtml, { className: 'aed-popup' }); m.openPopup(); }
+      if (centerOnAed) map.panTo(m.getLatLng());
+      if (typeof refLat === 'number' && typeof refLng === 'number') {
+        var ll = m.getLatLng();
+        activeDashedLine = L.polyline([[refLat, refLng], [ll.lat, ll.lng]], { color: '#2E7D32', weight: 4, dashArray: '8, 8', opacity: 0.95 }).addTo(map);
+      }
+    }
+
+    function focusMilestone(id, refLat, refLng, popupHtml, centerOnMilestone) {
+      clearActiveLine();
+      resetMilestoneStyles();
+      map.closePopup();
+      var m = milestoneMarkersById[id];
+      if (!m) return;
+      m.setIcon(createMilestoneIcon(milestoneDataById[id] || 'km', true));
+      m.setZIndexOffset(1000);
+      if (popupHtml) { m.bindPopup(popupHtml, { className: 'milestone-popup' }); m.openPopup(); }
+      if (centerOnMilestone) map.panTo(m.getLatLng());
+      if (typeof refLat === 'number' && typeof refLng === 'number') {
+        var ll = m.getLatLng();
+        activeDashedLine = L.polyline([[refLat, refLng], [ll.lat, ll.lng]], { color: '#334155', weight: 4, dashArray: '8, 8', opacity: 0.95 }).addTo(map);
+      }
+    }
+
+    function clearAllOverlaySelections() {
       clearActiveLine();
       resetHydrantStyles();
+      resetAedStyles();
+      resetMilestoneStyles();
       map.closePopup();
     }
 
+    function clearHydrantSelection() {
+      clearAllOverlaySelections();
+    }
+
     map.on('click', function(e) { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'mapClick', lat: e.latlng.lat, lng: e.latlng.lng })); });
-    map.on('moveend', function() { if (hydrantsVisible) emitBounds(); });
+    map.on('moveend', function() { if (activeOverlayMode !== 'hazardZone') emitBounds(); });
 
     window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'mapReady' }));
     }
@@ -976,7 +2015,32 @@ export default function StrefaZagrozenia() {
   }, [markMapReady]);
 
   const visibleRangesCount = ranges.filter(r => r.visible).length;
-  const isHydrants = activeMapMode === 'hydrants';
+  const activeModeOption =
+    MAP_MODE_OPTIONS.find((opt) => opt.id === activeMapMode) || MAP_MODE_OPTIONS[0];
+  const isOverlayLoading =
+    (activeMapMode === 'hydrants' && hydrantsLoading) ||
+    (activeMapMode === 'aed' && aedsLoading) ||
+    (activeMapMode === 'mileage' && milestonesLoading);
+  const overlayLoadingText =
+    activeMapMode === 'hydrants'
+      ? statusMessage || 'Pobieranie hydrantów…'
+      : activeMapMode === 'aed'
+        ? 'Pobieranie AED…'
+        : 'Pobieranie pikietażu…';
+  const activeOverlayError =
+    activeMapMode === 'hydrants'
+      ? hydrantsError
+      : activeMapMode === 'aed'
+        ? aedsError
+        : activeMapMode === 'mileage'
+          ? milestonesError
+          : '';
+  const isZoomHintError = /przybliż mapę/i.test(activeOverlayError);
+  const handleRetryActiveOverlay = () => {
+    if (activeMapMode === 'hydrants') void fetchHydrantsForCurrentBounds();
+    else if (activeMapMode === 'aed') void fetchAedsForCurrentBounds({ forceRefresh: true });
+    else if (activeMapMode === 'mileage') void fetchMilestonesForCurrentBounds({ forceRefresh: true });
+  };
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
@@ -984,7 +2048,7 @@ export default function StrefaZagrozenia() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
           <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>{isHydrants ? 'Hydranty' : 'Tworzenie strefy zagrożenia'}</Text>
+        <Text style={styles.headerTitle}>{activeModeOption.headerTitle}</Text>
         <View style={styles.headerSpacer} />
       </View>
 
@@ -1033,30 +2097,117 @@ export default function StrefaZagrozenia() {
           </TouchableOpacity>
         </View>
 
-        <View pointerEvents="none" style={[styles.windOverlay, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          {windState.loading ? (
-            <ActivityIndicator size="small" color={colors.primary} />
-          ) : (
-            <>
-              <Ionicons name="arrow-up" size={18} color={colors.primary} style={{ transform: [{ rotate: `${windState.directionDegrees ?? 0}deg` }] }} />
-              <Text style={[styles.windSpeed, { color: colors.text }]}>{windState.speedKmh !== null ? `${windState.speedKmh} km/h` : '—'}</Text>
-              <Text style={[styles.windDirection, { color: colors.textSecondary }]}>{windState.directionLabel}</Text>
-              {windState.error ? <Text style={[styles.windError, { color: colors.error }]}>{windState.error}</Text> : null}
-            </>
-          )}
+        <View pointerEvents="box-none" style={styles.rightTopStack}>
+          <View pointerEvents="none" style={[styles.windOverlay, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            {windState.loading ? (
+              <ActivityIndicator size="small" color={colors.primary} />
+            ) : (
+              <>
+                <Ionicons name="arrow-up" size={18} color={colors.primary} style={{ transform: [{ rotate: `${windState.directionDegrees ?? 0}deg` }] }} />
+                <Text style={[styles.windSpeed, { color: colors.text }]}>{windState.speedKmh !== null ? `${windState.speedKmh} km/h` : '—'}</Text>
+                <Text style={[styles.windDirection, { color: colors.textSecondary }]}>{windState.directionLabel}</Text>
+                {windState.error ? <Text style={[styles.windError, { color: colors.error }]}>{windState.error}</Text> : null}
+              </>
+            )}
+          </View>
+
+          {isOverlayLoading ? (
+            <View pointerEvents="none" style={[styles.hydrantsLoadingBadge, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <ActivityIndicator size="small" color={activeMapMode === 'aed' ? '#2E7D32' : colors.primary} />
+              <Text style={[styles.hydrantsLoadingText, { color: colors.text }]}>{overlayLoadingText}</Text>
+            </View>
+          ) : null}
+
+          {activeMapMode !== 'hazardZone' && !isOverlayLoading ? (
+            <View style={styles.overlayMapControls}>
+              {activeOverlayError ? (
+                <View
+                  style={[
+                    styles.mapNoticeBadge,
+                    {
+                      backgroundColor: colors.card,
+                      borderColor: isZoomHintError ? colors.border : colors.error,
+                    },
+                  ]}
+                  testID="map-overlay-notice"
+                >
+                  <Ionicons
+                    name={isZoomHintError ? 'search-outline' : 'cloud-offline-outline'}
+                    size={15}
+                    color={isZoomHintError ? colors.textSecondary : colors.error}
+                  />
+                  <Text
+                    style={[
+                      styles.mapNoticeText,
+                      { color: isZoomHintError ? colors.text : colors.error },
+                    ]}
+                    numberOfLines={2}
+                  >
+                    {activeOverlayError}
+                  </Text>
+                </View>
+              ) : null}
+              <TouchableOpacity
+                onPress={handleRetryActiveOverlay}
+                activeOpacity={0.8}
+                hitSlop={6}
+                style={[
+                  styles.mapRetryIconBtn,
+                  {
+                    backgroundColor: colors.card,
+                    borderColor: activeOverlayError && !isZoomHintError ? colors.error : colors.border,
+                  },
+                ]}
+                accessibilityLabel="Ponów pobieranie danych"
+                testID="map-overlay-retry-icon-btn"
+              >
+                <Ionicons
+                  name="refresh"
+                  size={18}
+                  color={activeOverlayError && !isZoomHintError ? colors.error : colors.text}
+                />
+              </TouchableOpacity>
+            </View>
+          ) : null}
         </View>
 
-        <TouchableOpacity onPress={toggleMapMode} activeOpacity={0.85} style={[styles.mapModeFab, { backgroundColor: isHydrants ? '#FFD600' : '#C8102E', borderColor: isHydrants ? '#FFD600' : '#C8102E' }]}>
-          <Ionicons name={isHydrants ? 'warning' : 'water'} size={18} color={isHydrants ? '#1a1a1a' : '#FFFFFF'} />
-          <Text style={[styles.mapModeFabText, { color: isHydrants ? '#1a1a1a' : '#FFFFFF' }]}>{isHydrants ? 'Strefa' : 'Hydranty'}</Text>
-        </TouchableOpacity>
-
-        {isHydrants && hydrantsLoading ? (
-          <View pointerEvents="none" style={[styles.hydrantsLoadingBadge, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <ActivityIndicator size="small" color={colors.primary} />
-            <Text style={[styles.hydrantsLoadingText, { color: colors.text }]}>{statusMessage || 'Pobieranie…'}</Text>
+        {mapToast ? (
+          <View pointerEvents="none" style={styles.mapToastWrap} testID="map-info-toast">
+            <View
+              style={[
+                styles.mapToastPill,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: mapToast.accentColor,
+                },
+              ]}
+            >
+              <Ionicons name={mapToast.icon} size={16} color={mapToast.accentColor} />
+              <Text style={[styles.mapToastText, { color: colors.text }]} numberOfLines={2}>
+                {mapToast.message}
+              </Text>
+            </View>
           </View>
         ) : null}
+
+        <TouchableOpacity
+          onPress={() => setMapModeMenuVisible(true)}
+          activeOpacity={0.85}
+          style={[
+            styles.mapModeFab,
+            {
+              backgroundColor: activeModeOption.bgColor,
+              borderColor: activeModeOption.borderColor,
+            },
+          ]}
+          testID="map-mode-picker-fab"
+        >
+          <Ionicons name={activeModeOption.icon} size={18} color={activeModeOption.textColor} />
+          <Text style={[styles.mapModeFabText, { color: activeModeOption.textColor }]}>
+            {activeModeOption.label}
+          </Text>
+          <Ionicons name="chevron-up" size={16} color={activeModeOption.textColor} />
+        </TouchableOpacity>
       </View>
 
       <View style={[styles.controlPanel, isPanelCollapsed ? styles.controlPanelCollapsed : styles.controlPanelExpanded, { backgroundColor: colors.card }]}>
@@ -1065,7 +2216,7 @@ export default function StrefaZagrozenia() {
         </TouchableOpacity>
 
         {!isPanelCollapsed ? (
-          isHydrants ? (
+          activeMapMode === 'hydrants' ? (
             <View style={styles.controlPanelHydrantWrap}>
               <HydrantManagementPanel
                 colors={colors}
@@ -1074,12 +2225,10 @@ export default function StrefaZagrozenia() {
                 nearestHydrants={nearestHydrants}
                 selectedHydrantId={selectedHydrantId}
                 loading={hydrantsLoading}
-                errorMessage={hydrantsError}
-                totalCount={hydrants.length}
                 onSelectGeolocation={() => {
                   hydrantSelectionModeRef.current = 'geolocation';
                   setHydrantSelectionMode('geolocation');
-                  setReferencePointFromGeolocation();
+                  setReferencePointFromGeolocation(16);
                 }}
                 onSelectMapPoint={() => {
                   hydrantSelectionModeRef.current = 'map-point';
@@ -1087,7 +2236,54 @@ export default function StrefaZagrozenia() {
                   setHydrantsError('');
                 }}
                 onHydrantPress={handleHydrantListPress}
-                onRetryFetch={() => fetchHydrantsForCurrentBounds()}
+              />
+            </View>
+          ) : activeMapMode === 'aed' ? (
+            <View style={styles.controlPanelHydrantWrap}>
+              <AedManagementPanel
+                colors={colors}
+                selectionMode={hydrantSelectionMode}
+                referencePoint={referencePoint}
+                nearestAeds={nearestAeds}
+                selectedAedId={selectedAedId}
+                loading={aedsLoading}
+                onSelectGeolocation={() => {
+                  hydrantSelectionModeRef.current = 'geolocation';
+                  setHydrantSelectionMode('geolocation');
+                  void setReferencePointFromGeolocation(15).then((ref) => {
+                    if (ref) void ensureVoivodeshipOverlayForPoint('aed', ref.lat, ref.lng);
+                  });
+                }}
+                onSelectMapPoint={() => {
+                  hydrantSelectionModeRef.current = 'map-point';
+                  setHydrantSelectionMode('map-point');
+                  setAedsError('');
+                }}
+                onAedPress={handleAedListPress}
+              />
+            </View>
+          ) : activeMapMode === 'mileage' ? (
+            <View style={styles.controlPanelHydrantWrap}>
+              <MilestoneManagementPanel
+                colors={colors}
+                selectionMode={hydrantSelectionMode}
+                referencePoint={referencePoint}
+                nearestMilestones={nearestMilestones}
+                selectedMilestoneId={selectedMilestoneId}
+                loading={milestonesLoading}
+                onSelectGeolocation={() => {
+                  hydrantSelectionModeRef.current = 'geolocation';
+                  setHydrantSelectionMode('geolocation');
+                  void setReferencePointFromGeolocation(15).then((ref) => {
+                    if (ref) void ensureVoivodeshipOverlayForPoint('milestones', ref.lat, ref.lng);
+                  });
+                }}
+                onSelectMapPoint={() => {
+                  hydrantSelectionModeRef.current = 'map-point';
+                  setHydrantSelectionMode('map-point');
+                  setMilestonesError('');
+                }}
+                onMilestonePress={handleMilestoneListPress}
               />
             </View>
           ) : (
@@ -1149,6 +2345,72 @@ export default function StrefaZagrozenia() {
           <View style={[styles.panelCollapsedSpacer, { paddingBottom: 8 }]} />
         )}
       </View>
+
+      <Modal
+        visible={mapModeMenuVisible}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setMapModeMenuVisible(false)}
+      >
+        <Pressable
+          style={styles.modeMenuBackdrop}
+          onPress={() => setMapModeMenuVisible(false)}
+        >
+          <Pressable
+            style={[
+              styles.modeMenuCard,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <View style={styles.modeMenuHeader}>
+              <Text style={[styles.modeMenuTitle, { color: colors.text }]}>Wybierz warstwę mapy</Text>
+              <TouchableOpacity
+                onPress={() => setMapModeMenuVisible(false)}
+                hitSlop={8}
+                accessibilityLabel="Zamknij wybór trybu"
+              >
+                <Ionicons name="close" size={20} color={colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.modeMenuList}>
+              {MAP_MODE_OPTIONS.map((option) => {
+                const isSelected = option.id === activeMapMode;
+                return (
+                  <TouchableOpacity
+                    key={option.id}
+                    activeOpacity={0.85}
+                    onPress={() => handleSelectMapMode(option.id)}
+                    style={[
+                      styles.modeMenuOptionBtn,
+                      {
+                        backgroundColor: option.bgColor,
+                        borderColor: option.borderColor,
+                      },
+                    ]}
+                    testID={`map-mode-option-${option.id}`}
+                  >
+                    <Ionicons name={option.icon} size={20} color={option.textColor} />
+                    <Text style={[styles.modeMenuOptionText, { color: option.textColor }]}>
+                      {option.label}
+                    </Text>
+                    {isSelected ? (
+                      <Ionicons
+                        name="checkmark-circle"
+                        size={20}
+                        color={option.textColor}
+                        style={styles.modeMenuCheck}
+                      />
+                    ) : null}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       <CountySelectionModal
         visible={countyModalVisible}
@@ -1212,7 +2474,16 @@ const styles = StyleSheet.create({
   actionButtons: { flexDirection: 'row', gap: 8, marginTop: 6 },
   primaryButton: { flex: 1.3, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', minHeight: 46, borderRadius: 14, gap: 8 },
   primaryButtonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
-  windOverlay: { alignItems: 'center', borderRadius: 14, borderWidth: 1, minWidth: 96, paddingHorizontal: 10, paddingVertical: 8, position: 'absolute', right: 12, top: 12 },
+  rightTopStack: {
+    position: 'absolute',
+    right: 12,
+    top: 12,
+    alignItems: 'flex-end',
+    gap: 6,
+    maxWidth: '64%',
+    zIndex: 10,
+  },
+  windOverlay: { alignItems: 'center', borderRadius: 14, borderWidth: 1, minWidth: 96, paddingHorizontal: 10, paddingVertical: 8 },
   windSpeed: { fontSize: 12, fontWeight: '700', marginTop: 4 },
   windDirection: { fontSize: 11, fontWeight: '600', marginTop: 2 },
   windError: { fontSize: 10, marginTop: 4, textAlign: 'center' },
@@ -1223,6 +2494,123 @@ const styles = StyleSheet.create({
   mapViewToggle: { position: 'absolute', top: 12, left: 12, flexDirection: 'row', borderRadius: 999, borderWidth: 1, padding: 3, gap: 2, elevation: 3, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 3 },
   mapViewToggleBtn: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, gap: 4 },
   mapViewToggleText: { fontSize: 11, fontWeight: '700' },
-  hydrantsLoadingBadge: { position: 'absolute', top: 110, right: 12, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1, gap: 6 },
+  hydrantsLoadingBadge: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1, gap: 6, elevation: 3, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.18, shadowRadius: 3 },
   hydrantsLoadingText: { fontSize: 11, fontWeight: '600' },
+  overlayMapControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 6,
+  },
+  mapNoticeBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+    gap: 5,
+    maxWidth: 195,
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.18,
+    shadowRadius: 3,
+  },
+  mapNoticeText: {
+    flexShrink: 1,
+    fontSize: 11,
+    fontWeight: '600',
+    lineHeight: 14,
+  },
+  mapRetryIconBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.2,
+    shadowRadius: 3,
+  },
+  mapToastWrap: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    bottom: 78,
+    alignItems: 'center',
+    zIndex: 15,
+  },
+  mapToastPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    gap: 7,
+    maxWidth: '100%',
+    elevation: 6,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.25,
+    shadowRadius: 5,
+  },
+  mapToastText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    flexShrink: 1,
+  },
+  modeMenuBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.45)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  modeMenuCard: {
+    width: '100%',
+    maxWidth: 290,
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 16,
+    elevation: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.28,
+    shadowRadius: 12,
+  },
+  modeMenuHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  modeMenuTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  modeMenuList: {
+    gap: 10,
+  },
+  modeMenuOptionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 12,
+    borderWidth: 1.5,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    gap: 10,
+  },
+  modeMenuOptionText: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  modeMenuCheck: {
+    marginLeft: 'auto',
+  },
 });

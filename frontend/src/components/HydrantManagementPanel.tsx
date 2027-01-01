@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
@@ -37,12 +36,9 @@ interface HydrantManagementPanelProps {
   nearestHydrants: HydrantWithDistance[];
   selectedHydrantId: string | null;
   loading: boolean;
-  errorMessage: string;
-  totalCount: number;
   onSelectGeolocation: () => void;
   onSelectMapPoint: () => void;
   onHydrantPress: (hydrant: HydrantWithDistance) => void;
-  onRetryFetch: () => void;
 }
 
 export function HydrantManagementPanel({
@@ -52,85 +48,10 @@ export function HydrantManagementPanel({
   nearestHydrants,
   selectedHydrantId,
   loading,
-  errorMessage,
-  totalCount,
   onSelectGeolocation,
   onSelectMapPoint,
   onHydrantPress,
-  onRetryFetch,
 }: HydrantManagementPanelProps) {
-  const renderStatusRow = () => {
-    if (loading) {
-      return (
-        <View style={[styles.statusRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <ActivityIndicator size="small" color={colors.primary} />
-          <Text style={[styles.statusText, { color: colors.text }]}>Pobieranie hydrantów…</Text>
-        </View>
-      );
-    }
-
-    if (errorMessage) {
-      return (
-        <View style={[styles.statusRow, { backgroundColor: colors.surface, borderColor: colors.error }]}>
-          <Ionicons name="cloud-offline" size={18} color={colors.error} />
-          <Text style={[styles.statusText, { color: colors.error }]}>{errorMessage}</Text>
-          <TouchableOpacity
-            testID="hydrant-retry-button"
-            onPress={onRetryFetch}
-            style={[styles.retryBtn, { borderColor: colors.error }]}
-          >
-            <Ionicons name="refresh" size={14} color={colors.error} />
-            <Text style={[styles.retryBtnText, { color: colors.error }]}>Spróbuj ponownie</Text>
-          </TouchableOpacity>
-        </View>
-      );
-    }
-
-    if (!referencePoint) {
-      return (
-        <View style={[styles.statusRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Ionicons name="information-circle-outline" size={18} color={colors.textSecondary} />
-          <Text style={[styles.statusText, { color: colors.textSecondary }]}>
-            {selectionMode === 'geolocation'
-              ? 'Pobieram twoją lokalizację, aby pokazać najbliższe hydranty.'
-              : 'Wskaż punkt na mapie, aby policzyć odległości.'}
-          </Text>
-        </View>
-      );
-    }
-
-    if (totalCount === 0) {
-      return (
-        <View style={[styles.statusRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Ionicons name="alert-circle-outline" size={18} color={colors.textSecondary} />
-          <Text style={[styles.statusText, { color: colors.textSecondary }]}>
-            Brak hydrantów w aktualnym widoku mapy. Oddal lub przesuń mapę i spróbuj ponownie.
-          </Text>
-        </View>
-      );
-    }
-
-    const formatHydrantNoun = (count: number): string => {
-      if (count === 1) return 'hydrant';
-      const mod10 = count % 10;
-      const mod100 = count % 100;
-      if (mod10 >= 2 && mod10 <= 4 && !(mod100 >= 12 && mod100 <= 14)) {
-        return 'hydranty';
-      }
-      return 'hydrantów';
-    };
-
-    return (
-      <View style={[styles.statusRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <Ionicons name="water" size={18} color={colors.primary} />
-        <Text style={[styles.statusText, { color: colors.text }]}>
-          Znaleziono {totalCount} {formatHydrantNoun(totalCount)} w obszarze.
-          {referencePoint.source === 'gps' ? ' Punkt odniesienia: GPS.' : ' Punkt odniesienia: wskazany na mapie.'}
-        </Text>
-      </View>
-    );
-  };
-
   return (
     <View style={styles.container} testID="hydrant-management-panel">
       <Text style={[styles.sectionTitle, { color: colors.text }]}>Punkt odniesienia</Text>
@@ -190,8 +111,6 @@ export function HydrantManagementPanel({
           </Text>
         </TouchableOpacity>
       </View>
-
-      {renderStatusRow()}
 
       <Text style={[styles.sectionTitle, { color: colors.text }]}>Najbliższe hydranty</Text>
 
@@ -326,21 +245,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
   },
-  statusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    gap: 8,
-    marginBottom: 8,
-  },
-  statusText: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '500',
-  },
   list: {
     flex: 1,
   },
@@ -390,18 +294,5 @@ const styles = StyleSheet.create({
     textAlign: 'right',
     marginTop: 8,
     marginBottom: 4,
-  },
-  retryBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-    borderRadius: 8,
-    borderWidth: 1,
-    gap: 4,
-  },
-  retryBtnText: {
-    fontSize: 11,
-    fontWeight: '700',
   },
 });

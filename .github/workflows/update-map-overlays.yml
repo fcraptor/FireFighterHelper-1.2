@@ -1,0 +1,50 @@
+name: Update Map Overlays (AED & Pikietaż PL)
+
+on:
+  schedule:
+    # 1. i 15. dnia każdego miesiąca o 04:00 UTC odświeża pliki wojewódzkie AED i pikietażu z OSM (Geofabrik)
+    - cron: '0 4 1,15 * *'
+  workflow_dispatch:
+
+concurrency:
+  group: update-map-overlays-pl
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-publish-overlays:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Install pyosmium
+        run: pip install --no-cache-dir osmium
+
+      - name: Build voivodeship AED & road milestone JSON files
+        run: python backend/scripts/build_map_overlays_pl.py --output-dir build_overlays
+
+      - name: Publish files to GitHub Release (map-overlays-pl)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="map-overlays-pl"
+          TITLE="Baza mapowa PL: AED i Pikietaż dróg (16 województw)"
+          NOTES="Automatycznie generowana baza punktów AED oraz słupków pikietażowych OpenStreetMap w podziale na 16 województw Polski."
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" build_overlays/*.json --clobber
+            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES"
+          else
+            gh release create "$TAG" build_overlays/*.json \
+              --title "$TITLE" \
+              --notes "$NOTES"
+          fi
