@@ -56,7 +56,6 @@ import {
   addCachedOverlayRegion,
   fetchAedForBounds,
   fetchMilestonesForBounds,
-  filterOverlayPointsForViewport,
   getAedDetailLines,
   getAedLabel,
   getMilestoneBadgeText,
@@ -337,6 +336,8 @@ export default function StrefaZagrozenia() {
   const milestoneRegionsRef = useRef<CachedOverlayRegion[]>([]);
   const loadedAedVoivodeshipsRef = useRef<Set<string>>(new Set());
   const loadedMilestoneVoivodeshipsRef = useRef<Set<string>>(new Set());
+  const aedVoivodeshipLoadingRef = useRef<boolean>(false);
+  const milestoneVoivodeshipLoadingRef = useRef<boolean>(false);
   const resolvedVoivodeshipRef = useRef<VoivodeshipEntry | null>(null);
   const resolvedVoivodeshipCoordsRef = useRef<{ lat: number; lng: number } | null>(null);
 
@@ -502,8 +503,7 @@ export default function StrefaZagrozenia() {
     (sourceItems?: AedPoint[]) => {
       if (activeMapModeRef.current !== 'aed') return;
       const all = sourceItems ?? aedsRef.current;
-      const visible = filterOverlayPointsForViewport(all, currentBoundsRef.current, 250);
-      const payload = visible.map((a) => ({ id: a.id, lat: a.lat, lng: a.lng }));
+      const payload = all.map((a) => ({ id: a.id, lat: a.lat, lng: a.lng }));
       injectWebViewScript(`renderAeds(${JSON.stringify(payload)});`);
     },
     [injectWebViewScript],
@@ -513,8 +513,7 @@ export default function StrefaZagrozenia() {
     (sourceItems?: RoadMilestone[]) => {
       if (activeMapModeRef.current !== 'mileage') return;
       const all = sourceItems ?? milestonesRef.current;
-      const visible = filterOverlayPointsForViewport(all, currentBoundsRef.current, 220);
-      const payload = visible.map((m) => ({
+      const payload = all.map((m) => ({
         id: m.id,
         lat: m.lat,
         lng: m.lng,
@@ -574,9 +573,15 @@ export default function StrefaZagrozenia() {
       const loadedSet = isAed ? loadedAedVoivodeshipsRef.current : loadedMilestoneVoivodeshipsRef.current;
 
       if (isAed) {
+        aedVoivodeshipLoadingRef.current = true;
+        if (aedsDebounceRef.current) clearTimeout(aedsDebounceRef.current);
+        aedsRequestIdRef.current += 1;
         setAedsLoading(true);
         setAedsError('');
       } else {
+        milestoneVoivodeshipLoadingRef.current = true;
+        if (milestonesDebounceRef.current) clearTimeout(milestonesDebounceRef.current);
+        milestonesRequestIdRef.current += 1;
         setMilestonesLoading(true);
         setMilestonesError('');
       }
@@ -601,6 +606,8 @@ export default function StrefaZagrozenia() {
         loadedSet.add(voivodeship.slug);
 
         if (isAed) {
+          if (aedsDebounceRef.current) clearTimeout(aedsDebounceRef.current);
+          aedsRequestIdRef.current += 1;
           const merged = mergeAedItems(result.items as AedPoint[]);
           renderVisibleAedsOnMap(merged);
           if (activeMapModeRef.current === 'aed') {
@@ -612,6 +619,8 @@ export default function StrefaZagrozenia() {
             showMapToast(msg, 'heart', '#2E7D32');
           }
         } else {
+          if (milestonesDebounceRef.current) clearTimeout(milestonesDebounceRef.current);
+          milestonesRequestIdRef.current += 1;
           const merged = mergeMilestoneItems(result.items as RoadMilestone[]);
           renderVisibleMilestonesOnMap(merged);
           if (activeMapModeRef.current === 'mileage') {
@@ -640,8 +649,13 @@ export default function StrefaZagrozenia() {
 
         return true;
       } finally {
-        if (isAed) setAedsLoading(false);
-        else setMilestonesLoading(false);
+        if (isAed) {
+          aedVoivodeshipLoadingRef.current = false;
+          setAedsLoading(false);
+        } else {
+          milestoneVoivodeshipLoadingRef.current = false;
+          setMilestonesLoading(false);
+        }
       }
     },
     [
@@ -1148,10 +1162,14 @@ export default function StrefaZagrozenia() {
           }
         } else if (activeMapModeRef.current === 'aed') {
           injectWebViewScript(`setMapOverlayMode('aed');`);
-          setReferencePointFromGeolocation(15);
+          void setReferencePointFromGeolocation(15).then((ref) => {
+            if (ref) void ensureVoivodeshipOverlayForPoint('aed', ref.lat, ref.lng);
+          });
         } else if (activeMapModeRef.current === 'mileage') {
           injectWebViewScript(`setMapOverlayMode('mileage');`);
-          setReferencePointFromGeolocation(15);
+          void setReferencePointFromGeolocation(15).then((ref) => {
+            if (ref) void ensureVoivodeshipOverlayForPoint('milestones', ref.lat, ref.lng);
+          });
         }
         return;
       }
@@ -1193,13 +1211,14 @@ export default function StrefaZagrozenia() {
         if (activeMapModeRef.current === 'hydrants') {
           scheduleFetchHydrants();
         } else if (activeMapModeRef.current === 'aed') {
-          renderVisibleAedsOnMap();
-          if (loadedAedVoivodeshipsRef.current.size === 0) {
+          if (loadedAedVoivodeshipsRef.current.size === 0 && !aedVoivodeshipLoadingRef.current) {
             scheduleFetchAeds();
           }
         } else if (activeMapModeRef.current === 'mileage') {
-          renderVisibleMilestonesOnMap();
-          if (loadedMilestoneVoivodeshipsRef.current.size === 0) {
+          if (
+            loadedMilestoneVoivodeshipsRef.current.size === 0 &&
+            !milestoneVoivodeshipLoadingRef.current
+          ) {
             scheduleFetchMilestones();
           }
         }
@@ -1239,8 +1258,7 @@ export default function StrefaZagrozenia() {
     scheduleFetchHydrants,
     scheduleFetchAeds,
     scheduleFetchMilestones,
-    renderVisibleAedsOnMap,
-    renderVisibleMilestonesOnMap,
+    ensureVoivodeshipOverlayForPoint,
     setReferencePointFromGeolocation,
     startAutomatedCountySequence,
   ]);
@@ -1329,6 +1347,7 @@ export default function StrefaZagrozenia() {
 
   const enterAedMode = useCallback(async () => {
     clearOverlayModes();
+    aedVoivodeshipLoadingRef.current = true;
     activeMapModeRef.current = 'aed';
     setActiveMapMode('aed');
     setSelectedPoint(null);
@@ -1354,6 +1373,8 @@ export default function StrefaZagrozenia() {
     if (ref) {
       const loadedFromVoivodeship = await ensureVoivodeshipOverlayForPoint('aed', ref.lat, ref.lng);
       if (loadedFromVoivodeship) return;
+    } else {
+      aedVoivodeshipLoadingRef.current = false;
     }
 
     void fetchAedsForCurrentBounds();
@@ -1368,6 +1389,7 @@ export default function StrefaZagrozenia() {
 
   const enterMileageMode = useCallback(async () => {
     clearOverlayModes();
+    milestoneVoivodeshipLoadingRef.current = true;
     activeMapModeRef.current = 'mileage';
     setActiveMapMode('mileage');
     setSelectedPoint(null);
@@ -1397,6 +1419,8 @@ export default function StrefaZagrozenia() {
         ref.lng,
       );
       if (loadedFromVoivodeship) return;
+    } else {
+      milestoneVoivodeshipLoadingRef.current = false;
     }
 
     void fetchMilestonesForCurrentBounds();
@@ -1733,7 +1757,8 @@ export default function StrefaZagrozenia() {
     if (typeof L === 'undefined') {
       window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'mapError', message: 'Nie udało się zainicjalizować silnika mapy.' }));
     } else {
-    var map = L.map('map', { zoomControl: false, attributionControl: true }).setView([52.0, 19.0], 6);
+    var map = L.map('map', { preferCanvas: true, zoomControl: false, attributionControl: true }).setView([52.0, 19.0], 6);
+    var canvasRenderer = L.canvas({ padding: 0.5, tolerance: 10 });
     L.control.zoom({ position: 'bottomleft' }).addTo(map);
 
     var osmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -1748,15 +1773,30 @@ export default function StrefaZagrozenia() {
     osmLayer.addTo(map);
     var currentLayer = 'osm';
 
+    var BADGE_MIN_ZOOM = 14;
+    var MAX_AED_BADGES = 100;
+    var MAX_MS_BADGES = 90;
+
     var hazardMarker = null;
     var hazardCircles = [];
     var hydrantLayer = L.layerGroup();
     var hydrantMarkersById = {};
+    var activeHydrantId = null;
+
     var aedLayer = L.layerGroup();
+    var allAedItems = [];
+    var allAedItemsById = {};
     var aedMarkersById = {};
+    var activeAedId = null;
+    var aedRenderMode = null;
+
     var milestoneLayer = L.layerGroup();
+    var allMilestoneItems = [];
+    var allMilestoneItemsById = {};
     var milestoneMarkersById = {};
-    var milestoneDataById = {};
+    var activeMilestoneId = null;
+    var milestoneRenderMode = null;
+
     var referenceMarker = null;
     var activeDashedLine = null;
     var activeOverlayMode = 'hydrants';
@@ -1845,6 +1885,9 @@ export default function StrefaZagrozenia() {
       activeOverlayMode = nextMode;
       clearActiveLine();
       map.closePopup();
+      activeHydrantId = null;
+      activeAedId = null;
+      activeMilestoneId = null;
 
       if (nextMode !== 'hydrants') {
         if (map.hasLayer(hydrantLayer)) map.removeLayer(hydrantLayer);
@@ -1855,12 +1898,13 @@ export default function StrefaZagrozenia() {
         if (map.hasLayer(aedLayer)) map.removeLayer(aedLayer);
         aedLayer.clearLayers();
         aedMarkersById = {};
+        aedRenderMode = null;
       }
       if (nextMode !== 'mileage') {
         if (map.hasLayer(milestoneLayer)) map.removeLayer(milestoneLayer);
         milestoneLayer.clearLayers();
         milestoneMarkersById = {};
-        milestoneDataById = {};
+        milestoneRenderMode = null;
       }
 
       if (nextMode === 'hazardZone') {
@@ -1879,13 +1923,46 @@ export default function StrefaZagrozenia() {
       setMapOverlayMode(active ? 'hydrants' : 'hazardZone');
     }
 
+    function filterItemsToViewport(items, maxCount) {
+      var b = map.getBounds();
+      var latPad = Math.max(0.003, (b.getNorth() - b.getSouth()) * 0.25);
+      var lngPad = Math.max(0.005, (b.getEast() - b.getWest()) * 0.25);
+      var s = b.getSouth() - latPad;
+      var n = b.getNorth() + latPad;
+      var w = b.getWest() - lngPad;
+      var e = b.getEast() + lngPad;
+      var inView = [];
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        if (it.lat >= s && it.lat <= n && it.lng >= w && it.lng <= e) {
+          inView.push(it);
+        }
+      }
+      if (inView.length <= maxCount) return inView;
+      var c = map.getCenter();
+      inView.sort(function(a, b2) {
+        var da = (a.lat - c.lat) * (a.lat - c.lat) + (a.lng - c.lng) * (a.lng - c.lng);
+        var db = (b2.lat - c.lat) * (b2.lat - c.lat) + (b2.lng - c.lng) * (b2.lng - c.lng);
+        return da - db;
+      });
+      return inView.slice(0, maxCount);
+    }
+
     function renderHydrants(items) {
       if (activeOverlayMode !== 'hydrants') return;
       if (!map.hasLayer(hydrantLayer)) map.addLayer(hydrantLayer);
       hydrantLayer.clearLayers();
       hydrantMarkersById = {};
+      activeHydrantId = null;
       items.forEach(function(h) {
-        var m = L.circleMarker([h.lat, h.lng], { radius: 7, color: '#FFFFFF', weight: 2, fillColor: '#C8102E', fillOpacity: 1 });
+        var m = L.circleMarker([h.lat, h.lng], {
+          renderer: canvasRenderer,
+          radius: 6.5,
+          color: '#FFFFFF',
+          weight: 1.5,
+          fillColor: '#C8102E',
+          fillOpacity: 1
+        });
         m._hydrantId = h.id;
         m.on('click', function() { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'hydrantClick', id: h.id })); });
         m.addTo(hydrantLayer);
@@ -1893,38 +1970,113 @@ export default function StrefaZagrozenia() {
       });
     }
 
-    function renderAeds(items) {
+    function redrawAedLayer(forceRebuild) {
       if (activeOverlayMode !== 'aed') return;
       if (!map.hasLayer(aedLayer)) map.addLayer(aedLayer);
+      var wantBadges = map.getZoom() >= BADGE_MIN_ZOOM;
+      var targetMode = wantBadges ? 'badges' : 'dots';
+
+      // W trybie canvas dots (oddalona mapa) nie przebudowuj wszystkich punktow przy kazdym przesunieciu!
+      if (!forceRebuild && targetMode === 'dots' && aedRenderMode === 'dots') {
+        return;
+      }
+
       aedLayer.clearLayers();
       aedMarkersById = {};
-      items.forEach(function(a) {
-        var m = L.marker([a.lat, a.lng], { icon: createAedIcon(false) });
-        m.on('click', function() { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'aedClick', id: a.id })); });
-        m.addTo(aedLayer);
-        aedMarkersById[a.id] = m;
-      });
+      aedRenderMode = targetMode;
+
+      if (targetMode === 'dots') {
+        allAedItems.forEach(function(a) {
+          var isAct = a.id === activeAedId;
+          var m = L.circleMarker([a.lat, a.lng], {
+            renderer: canvasRenderer,
+            radius: isAct ? 10 : 6,
+            color: '#FFFFFF',
+            weight: isAct ? 3 : 1.5,
+            fillColor: isAct ? '#1565C0' : '#2E7D32',
+            fillOpacity: 1
+          });
+          m._isCanvasDot = true;
+          m.on('click', function() { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'aedClick', id: a.id })); });
+          m.addTo(aedLayer);
+          aedMarkersById[a.id] = m;
+        });
+      } else {
+        var visible = filterItemsToViewport(allAedItems, MAX_AED_BADGES);
+        visible.forEach(function(a) {
+          var isAct = a.id === activeAedId;
+          var m = L.marker([a.lat, a.lng], { icon: createAedIcon(isAct), zIndexOffset: isAct ? 1000 : 0 });
+          m._isCanvasDot = false;
+          m.on('click', function() { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'aedClick', id: a.id })); });
+          m.addTo(aedLayer);
+          aedMarkersById[a.id] = m;
+        });
+      }
+    }
+
+    function renderAeds(items) {
+      allAedItems = items || [];
+      allAedItemsById = {};
+      allAedItems.forEach(function(a) { allAedItemsById[a.id] = a; });
+      if (activeOverlayMode !== 'aed') return;
+      redrawAedLayer(true);
+    }
+
+    function redrawMilestoneLayer(forceRebuild) {
+      if (activeOverlayMode !== 'mileage') return;
+      if (!map.hasLayer(milestoneLayer)) map.addLayer(milestoneLayer);
+      var wantBadges = map.getZoom() >= BADGE_MIN_ZOOM;
+      var targetMode = wantBadges ? 'badges' : 'dots';
+
+      if (!forceRebuild && targetMode === 'dots' && milestoneRenderMode === 'dots') {
+        return;
+      }
+
+      milestoneLayer.clearLayers();
+      milestoneMarkersById = {};
+      milestoneRenderMode = targetMode;
+
+      if (targetMode === 'dots') {
+        allMilestoneItems.forEach(function(ms) {
+          var isAct = ms.id === activeMilestoneId;
+          var m = L.circleMarker([ms.lat, ms.lng], {
+            renderer: canvasRenderer,
+            radius: isAct ? 9 : 4.5,
+            color: isAct ? '#FFFFFF' : '#334155',
+            weight: isAct ? 3 : 1.5,
+            fillColor: isAct ? '#1565C0' : '#FFFFFF',
+            fillOpacity: 1
+          });
+          m._isCanvasDot = true;
+          m.on('click', function() { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'milestoneClick', id: ms.id })); });
+          m.addTo(milestoneLayer);
+          milestoneMarkersById[ms.id] = m;
+        });
+      } else {
+        var visible = filterItemsToViewport(allMilestoneItems, MAX_MS_BADGES);
+        visible.forEach(function(ms) {
+          var badge = ms.badge || 'km';
+          var isAct = ms.id === activeMilestoneId;
+          var m = L.marker([ms.lat, ms.lng], { icon: createMilestoneIcon(badge, isAct), zIndexOffset: isAct ? 1000 : 0 });
+          m._isCanvasDot = false;
+          m.on('click', function() { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'milestoneClick', id: ms.id })); });
+          m.addTo(milestoneLayer);
+          milestoneMarkersById[ms.id] = m;
+        });
+      }
     }
 
     function renderMilestones(items) {
+      allMilestoneItems = items || [];
+      allMilestoneItemsById = {};
+      allMilestoneItems.forEach(function(ms) { allMilestoneItemsById[ms.id] = ms; });
       if (activeOverlayMode !== 'mileage') return;
-      if (!map.hasLayer(milestoneLayer)) map.addLayer(milestoneLayer);
-      milestoneLayer.clearLayers();
-      milestoneMarkersById = {};
-      milestoneDataById = {};
-      items.forEach(function(ms) {
-        var badge = ms.badge || 'km';
-        milestoneDataById[ms.id] = badge;
-        var m = L.marker([ms.lat, ms.lng], { icon: createMilestoneIcon(badge, false) });
-        m.on('click', function() { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'milestoneClick', id: ms.id })); });
-        m.addTo(milestoneLayer);
-        milestoneMarkersById[ms.id] = m;
-      });
+      redrawMilestoneLayer(true);
     }
 
     function setHydrantReference(lat, lng) {
       if (referenceMarker) map.removeLayer(referenceMarker);
-      referenceMarker = L.circleMarker([lat, lng], { radius: 10, color: '#FFFFFF', weight: 3, fillColor: '#FFD600', fillOpacity: 1 }).addTo(map);
+      referenceMarker = L.circleMarker([lat, lng], { renderer: canvasRenderer, radius: 10, color: '#FFFFFF', weight: 3, fillColor: '#FFD600', fillOpacity: 1 }).addTo(map);
       referenceMarker.bindPopup('Punkt odniesienia');
     }
 
@@ -1937,23 +2089,37 @@ export default function StrefaZagrozenia() {
     }
 
     function resetHydrantStyles() {
-      Object.keys(hydrantMarkersById).forEach(function(k) {
-        hydrantMarkersById[k].setStyle({ radius: 7, color: '#FFFFFF', weight: 2, fillColor: '#C8102E', fillOpacity: 1 });
-      });
+      if (activeHydrantId && hydrantMarkersById[activeHydrantId]) {
+        hydrantMarkersById[activeHydrantId].setStyle({ radius: 6.5, color: '#FFFFFF', weight: 1.5, fillColor: '#C8102E', fillOpacity: 1 });
+      }
+      activeHydrantId = null;
     }
 
     function resetAedStyles() {
-      Object.keys(aedMarkersById).forEach(function(k) {
-        aedMarkersById[k].setIcon(createAedIcon(false));
-        aedMarkersById[k].setZIndexOffset(0);
-      });
+      if (activeAedId && aedMarkersById[activeAedId]) {
+        var prev = aedMarkersById[activeAedId];
+        if (prev._isCanvasDot) {
+          prev.setStyle({ radius: 6, color: '#FFFFFF', weight: 1.5, fillColor: '#2E7D32', fillOpacity: 1 });
+        } else {
+          prev.setIcon(createAedIcon(false));
+          prev.setZIndexOffset(0);
+        }
+      }
+      activeAedId = null;
     }
 
     function resetMilestoneStyles() {
-      Object.keys(milestoneMarkersById).forEach(function(k) {
-        milestoneMarkersById[k].setIcon(createMilestoneIcon(milestoneDataById[k] || 'km', false));
-        milestoneMarkersById[k].setZIndexOffset(0);
-      });
+      if (activeMilestoneId && milestoneMarkersById[activeMilestoneId]) {
+        var prev = milestoneMarkersById[activeMilestoneId];
+        if (prev._isCanvasDot) {
+          prev.setStyle({ radius: 4.5, color: '#334155', weight: 1.5, fillColor: '#FFFFFF', fillOpacity: 1 });
+        } else {
+          var prevData = allMilestoneItemsById[activeMilestoneId];
+          prev.setIcon(createMilestoneIcon((prevData && prevData.badge) || 'km', false));
+          prev.setZIndexOffset(0);
+        }
+      }
+      activeMilestoneId = null;
     }
 
     function focusHydrant(id, refLat, refLng, popupHtml, centerOnHydrant) {
@@ -1962,6 +2128,7 @@ export default function StrefaZagrozenia() {
       map.closePopup();
       var m = hydrantMarkersById[id];
       if (!m) return;
+      activeHydrantId = id;
       m.setStyle({ radius: 11, color: '#FFFFFF', weight: 3, fillColor: '#1565C0', fillOpacity: 1 });
       m.bringToFront();
       if (popupHtml) { m.bindPopup(popupHtml, { className: 'hydrant-popup' }); m.openPopup(); }
@@ -1976,12 +2143,24 @@ export default function StrefaZagrozenia() {
       clearActiveLine();
       resetAedStyles();
       map.closePopup();
+      var item = allAedItemsById[id];
+      if (centerOnAed && item) {
+        map.panTo([item.lat, item.lng]);
+      }
+      activeAedId = id;
+      if (!aedMarkersById[id] && item) {
+        redrawAedLayer(true);
+      }
       var m = aedMarkersById[id];
       if (!m) return;
-      m.setIcon(createAedIcon(true));
-      m.setZIndexOffset(1000);
+      if (m._isCanvasDot) {
+        m.setStyle({ radius: 10, color: '#FFFFFF', weight: 3, fillColor: '#1565C0', fillOpacity: 1 });
+        m.bringToFront();
+      } else {
+        m.setIcon(createAedIcon(true));
+        m.setZIndexOffset(1000);
+      }
       if (popupHtml) { m.bindPopup(popupHtml, { className: 'aed-popup' }); m.openPopup(); }
-      if (centerOnAed) map.panTo(m.getLatLng());
       if (typeof refLat === 'number' && typeof refLng === 'number') {
         var ll = m.getLatLng();
         activeDashedLine = L.polyline([[refLat, refLng], [ll.lat, ll.lng]], { color: '#2E7D32', weight: 4, dashArray: '8, 8', opacity: 0.95 }).addTo(map);
@@ -1992,12 +2171,24 @@ export default function StrefaZagrozenia() {
       clearActiveLine();
       resetMilestoneStyles();
       map.closePopup();
+      var item = allMilestoneItemsById[id];
+      if (centerOnMilestone && item) {
+        map.panTo([item.lat, item.lng]);
+      }
+      activeMilestoneId = id;
+      if (!milestoneMarkersById[id] && item) {
+        redrawMilestoneLayer(true);
+      }
       var m = milestoneMarkersById[id];
       if (!m) return;
-      m.setIcon(createMilestoneIcon(milestoneDataById[id] || 'km', true));
-      m.setZIndexOffset(1000);
+      if (m._isCanvasDot) {
+        m.setStyle({ radius: 9, color: '#FFFFFF', weight: 3, fillColor: '#1565C0', fillOpacity: 1 });
+        m.bringToFront();
+      } else {
+        m.setIcon(createMilestoneIcon((item && item.badge) || 'km', true));
+        m.setZIndexOffset(1000);
+      }
       if (popupHtml) { m.bindPopup(popupHtml, { className: 'milestone-popup' }); m.openPopup(); }
-      if (centerOnMilestone) map.panTo(m.getLatLng());
       if (typeof refLat === 'number' && typeof refLng === 'number') {
         var ll = m.getLatLng();
         activeDashedLine = L.polyline([[refLat, refLng], [ll.lat, ll.lng]], { color: '#334155', weight: 4, dashArray: '8, 8', opacity: 0.95 }).addTo(map);
@@ -2017,7 +2208,11 @@ export default function StrefaZagrozenia() {
     }
 
     map.on('click', function(e) { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'mapClick', lat: e.latlng.lat, lng: e.latlng.lng })); });
-    map.on('moveend', function() { if (activeOverlayMode !== 'hazardZone') emitBounds(); });
+    map.on('moveend', function() {
+      if (activeOverlayMode === 'aed') redrawAedLayer(false);
+      else if (activeOverlayMode === 'mileage') redrawMilestoneLayer(false);
+      if (activeOverlayMode !== 'hazardZone') emitBounds();
+    });
 
     window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'mapReady' }));
     }

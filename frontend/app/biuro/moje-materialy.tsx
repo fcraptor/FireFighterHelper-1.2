@@ -24,6 +24,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../../src/contexts/ThemeContext';
+import { useKeyboardHeight, useKeyboardScroll } from '../../src/hooks/useKeyboardScroll';
 import { ZoomableImage } from '../../src/components/ZoomableImage';
 import {
   deleteMyMaterial,
@@ -100,6 +101,12 @@ export default function MojeMaterialyScreen() {
   const [draftAttachment, setDraftAttachment] = useState<DraftAttachment | null>(null);
   const [titleError, setTitleError] = useState('');
   const [saving, setSaving] = useState(false);
+
+  const editorKeyboardHeight = useKeyboardHeight(editorVisible);
+  const {
+    scrollViewRef: editorScrollRef,
+    scrollViewProps: editorKeyboardScrollProps,
+  } = useKeyboardScroll({ enabled: editorVisible, clearance: 24, extraBottomPadding: 24 });
 
   const linkColor = isDark ? LINK_BLUE_DARK : LINK_BLUE_LIGHT;
 
@@ -1155,7 +1162,11 @@ export default function MojeMaterialyScreen() {
       >
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.editorOverlay}
+          style={[
+            styles.editorOverlay,
+            Platform.OS === 'android' &&
+              editorKeyboardHeight > 0 && { paddingBottom: editorKeyboardHeight + 8 },
+          ]}
         >
           <Pressable style={StyleSheet.absoluteFill} onPress={closeEditorModal} />
           <Pressable
@@ -1175,9 +1186,11 @@ export default function MojeMaterialyScreen() {
             </View>
 
             <ScrollView
+              ref={editorScrollRef}
               style={styles.editorScroll}
               contentContainerStyle={styles.editorScrollContent}
               keyboardShouldPersistTaps="handled"
+              {...editorKeyboardScrollProps}
             >
               <View style={styles.formGroup}>
                 <Text style={[styles.formLabel, { color: colors.text }]}>Tytuł *</Text>

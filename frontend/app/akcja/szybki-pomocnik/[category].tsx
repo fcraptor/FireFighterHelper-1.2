@@ -28,6 +28,7 @@ import {
   KPP_OFFLINE_PROCEDURES,
 } from '../../../src/data/kppProcedures';
 import { KppProcedureCard } from '../../../src/components/kpp/KppProcedureCard';
+import { useKeyboardScroll } from '../../../src/hooks/useKeyboardScroll';
 
 interface DynamicTab {
   key: string;
@@ -53,6 +54,10 @@ export default function CategoryDetailScreen() {
   const contentScrollRef = useRef<ScrollView>(null);
   const tabLayoutsRef = useRef<Record<number, { x: number; width: number }>>({});
   const tabBarWidthRef = useRef(0);
+  const {
+    keyboardPaddingBottom,
+    scrollViewProps: keyboardScrollProps,
+  } = useKeyboardScroll({ scrollViewRef: contentScrollRef });
   
   // State for fullscreen image modal in KPP
   const [kppModalVisible, setKppModalVisible] = useState(false);
@@ -898,12 +903,14 @@ export default function CategoryDetailScreen() {
             <ScrollView
               ref={contentScrollRef}
               style={styles.scrollView}
-              contentContainerStyle={
+              contentContainerStyle={[
                 currentContent?.type === 'calculator'
                   ? styles.scrollContentFullWidth
-                  : styles.scrollContent
-              }
+                  : styles.scrollContent,
+                keyboardPaddingBottom > 0 && { paddingBottom: keyboardPaddingBottom },
+              ]}
               keyboardShouldPersistTaps="handled"
+              {...keyboardScrollProps}
             >
               {currentTab && (
                 currentContent?.type === 'calculator' ? (

@@ -16,6 +16,17 @@ export const buildChatGptUrl = (vehicleQuery: string): string => {
   return `${CHAT_GPT_BASE_URL}${encodeURIComponent(prompt)}${CHAT_GPT_SUFFIX}`;
 };
 
+export const buildChatGptPhotoPrompt = (): string => (
+  'Rozpoznaj markę, dokładny model, generację i przybliżony rocznik pojazdu z załączonego zdjęcia, ' +
+  'a następnie znajdź i podaj link do karty ratowniczej PDF dla tego pojazdu. ' +
+  'Szukaj na stronach producentów, importerów lub w serwisach z kartami ratowniczymi.'
+);
+
+export const buildChatGptPhotoUrl = (): string => {
+  const prompt = buildChatGptPhotoPrompt();
+  return `${CHAT_GPT_BASE_URL}${encodeURIComponent(prompt)}${CHAT_GPT_SUFFIX}`;
+};
+
 export const buildRescueCodeUrl = (vehicleQuery: string): string => {
   const trimmed = vehicleQuery.trim();
   if (!trimmed || !RESCUE_CODE_SUPPORTS_QUERY_PARAM) {

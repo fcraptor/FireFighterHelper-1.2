@@ -121,6 +121,26 @@ export default function BiuroScreen() {
   };
   const isMojeMaterialyFavorite = isFavorite('biuro-moje-materialy');
 
+  const handleTestSprawnosciFavorite = () => {
+    toggleFavorite({
+      id: 'biuro-test-sprawnosci',
+      type: 'biuro-test-sprawnosci',
+      title: 'Test sprawności fizycznej',
+      route: '/biuro/test-sprawnosci',
+    });
+  };
+  const isTestSprawnosciFavorite = isFavorite('biuro-test-sprawnosci');
+
+  const handleDokumentyFavorite = () => {
+    toggleFavorite({
+      id: 'biuro-dokumenty',
+      type: 'biuro-dokumenty',
+      title: 'Dokumenty dla strażaków',
+      route: '/biuro/dokumenty',
+    });
+  };
+  const isDokumentyFavorite = isFavorite('biuro-dokumenty');
+
   const hasDynamicTestyKpp = Boolean(
     data &&
       Object.entries(data).some(
@@ -296,6 +316,34 @@ export default function BiuroScreen() {
               onFavoritePress: handleMojeMaterialyFavorite,
               tileTestID: 'biuro-moje-materialy-tile',
               favTestID: 'biuro-moje-materialy-favorite-btn',
+            })}
+
+            {/* Stały kafel: Test sprawności fizycznej */}
+            {renderHorizontalTile({
+              tileKey: 'static-test-sprawnosci',
+              title: 'Test sprawności fizycznej',
+              description: 'Kalkulator punktów PSP (Dz. U. 2018 poz. 673) i historia wyników',
+              iconName: 'fitness',
+              iconColor: '#E65100',
+              isFav: isTestSprawnosciFavorite,
+              onPress: () => router.push('/biuro/test-sprawnosci' as any),
+              onFavoritePress: handleTestSprawnosciFavorite,
+              tileTestID: 'biuro-test-sprawnosci-tile',
+              favTestID: 'biuro-test-sprawnosci-favorite-btn',
+            })}
+
+            {/* Stały kafel: Dokumenty dla strażaków */}
+            {renderHorizontalTile({
+              tileKey: 'static-dokumenty',
+              title: 'Dokumenty dla strażaków',
+              description: 'Wzory dokumentów, karty ewidencji i pliki do pobrania',
+              iconName: 'documents',
+              iconColor: '#5C6BC0',
+              isFav: isDokumentyFavorite,
+              onPress: () => router.push('/biuro/dokumenty' as any),
+              onFavoritePress: handleDokumentyFavorite,
+              tileTestID: 'biuro-dokumenty-tile',
+              favTestID: 'biuro-dokumenty-favorite-btn',
             })}
 
             {!hasDynamicTestyWiedzyPsp

@@ -44,90 +44,124 @@ export type MapOverlayKind = 'aed' | 'milestones';
 
 export interface VoivodeshipEntry {
   slug: string;
+  isoCode: string;
   displayName: string;
+  center: { lat: number; lng: number };
   aliases: string[];
 }
 
 export const POLISH_VOIVODESHIPS: readonly VoivodeshipEntry[] = [
   {
     slug: 'dolnoslaskie',
+    isoCode: 'PL-02',
     displayName: 'Województwo dolnośląskie',
-    aliases: ['dolnoslaskie', 'lower silesian', 'lower silesia'],
+    center: { lat: 51.1, lng: 16.4 },
+    aliases: ['dolnoslaskie', 'lower silesian', 'lower silesia', 'pl-02', 'pl-ds'],
   },
   {
     slug: 'kujawsko-pomorskie',
+    isoCode: 'PL-04',
     displayName: 'Województwo kujawsko-pomorskie',
-    aliases: ['kujawsko-pomorskie', 'kuyavian-pomeranian', 'kuyavian pomeranian'],
+    center: { lat: 53.05, lng: 18.45 },
+    aliases: ['kujawsko-pomorskie', 'kuyavian-pomeranian', 'kuyavian pomeranian', 'pl-04', 'pl-kp'],
   },
   {
     slug: 'lubelskie',
+    isoCode: 'PL-06',
     displayName: 'Województwo lubelskie',
-    aliases: ['lubelskie', 'lublin'],
+    center: { lat: 51.25, lng: 22.9 },
+    aliases: ['lubelskie', 'lublin', 'pl-06', 'pl-lu'],
   },
   {
     slug: 'lubuskie',
+    isoCode: 'PL-08',
     displayName: 'Województwo lubuskie',
-    aliases: ['lubuskie', 'lubusz'],
+    center: { lat: 52.2, lng: 15.3 },
+    aliases: ['lubuskie', 'lubusz', 'pl-08', 'pl-lb'],
   },
   {
     slug: 'lodzkie',
+    isoCode: 'PL-10',
     displayName: 'Województwo łódzkie',
-    aliases: ['lodzkie', 'lodz'],
+    center: { lat: 51.6, lng: 19.45 },
+    aliases: ['lodzkie', 'lodz', 'pl-10', 'pl-ld'],
   },
   {
     slug: 'malopolskie',
+    isoCode: 'PL-12',
     displayName: 'Województwo małopolskie',
-    aliases: ['malopolskie', 'lesser poland'],
+    center: { lat: 49.85, lng: 20.25 },
+    aliases: ['malopolskie', 'lesser poland', 'pl-12', 'pl-ma'],
   },
   {
     slug: 'mazowieckie',
+    isoCode: 'PL-14',
     displayName: 'Województwo mazowieckie',
-    aliases: ['mazowieckie', 'masovian', 'masovia'],
+    center: { lat: 52.25, lng: 21.0 },
+    aliases: ['mazowieckie', 'masovian', 'masovia', 'pl-14', 'pl-mz'],
   },
   {
     slug: 'opolskie',
+    isoCode: 'PL-16',
     displayName: 'Województwo opolskie',
-    aliases: ['opolskie', 'opole'],
+    center: { lat: 50.65, lng: 17.9 },
+    aliases: ['opolskie', 'opole', 'pl-16', 'pl-op'],
   },
   {
     slug: 'podkarpackie',
+    isoCode: 'PL-18',
     displayName: 'Województwo podkarpackie',
-    aliases: ['podkarpackie', 'subcarpathian'],
+    center: { lat: 49.95, lng: 22.15 },
+    aliases: ['podkarpackie', 'subcarpathian', 'pl-18', 'pl-pk'],
   },
   {
     slug: 'podlaskie',
+    isoCode: 'PL-20',
     displayName: 'Województwo podlaskie',
-    aliases: ['podlaskie', 'podlaskie voivodeship'],
+    center: { lat: 53.25, lng: 23.0 },
+    aliases: ['podlaskie', 'podlaskie voivodeship', 'pl-20', 'pl-pd'],
   },
   {
     slug: 'pomorskie',
+    isoCode: 'PL-22',
     displayName: 'Województwo pomorskie',
-    aliases: ['pomorskie', 'pomeranian'],
+    center: { lat: 54.15, lng: 18.1 },
+    aliases: ['pomorskie', 'pomeranian', 'pl-22', 'pl-pm'],
   },
   {
     slug: 'slaskie',
+    isoCode: 'PL-24',
     displayName: 'Województwo śląskie',
-    aliases: ['slaskie', 'silesian', 'silesia'],
+    center: { lat: 50.3, lng: 19.0 },
+    aliases: ['slaskie', 'silesian', 'silesia', 'pl-24', 'pl-sl'],
   },
   {
     slug: 'swietokrzyskie',
+    isoCode: 'PL-26',
     displayName: 'Województwo świętokrzyskie',
-    aliases: ['swietokrzyskie', 'holy cross'],
+    center: { lat: 50.75, lng: 20.65 },
+    aliases: ['swietokrzyskie', 'holy cross', 'pl-26', 'pl-sk'],
   },
   {
     slug: 'warminsko-mazurskie',
+    isoCode: 'PL-28',
     displayName: 'Województwo warmińsko-mazurskie',
-    aliases: ['warminsko-mazurskie', 'warmian-masurian', 'warmian masurian'],
+    center: { lat: 53.85, lng: 20.85 },
+    aliases: ['warminsko-mazurskie', 'warmian-masurian', 'warmian masurian', 'pl-28', 'pl-wn'],
   },
   {
     slug: 'wielkopolskie',
+    isoCode: 'PL-30',
     displayName: 'Województwo wielkopolskie',
-    aliases: ['wielkopolskie', 'greater poland'],
+    center: { lat: 52.35, lng: 17.25 },
+    aliases: ['wielkopolskie', 'greater poland', 'pl-30', 'pl-wp'],
   },
   {
     slug: 'zachodniopomorskie',
+    isoCode: 'PL-32',
     displayName: 'Województwo zachodniopomorskie',
-    aliases: ['zachodniopomorskie', 'west pomeranian'],
+    center: { lat: 53.6, lng: 15.55 },
+    aliases: ['zachodniopomorskie', 'west pomeranian', 'pl-32', 'pl-zp'],
   },
 ];
 
@@ -170,6 +204,27 @@ export const findVoivodeshipEntry = (rawName: string): VoivodeshipEntry | null =
     }
   }
   return null;
+};
+
+/**
+ * Awaryjne rozpoznanie województwa w Polsce po współrzędnych GPS,
+ * gdyby zarówno geokoder systemowy, jak i Nominatim były chwilowo niedostępne.
+ */
+export const guessVoivodeshipByCoords = (lat: number, lng: number): VoivodeshipEntry | null => {
+  if (lat < 48.9 || lat > 55.0 || lng < 14.0 || lng > 24.3) {
+    return null;
+  }
+  let best = POLISH_VOIVODESHIPS[0];
+  let bestDist = calculateDistanceMeters({ lat, lng }, best.center);
+  for (let i = 1; i < POLISH_VOIVODESHIPS.length; i += 1) {
+    const cand = POLISH_VOIVODESHIPS[i];
+    const dist = calculateDistanceMeters({ lat, lng }, cand.center);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = cand;
+    }
+  }
+  return best;
 };
 
 export const getVoivodeshipOverlayFileName = (kind: MapOverlayKind, slug: string): string =>

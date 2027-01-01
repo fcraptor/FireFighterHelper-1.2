@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useKeyboardHeight } from '../../hooks/useKeyboardScroll';
 import {
   createKdrTemplate,
   deleteKdrTemplate,
@@ -41,6 +42,7 @@ export const KdrTemplatesModal: React.FC<KdrTemplatesModalProps> = ({
   const [templates, setTemplates] = useState<KdrDescriptionTemplate[]>([INITIAL_GENERAL_TEMPLATE]);
   const [mode, setMode] = useState<ModalViewMode>('list');
   const [selectedTemplate, setSelectedTemplate] = useState<KdrDescriptionTemplate | null>(null);
+  const keyboardHeight = useKeyboardHeight(visible);
 
   // Editor state (create / edit)
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -172,7 +174,11 @@ export const KdrTemplatesModal: React.FC<KdrTemplatesModalProps> = ({
     >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.backdrop}
+        style={[
+          styles.backdrop,
+          Platform.OS === 'android' &&
+            keyboardHeight > 0 && { paddingBottom: keyboardHeight + 8 },
+        ]}
       >
         <Pressable style={StyleSheet.absoluteFill} onPress={handleRequestClose} />
         <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>

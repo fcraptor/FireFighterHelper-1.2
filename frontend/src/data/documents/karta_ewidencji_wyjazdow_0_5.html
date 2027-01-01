@@ -1,0 +1,2464 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Karta Ewidencji Wyjazdów 0,5% (PSP)</title>
+<style>
+  :root {
+    --navy: #1E3A5F;
+    --slate: #334E68;
+    --bg: #F1F5F9;
+    --card: #FFFFFF;
+    --border: #CBD5E1;
+    --input-bg: #E8F1FF;
+    --input-border: #93C5FD;
+    --input-text: #0F4C81;
+    --ok-bg: #E6F4EA;
+    --ok-text: #166534;
+    --warn-bg: #FEF3C7;
+    --warn-text: #92400E;
+    --err-bg: #FEE2E2;
+    --err-text: #B91C1C;
+    --text: #1E293B;
+    --muted: #64748B;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: Calibri, "Segoe UI", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.4;
+  }
+
+  /* Top Navigation Bar */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: var(--navy);
+    color: #fff;
+    padding: 10px 20px 0 20px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.15);
+  }
+
+  .topbar-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+
+  .app-title {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+  }
+
+  .topbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .status-pill {
+    font-size: 13px;
+    font-weight: 600;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.16);
+    color: #fff;
+  }
+  .status-pill.ok { background: #16A34A; }
+  .status-pill.warn { background: #D97706; }
+  .status-pill.empty { background: rgba(255,255,255,0.2); }
+
+  .tabs {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+  }
+
+  .tab-btn {
+    border: none;
+    background: rgba(255,255,255,0.12);
+    color: #E2E8F0;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 9px 18px;
+    border-radius: 8px 8px 0 0;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+    white-space: nowrap;
+  }
+  .tab-btn:hover { background: rgba(255,255,255,0.22); color: #fff; }
+  .tab-btn.active {
+    background: var(--bg);
+    color: var(--navy);
+  }
+
+  .btn {
+    border: none;
+    border-radius: 6px;
+    padding: 7px 14px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: opacity 0.15s, transform 0.05s;
+  }
+  .btn:hover { opacity: 0.92; }
+  .btn:active { transform: translateY(1px); }
+  .btn-primary { background: #2563EB; color: #fff; }
+  .btn-green { background: #15803D; color: #fff; }
+  .btn-light { background: #E2E8F0; color: var(--text); }
+  .btn-danger { background: #DC2626; color: #fff; }
+  .btn-amber { background: #D97706; color: #fff; }
+  .btn-outline { background: transparent; border: 1px solid rgba(255,255,255,0.45); color: #fff; }
+  .btn-xs { padding: 3px 9px; font-size: 12px; }
+
+
+  /* Subtle brand notice above section 1 */
+  .brand-notice {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: linear-gradient(90deg, #F8FAFC 0%, #EFF6FF 50%, #F8FAFC 100%);
+    border: 1px solid #DBEAFE;
+    border-left: 4px solid var(--navy);
+    border-radius: 8px;
+    padding: 9px 16px;
+    margin-bottom: 16px;
+    color: var(--navy);
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.25px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  }
+  .brand-notice .brand-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #2563EB;
+    flex-shrink: 0;
+  }
+
+  /* Legal note list */
+  .legal-list {
+    margin: 0;
+    padding-left: 20px;
+    font-size: 13.5px;
+    color: var(--text);
+  }
+  .legal-list li {
+    margin-bottom: 7px;
+    line-height: 1.45;
+  }
+  .legal-list li:last-child {
+    margin-bottom: 0;
+  }
+  .legal-list strong {
+    color: var(--navy);
+  }
+
+  /* Main content wrapper */
+  .container {
+    max-width: 1120px;
+    margin: 20px auto 40px auto;
+    padding: 0 16px;
+  }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* Panel Cards */
+  .panel-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
+  }
+
+  .sec-header {
+    background: var(--navy);
+    color: #fff;
+    padding: 9px 16px;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .sec-header.slate { background: var(--slate); }
+
+  .sec-body { padding: 15px 16px; }
+
+  /* Quick Drop / Paste Zone on Panel 1 */
+  .import-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  @media (max-width: 780px) {
+    .import-grid { grid-template-columns: 1fr; }
+  }
+
+  .drop-zone {
+    border: 2px dashed var(--input-border);
+    border-radius: 8px;
+    background: #F8FAFC;
+    padding: 18px 14px;
+    text-align: center;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 112px;
+  }
+  .drop-zone:hover, .drop-zone.dragover {
+    background: var(--input-bg);
+    border-color: #2563EB;
+  }
+  .drop-title {
+    font-weight: 700;
+    font-size: 14.5px;
+    color: var(--navy);
+  }
+  .drop-sub {
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+
+  .quick-paste {
+    width: 100%;
+    min-height: 112px;
+    padding: 10px 12px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+    border: 2px dashed var(--input-border);
+    border-radius: 8px;
+    background: #F8FAFC;
+    color: var(--text);
+    resize: vertical;
+  }
+  .quick-paste:focus {
+    outline: none;
+    border-color: #2563EB;
+    background: #fff;
+  }
+
+  .import-feedback {
+    display: none;
+    margin-top: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 13.5px;
+    font-weight: 600;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .import-feedback.ok {
+    display: flex;
+    background: var(--ok-bg);
+    color: var(--ok-text);
+    border: 1px solid #BBF7D0;
+  }
+  .import-feedback.warn {
+    display: flex;
+    background: var(--warn-bg);
+    color: var(--warn-text);
+    border: 1px solid #FDE68A;
+  }
+  .import-feedback.err {
+    display: flex;
+    background: var(--err-bg);
+    color: var(--err-text);
+    border: 1px solid #FECACA;
+  }
+
+  .form-grid {
+    display: grid;
+    grid-template-columns: 220px 260px 1fr;
+    gap: 10px 14px;
+    align-items: center;
+  }
+  @media (max-width: 760px) {
+    .form-grid { grid-template-columns: 1fr; }
+  }
+
+  .form-label {
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--text);
+  }
+
+  .form-input {
+    width: 100%;
+    padding: 8px 11px;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--input-text);
+    background: var(--input-bg);
+    border: 1px solid var(--input-border);
+    border-radius: 6px;
+  }
+  .form-input:focus {
+    outline: 2px solid #3B82F6;
+    background: #fff;
+  }
+
+  .form-hint {
+    font-size: 13px;
+    color: var(--muted);
+    font-style: italic;
+  }
+
+  .date-error {
+    display: none;
+    margin-top: 10px;
+    padding: 8px 12px;
+    border-radius: 6px;
+    background: var(--err-bg);
+    color: var(--err-text);
+    font-weight: 600;
+    font-size: 13px;
+  }
+
+  .date-suggest {
+    display: none;
+    margin-top: 10px;
+    padding: 8px 12px;
+    border-radius: 6px;
+    background: var(--warn-bg);
+    color: var(--warn-text);
+    font-size: 13px;
+    font-weight: 600;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  /* Instructions */
+  .step-box {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 14px;
+    margin-bottom: 8px;
+    background: #F8FAFC;
+    font-size: 14px;
+  }
+  .step-box.highlight-step {
+    background: #F0F7FF;
+    border-color: var(--input-border);
+  }
+  .step-label {
+    font-weight: 700;
+    color: var(--navy);
+    margin-right: 6px;
+  }
+  .krok1-textarea {
+    display: none;
+    width: 100%;
+    margin-top: 8px;
+    padding: 8px 10px;
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--input-text);
+    background: #FFFFFF;
+    border: 1px solid var(--input-border);
+    border-radius: 6px;
+    resize: vertical;
+    min-height: 64px;
+  }
+
+  .save-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+
+  /* Baza_SWD tab */
+  .paste-area {
+    width: 100%;
+    min-height: 140px;
+    padding: 12px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+    border: 2px dashed var(--input-border);
+    border-radius: 8px;
+    background: #F8FAFC;
+    color: var(--text);
+    resize: vertical;
+  }
+  .paste-area:focus {
+    outline: none;
+    border-color: #2563EB;
+    background: #fff;
+  }
+
+  .baza-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+    margin: 12px 0;
+  }
+
+  .preview-wrap {
+    max-height: 380px;
+    overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+
+  table.preview-tbl {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+  }
+  table.preview-tbl th {
+    position: sticky;
+    top: 0;
+    background: var(--slate);
+    color: #fff;
+    padding: 6px 8px;
+    text-align: left;
+    white-space: nowrap;
+  }
+  table.preview-tbl td {
+    border-bottom: 1px solid #E2E8F0;
+    padding: 5px 8px;
+    white-space: nowrap;
+  }
+  table.preview-tbl tr.ok-row { background: #F0FDF4; }
+  table.preview-tbl tr.dup-row { background: #FEFCE8; color: #854D0E; }
+  table.preview-tbl tr.skip-row { color: #94A3B8; }
+
+  /* Karta_do_druku Toolbar */
+  .karta-toolbar {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 16px;
+    margin-bottom: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .edit-tip {
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  /* =====================================================================
+     OFFICIAL PSP PRINTABLE CARD (A4 LANDSCAPE - EXACTLY 2 PAGES)
+     ===================================================================== */
+  .print-pages {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 22px;
+  }
+
+  .karta-page {
+    width: 281mm;
+    background: #FFFFFF;
+    color: #000000;
+    padding: 6mm 8mm 5mm 8mm;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.14);
+    border: 1px solid #CBD5E1;
+    position: relative;
+    font-family: Calibri, Arial, sans-serif;
+  }
+
+  .karta-top-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-bottom: 1px;
+  }
+
+  .pieczatka {
+    width: 64mm;
+    border-bottom: 1px dotted #000;
+    height: 6.5mm;
+  }
+  .pieczatka-lbl {
+    width: 64mm;
+    text-align: center;
+    font-size: 7.5pt;
+    margin-top: 1px;
+  }
+
+  .page-num {
+    font-size: 8pt;
+    color: #000;
+    align-self: flex-start;
+  }
+
+  .karta-title {
+    text-align: center;
+    font-size: 11pt;
+    font-weight: 700;
+    line-height: 1.18;
+    margin: 2px 8mm 1px 8mm;
+  }
+
+  .karta-period {
+    text-align: center;
+    font-size: 10pt;
+    font-weight: 700;
+    margin-bottom: 2px;
+  }
+
+  .karta-person-row {
+    display: flex;
+    justify-content: center;
+    align-items: baseline;
+    gap: 6px;
+    font-size: 10pt;
+    font-weight: 700;
+    margin-top: 1px;
+  }
+  .karta-person-line {
+    min-width: 145mm;
+    text-align: center;
+    border-bottom: 1px dotted #000;
+    padding: 0 8px 1px 8px;
+  }
+  .karta-person-sub {
+    text-align: center;
+    font-size: 7.5pt;
+    margin-bottom: 4px;
+  }
+
+  table.karta-tbl {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 9.5pt;
+  }
+
+  table.karta-tbl th,
+  table.karta-tbl td {
+    border: 1px solid #000;
+    padding: 1.5px 3px;
+    text-align: center;
+    vertical-align: middle;
+  }
+
+  table.karta-tbl th {
+    font-size: 8.3pt;
+    line-height: 1.1;
+    font-weight: 700;
+  }
+
+  table.karta-tbl th.th-normal {
+    font-weight: 400;
+    font-size: 7.6pt;
+    line-height: 1.08;
+  }
+
+  table.karta-tbl tr.col-nums td {
+    font-weight: 700;
+    font-size: 8.5pt;
+    height: 14px;
+    padding: 1px 2px;
+    background: #F8FAFC;
+  }
+
+  table.karta-tbl tbody tr.data-row td {
+    height: 21px;
+    font-size: 9.8pt;
+    line-height: 1.1;
+  }
+
+  table.karta-tbl tbody tr.data-row td.col-x {
+    font-weight: 700;
+    font-size: 10pt;
+  }
+
+  col.c1 { width: 4.5%; }
+  col.c2 { width: 10.5%; }
+  col.c3 { width: 14%; }
+  col.c4 { width: 9.5%; }
+  col.c5 { width: 10.5%; }
+  col.c6 { width: 12.5%; }
+  col.c7 { width: 17.5%; }
+  col.c8 { width: 21%; }
+
+  [contenteditable="true"]:hover {
+    background: #EFF6FF !important;
+    outline: 1px dashed #60A5FA;
+  }
+  [contenteditable="true"]:focus {
+    background: #DBEAFE !important;
+    outline: 2px solid #2563EB;
+  }
+
+  .karta-footer {
+    margin-top: 6px;
+    display: grid;
+    grid-template-columns: 18% 22% 30% 30%;
+    gap: 0 8px;
+    font-size: 8.8pt;
+    align-items: end;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .foot-val {
+    text-align: center;
+    min-height: 15px;
+    border-bottom: 1px dotted #000;
+  }
+  .foot-plain {
+    text-align: left;
+    min-height: 15px;
+  }
+  .foot-sign-title {
+    text-align: left;
+    padding-left: 4px;
+    min-height: 15px;
+    border-bottom: 1px dotted #000;
+  }
+  .foot-sub {
+    text-align: center;
+    font-size: 7.2pt;
+    line-height: 1.1;
+    padding-top: 2px;
+  }
+
+  .karta-notes {
+    margin-top: 4px;
+    font-size: 7.8pt;
+    line-height: 1.15;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .karta-notes .notes-title {
+    font-weight: 700;
+  }
+
+  /* =====================================================================
+     PRINT STYLES (Ctrl+P -> Guaranteed EXACT 2 pages A4 Landscape)
+     ===================================================================== */
+  @page {
+    size: A4 landscape;
+    margin: 6mm 8mm;
+  }
+
+  @media print {
+    html, body {
+      background: #FFFFFF !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .no-print,
+    .topbar,
+    .karta-toolbar,
+    #tab-panel,
+    #tab-baza {
+      display: none !important;
+    }
+    .container {
+      max-width: none !important;
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+    #tab-karta {
+      display: block !important;
+    }
+    .print-pages {
+      display: block !important;
+      gap: 0 !important;
+    }
+    .karta-page {
+      width: 100% !important;
+      max-height: 192mm !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      border: none !important;
+      box-shadow: none !important;
+      overflow: hidden !important;
+      page-break-inside: avoid;
+      break-inside: avoid;
+      page-break-after: always;
+      break-after: page;
+    }
+    .karta-page:last-child {
+      page-break-after: auto;
+      break-after: auto;
+    }
+    table.karta-tbl tr.col-nums td {
+      background: transparent !important;
+    }
+    [contenteditable="true"]:hover,
+    [contenteditable="true"]:focus {
+      background: transparent !important;
+      outline: none !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar no-print">
+  <div class="topbar-head">
+    <div class="app-title">Karta Ewidencji Wyjazdów 0,5% — PSP</div>
+    <div class="topbar-actions">
+      <span id="statusPill" class="status-pill empty">Brak wczytanych danych SWD</span>
+      <button class="btn btn-green" onclick="printCard()">Drukuj / Zapisz PDF (Ctrl+P)</button>
+      <button class="btn btn-outline" onclick="exportHtml(false)" title="Zapisuje plik .html razem z bieżącymi danymi">Zapisz kopię .html</button>
+    </div>
+  </div>
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="tab-panel" onclick="switchTab('tab-panel', this)">1. Panel_Sterowania</button>
+    <button class="tab-btn" data-tab="tab-baza" onclick="switchTab('tab-baza', this)">2. Baza_SWD</button>
+    <button class="tab-btn" data-tab="tab-karta" onclick="switchTab('tab-karta', this)">3. Karta_do_druku</button>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- ===================== TAB 1: PANEL STEROWANIA ===================== -->
+  <div id="tab-panel" class="tab-panel active">
+
+    <div class="brand-notice">
+      <span class="brand-dot"></span>
+      <span>Karta utworzona dla aplikacji <strong>FireFighter Helper</strong></span>
+    </div>
+
+    <div class="panel-card">
+      <div class="sec-header">1. WCZYTAJ PLIK Z SWD (.XLS / .XLSX / .CSV) LUB WKLEJ RAPORT</div>
+      <div class="sec-body">
+        <div class="import-grid">
+          <div id="dropZone" class="drop-zone" onclick="document.getElementById('fileInputMain').click()">
+            <div class="drop-title">Kliknij lub przeciągnij plik raportu z SWD PSP</div>
+            <div class="drop-sub">Obsługiwane formaty: <strong>.xls</strong> (Excel 97–2003 / HTML / XML), <strong>.xlsx</strong>, <strong>.csv</strong>, <strong>.tsv</strong>, <strong>.txt</strong></div>
+            <span class="btn btn-primary" style="margin-top:4px;">Wybierz plik .xls / .xlsx / .csv</span>
+            <input type="file" id="fileInputMain" accept=".xls,.xlsx,.csv,.tsv,.txt" style="display:none;" onchange="handleFileInput(this)">
+          </div>
+          <div>
+            <textarea id="quickPasteBox" class="quick-paste" placeholder="...LUB kliknij tutaj i wklej skopiowaną tabelę z SWD / Excela (Ctrl+V)"></textarea>
+          </div>
+        </div>
+        <div id="importFeedback" class="import-feedback"></div>
+      </div>
+    </div>
+
+    <div class="panel-card">
+      <div class="sec-header">2. ZAKRES DAT, STANOWISKO I MIEJSCOWOŚĆ</div>
+      <div class="sec-body">
+        <div class="form-grid">
+          <label class="form-label" for="inpDateFrom">Data początkowa (od)</label>
+          <input type="date" id="inpDateFrom" class="form-input">
+          <div class="form-hint">Początek okresu rozliczeniowego (wyznacza rok w nagłówku karty)</div>
+
+          <label class="form-label" for="inpDateTo">Data końcowa (do)</label>
+          <input type="date" id="inpDateTo" class="form-input">
+          <div class="form-hint">Koniec okresu rozliczeniowego</div>
+
+          <label class="form-label" for="inpStanowisko">Stanowisko</label>
+          <input type="text" id="inpStanowisko" class="form-input" placeholder="np. starszy ratownik - kierowca">
+          <div class="form-hint">Drukowane w nagłówku karty (stopień, imię i nazwisko pobierają się z SWD)</div>
+
+          <label class="form-label" for="inpMiejscowosc">Miejscowość</label>
+          <input type="text" id="inpMiejscowosc" class="form-input" placeholder="Wpisz miejscowość">
+          <div class="form-hint">Drukowana w stopce obu stron karty</div>
+        </div>
+        <div id="dateError" class="date-error">Uwaga: Data końcowa jest wcześniejsza niż data początkowa!</div>
+        <div id="dateSuggest" class="date-suggest"></div>
+      </div>
+    </div>
+
+    <div class="panel-card">
+      <div class="sec-header slate">
+        <span>3. INSTRUKCJA OBSŁUGI (4 KROKI)</span>
+        <button id="btnToggleKrok1" class="btn btn-outline btn-xs" onclick="toggleKrok1Edit()">Edytuj KROK 1</button>
+      </div>
+      <div class="sec-body">
+        <div class="step-box highlight-step">
+          <span class="step-label">KROK 1:</span>
+          <span id="krok1Display"></span>
+          <textarea id="inpKrok1" class="krok1-textarea"></textarea>
+        </div>
+        <div class="step-box">
+          <span class="step-label">KROK 2:</span>
+          W sekcji 1 powyżej wczytaj zapisany plik <strong>.csv / .xls / .xlsx</strong> (klikając lub przeciągając go na ramkę), albo wklej skopiowaną tabelę (<code>Ctrl+A</code>, <code>Ctrl+C</code>, <code>Ctrl+V</code>) — możesz to zrobić również w zakładce <strong>„2. Baza_SWD”</strong>.
+        </div>
+        <div class="step-box">
+          <span class="step-label">KROK 3:</span>
+          W sekcji 2 wybierz zakres dat (od–do; <strong>data początkowa</strong> wyznacza rok w nagłówku karty) oraz wpisz Stanowisko i Miejscowość. Stopień, imię, nazwisko oraz zwrot Pan/Pani uzupełniają się automatycznie z danych SWD.
+        </div>
+        <div class="step-box">
+          <span class="step-label">KROK 4:</span>
+          Przejdź do zakładki <strong>„3. Karta_do_druku”</strong> i kliknij <em>Drukuj / Zapisz PDF</em> (lub <code>Ctrl+P</code>). Karta wypełnia się automatycznie (do 30 pierwszych zaliczonych dni w dobie służbowej 7:30–7:30) i drukuje dokładnie na <strong>2 stronach A4 w poziomie</strong>.
+        </div>
+
+        <div class="save-bar" id="templateSaveBar" style="display:none;">
+          <button class="btn btn-primary" onclick="exportHtml(true)">Zapisz czysty szablon .html ze zmienionym KROKIEM 1</button>
+          <span class="form-hint">Pobiera zaktualizowany czysty plik .html gotowy do udostępnienia.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-card">
+      <div class="sec-header slate">4. NOTA PRAWNA</div>
+      <div class="sec-body">
+        <ol class="legal-list">
+          <li><strong>Podstawa podwyższenia o 0,5% (ustawa):</strong> art. 15 ust. 2 pkt 3 i ust. 6 ustawy zaopatrzeniowej z 18 lutego 1994 r. (tekst jednolity) przyznaje wzrost emerytury o 0,5% za każdy rok służby w warunkach zagrażających życiu lub zdrowiu.</li>
+          <li><strong>Szczegółowe warunki (rozporządzenie RM):</strong> § 4 rozporządzenia RM z 4 maja 2005 r. (t.j. ISAP – Dz.U. 2020 poz. 1611) rozdziela próg 30 dni (pkt 2) oraz bezpośredni udział w działaniach ratowniczych (pkt 3). Akt nie narzuca wzoru arkusza, więc zestawienie ma charakter pomocniczy dla kadr.</li>
+          <li><strong>Ogólny czas służby w PSP (ustawa):</strong> art. 35 ustawy o PSP z 24 sierpnia 1991 r. wyznacza ramy czasu służby funkcjonariuszy, omówione na stronie CAK – czas służby.</li>
+          <li><strong>Obowiązek prowadzenia kart ewidencji (rozporządzenie MSWiA):</strong> § 16 rozporządzenia MSWiA z 29 grudnia 2005 r. (t.j. ISAP – Dz.U. 2023 poz. 451) nakazuje prowadzić listy obecności oraz imienne karty ewidencji dla każdego strażaka i udostępniać je na jego żądanie.</li>
+          <li><strong>Nowelizacja od 1 lipca 2025 r.:</strong> rozporządzenie MSWiA z 21 maja 2025 r. (Dziennik Ustaw – poz. 679) uzupełniło § 16 m.in. o zapisy ust. 6 i 7 dotyczące rozliczania delegacji oraz zajęć szkoleniowych.</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== TAB 2: BAZA SWD ===================== -->
+  <div id="tab-baza" class="tab-panel">
+    <div class="panel-card">
+      <div class="sec-header">DANE Z SYSTEMU SWD PSP (PODGLĄD I WKLEJANIE)</div>
+      <div class="sec-body">
+        <div class="form-hint" style="margin-bottom:8px;">
+          Możesz tu wczytać plik <strong>.xls / .xlsx / .csv / .tsv / .txt</strong> albo wkleić tabelę z SWD / Excela (<code>Ctrl+V</code>). Poniżej widoczna jest szczegółowa tabela weryfikacji każdego wyjazdu.
+        </div>
+        <textarea id="pasteBox" class="paste-area" placeholder="Kliknij tutaj i naciśnij Ctrl+V, aby wkleić dane z SWD PSP..."></textarea>
+
+        <div class="baza-toolbar">
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <label class="btn btn-primary" style="cursor:pointer;">
+              Wczytaj plik .xls / .xlsx / .csv / .txt
+              <input type="file" id="fileInputTab2" accept=".xls,.xlsx,.csv,.tsv,.txt" style="display:none;" onchange="handleFileInput(this)">
+            </label>
+            <button class="btn btn-danger" onclick="clearSwd()">Wyczyść dane SWD</button>
+          </div>
+          <div id="bazaSummary" style="font-size:13.5px; font-weight:700; color:var(--navy);"></div>
+        </div>
+
+        <div class="preview-wrap">
+          <table class="preview-tbl">
+            <thead>
+              <tr>
+                <th>Lp. karty</th>
+                <th>Status</th>
+                <th>Nr meldunku</th>
+                <th>Rodzaj</th>
+                <th>Czas od / rozpoczęcia</th>
+                <th>Doba 7:30–7:30</th>
+                <th>Zaliczono 0,5%</th>
+                <th>Funkcja (SWD)</th>
+                <th>Kolumna X</th>
+              </tr>
+            </thead>
+            <tbody id="previewBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== TAB 3: KARTA DO DRUKU ===================== -->
+  <div id="tab-karta" class="tab-panel">
+    <div class="karta-toolbar no-print">
+      <div class="edit-tip">
+        <strong>Podgląd wydruku (dokładnie 2 strony A4 w poziomie).</strong> Możesz kliknąć dowolne pole na karcie, aby ręcznie je poprawić przed wydrukiem. W oknie drukowania zalecane: <em>Skala 100%</em>, <em>Nagłówki i stopki: wyłączone</em>.
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn btn-light" onclick="recalculateAll()">Przelicz ponownie z Baza_SWD</button>
+        <button class="btn btn-green" onclick="printCard()">Drukuj / Zapisz PDF (Ctrl+P)</button>
+      </div>
+    </div>
+
+    <div class="print-pages" id="printPages"></div>
+  </div>
+
+</div>
+
+<script id="embeddedConfig" type="application/json">{"dateFrom": "2026-01-01", "dateTo": "2026-12-31", "stanowisko": "", "miejscowosc": "", "krok1": "Skąd pobrać dane: Poproś dyspozytora SK o wygenerowanie pliku. JAK: Uruchom SWD > kliknij Zestawienia i raporty > kliknij Uruchom Program Zestawienia ST > kliknij Zestawienia i raporty > wybierz Tabela 13 Zestawienie udziału strażaków w zdarzeniach > wybierz zakres dat > zaznacz JRG > wpisz w polu NAZWA swoje dane > kliknij zieloną strzałkę > kliknij ikonę zapisu\\dyskietki > wybierz CSV > wybierz kolumny i wiersze Wszystkie > wybierz miejsce zapisu i nazwę pliku (nie zmieniaj rozszerzenia!) > kliknij Dalej > Eksportuj > Zamknij.", "rawTsv": ""}</script>
+
+<script>
+// =========================================================================
+// STATE & INITIALIZATION
+// =========================================================================
+let state = {
+  dateFrom: "2026-01-01",
+  dateTo: "2026-12-31",
+  stanowisko: "",
+  miejscowosc: "",
+  krok1: "",
+  rows: [],
+  loadedFileName: "",
+  loadedSheetName: ""
+};
+
+function loadInitialState() {
+  const embedded = JSON.parse(document.getElementById("embeddedConfig").textContent);
+  state.dateFrom = embedded.dateFrom || "2026-01-01";
+  state.dateTo = embedded.dateTo || "2026-12-31";
+  state.stanowisko = embedded.stanowisko || "";
+  state.miejscowosc = embedded.miejscowosc || "";
+  state.krok1 = embedded.krok1 || "";
+
+  document.getElementById("inpDateFrom").value = state.dateFrom;
+  document.getElementById("inpDateTo").value = state.dateTo;
+  document.getElementById("inpStanowisko").value = state.stanowisko;
+  document.getElementById("inpMiejscowosc").value = state.miejscowosc;
+  document.getElementById("inpKrok1").value = state.krok1;
+  document.getElementById("krok1Display").textContent = state.krok1;
+
+  if (embedded.rawTsv) {
+    syncTextareas(embedded.rawTsv);
+    state.rows = parseDelimited(embedded.rawTsv, "\t");
+  } else {
+    syncTextareas("");
+    state.rows = [];
+  }
+  recalculateAll();
+}
+
+function toggleKrok1Edit() {
+  const ta = document.getElementById("inpKrok1");
+  const bar = document.getElementById("templateSaveBar");
+  const btn = document.getElementById("btnToggleKrok1");
+  const isOpen = ta.style.display === "block";
+  ta.style.display = isOpen ? "none" : "block";
+  bar.style.display = isOpen ? "none" : "flex";
+  btn.textContent = isOpen ? "Edytuj KROK 1" : "Zakończ edycję";
+  if (!isOpen) ta.focus();
+}
+
+function syncTextareas(val) {
+  document.getElementById("pasteBox").value = val;
+  const qp = document.getElementById("quickPasteBox");
+  if (val.length > 0) {
+    const lineCount = val.split(/\r?\n/).length;
+    qp.value = val.length > 8000 ? `[Wczytano dane SWD: ${lineCount} wierszy — pełny podgląd w zakładce "2. Baza_SWD"]` : val;
+  } else {
+    qp.value = "";
+  }
+}
+
+// =========================================================================
+// COMMON EXCEL SERIAL DATE CONVERSION (1900 & 1904 SYSTEMS)
+// =========================================================================
+function excelSerialToString(serial, is1904) {
+  const adj = is1904 ? serial + 1462 : serial;
+  const ms = Math.round((adj - 25569) * 86400 * 1000);
+  const d = new Date(ms);
+  if (isNaN(d.getTime())) return String(serial);
+  const yyyy = d.getUTCFullYear();
+  const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(d.getUTCDate()).padStart(2, "0");
+  const hh = String(d.getUTCHours()).padStart(2, "0");
+  const mi = String(d.getUTCMinutes()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd} ${hh}:${mi}`;
+}
+
+function isDateFormatCode(code) {
+  if (!code) return false;
+  const cleaned = String(code).toLowerCase().replace(/"[^"]*"/g, "").replace(/\[[^\]]*\]/g, "");
+  return /[ymdhs]/.test(cleaned) && !/[#0]\.0/.test(cleaned);
+}
+
+const BUILTIN_DATE_FMTS = new Set([14, 15, 16, 17, 18, 19, 20, 21, 22, 45, 46, 47]);
+
+function looksLikeSwdSheet(rows) {
+  for (let i = 0; i < Math.min(rows.length, 10); i++) {
+    const joined = (rows[i] || []).join(" ").toLowerCase();
+    if (joined.includes("nr meldunku") || joined.includes("zaliczono do 0.5") || joined.includes("zaliczono do 0,5")) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// =========================================================================
+// OFFLINE BINARY .XLS PARSER (OLE2 COMPOUND FILE + BIFF8 / BIFF5)
+// =========================================================================
+function decode8BitBytes(bytes, codepage) {
+  let enc = "windows-1250";
+  if (codepage === 1252 || codepage === 1200) enc = "windows-1252";
+  else if (codepage === 28592) enc = "iso-8859-2";
+  try {
+    return new TextDecoder(enc).decode(bytes);
+  } catch (_) {
+    let s = "";
+    for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+    return s;
+  }
+}
+
+function decodeLatin1(bytes) {
+  let s = "";
+  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+  return s;
+}
+
+function decodeUtf16Le(bytes) {
+  try {
+    return new TextDecoder("utf-16le").decode(bytes);
+  } catch (_) {
+    let s = "";
+    for (let i = 0; i + 1 < bytes.length; i += 2) {
+      s += String.fromCharCode(bytes[i] | (bytes[i + 1] << 8));
+    }
+    return s;
+  }
+}
+
+function extractOle2WorkbookStream(arrayBuffer) {
+  const u8 = new Uint8Array(arrayBuffer);
+  const view = new DataView(arrayBuffer);
+  const sectorShift = view.getUint16(30, true);
+  const miniSectorShift = view.getUint16(32, true);
+  const sectorSize = 1 << sectorShift;
+  const miniSectorSize = 1 << miniSectorShift;
+  const dirStart = view.getUint32(48, true);
+  const miniCutoff = view.getUint32(56, true);
+  const miniFatStart = view.getUint32(60, true);
+  const difatStart = view.getUint32(68, true);
+  const difatCount = view.getUint32(72, true);
+
+  const fatSecs = [];
+  for (let i = 0; i < 109; i++) {
+    const sid = view.getUint32(76 + i * 4, true);
+    if (sid < 0xFFFFFFFC) fatSecs.push(sid);
+  }
+  let dSec = difatStart;
+  let dGuard = 0;
+  while (dSec < 0xFFFFFFFC && dGuard < difatCount + 128) {
+    dGuard++;
+    const off = (dSec + 1) * sectorSize;
+    if (off + sectorSize > u8.length) break;
+    const perSec = (sectorSize / 4) - 1;
+    for (let i = 0; i < perSec; i++) {
+      const sid = view.getUint32(off + i * 4, true);
+      if (sid < 0xFFFFFFFC) fatSecs.push(sid);
+    }
+    dSec = view.getUint32(off + perSec * 4, true);
+  }
+
+  const fat = [];
+  const entriesPerSec = sectorSize / 4;
+  for (let i = 0; i < fatSecs.length; i++) {
+    const off = (fatSecs[i] + 1) * sectorSize;
+    if (off + sectorSize > u8.length) continue;
+    for (let j = 0; j < entriesPerSec; j++) {
+      fat.push(view.getUint32(off + j * 4, true));
+    }
+  }
+
+  function readFatChain(startSec, maxLen) {
+    const chunks = [];
+    let total = 0;
+    let sec = startSec;
+    const seen = new Set();
+    while (sec < 0xFFFFFFFC && !seen.has(sec)) {
+      seen.add(sec);
+      const off = (sec + 1) * sectorSize;
+      if (off + sectorSize > u8.length) break;
+      chunks.push(u8.subarray(off, off + sectorSize));
+      total += sectorSize;
+      if (maxLen != null && total >= maxLen) break;
+      sec = sec < fat.length ? fat[sec] : 0xFFFFFFFE;
+    }
+    const outLen = maxLen != null ? Math.min(total, maxLen) : total;
+    const out = new Uint8Array(outLen);
+    let pos = 0;
+    for (const ch of chunks) {
+      const take = Math.min(ch.length, outLen - pos);
+      if (take <= 0) break;
+      out.set(ch.subarray(0, take), pos);
+      pos += take;
+    }
+    return out;
+  }
+
+  const dirBytes = readFatChain(dirStart, null);
+  const dirView = new DataView(dirBytes.buffer, dirBytes.byteOffset, dirBytes.byteLength);
+  let rootEntry = null;
+  let wbEntry = null;
+
+  for (let pos = 0; pos + 128 <= dirBytes.length; pos += 128) {
+    const nameLen = dirView.getUint16(pos + 64, true);
+    const objType = dirBytes[pos + 66];
+    const startSec = dirView.getUint32(pos + 116, true);
+    const streamSize = dirView.getUint32(pos + 120, true);
+    if (objType === 0 || nameLen < 2 || nameLen > 64) continue;
+    const name = decodeUtf16Le(dirBytes.subarray(pos, pos + nameLen - 2));
+    if (objType === 5) rootEntry = { name, startSec, streamSize };
+    if (objType === 2) {
+      const low = name.toLowerCase();
+      if (low === "workbook" || low === "book") {
+        wbEntry = { name, startSec, streamSize };
+      }
+    }
+  }
+
+  if (!wbEntry) {
+    throw new Error("W pliku .xls nie znaleziono strumienia skoroszytu (Workbook/Book).");
+  }
+
+  if (wbEntry.streamSize < miniCutoff && rootEntry && rootEntry.startSec < 0xFFFFFFFC && rootEntry.streamSize > 0) {
+    const miniStream = readFatChain(rootEntry.startSec, rootEntry.streamSize);
+    const miniFatBytes = miniFatStart < 0xFFFFFFFC ? readFatChain(miniFatStart, null) : new Uint8Array(0);
+    const mfView = new DataView(miniFatBytes.buffer, miniFatBytes.byteOffset, miniFatBytes.byteLength);
+    const miniFat = [];
+    for (let i = 0; i + 4 <= miniFatBytes.length; i += 4) {
+      miniFat.push(mfView.getUint32(i, true));
+    }
+    const out = new Uint8Array(wbEntry.streamSize);
+    let pos = 0;
+    let sec = wbEntry.startSec;
+    const seen = new Set();
+    while (sec < 0xFFFFFFFC && !seen.has(sec) && pos < wbEntry.streamSize) {
+      seen.add(sec);
+      const off = sec * miniSectorSize;
+      if (off + miniSectorSize > miniStream.length) break;
+      const take = Math.min(miniSectorSize, wbEntry.streamSize - pos);
+      out.set(miniStream.subarray(off, off + take), pos);
+      pos += take;
+      sec = sec < miniFat.length ? miniFat[sec] : 0xFFFFFFFE;
+    }
+    return out;
+  }
+
+  return readFatChain(wbEntry.startSec, wbEntry.streamSize);
+}
+
+function decodeRkValue(rk) {
+  const isDiv100 = (rk & 1) !== 0;
+  const isInt = (rk & 2) !== 0;
+  let val;
+  if (isInt) {
+    val = rk >> 2;
+  } else {
+    const buf = new ArrayBuffer(8);
+    const dv = new DataView(buf);
+    dv.setUint32(0, 0, true);
+    dv.setUint32(4, rk & 0xFFFFFFFC, true);
+    val = dv.getFloat64(0, true);
+  }
+  return isDiv100 ? val / 100 : val;
+}
+
+function readBiffString(u8, view, offset, isShortLen, isBiff8, codepage) {
+  if (offset >= u8.length) return "";
+  let cch;
+  if (isShortLen) {
+    cch = u8[offset];
+    offset += 1;
+  } else {
+    if (offset + 2 > u8.length) return "";
+    cch = view.getUint16(offset, true);
+    offset += 2;
+  }
+  if (!isBiff8) {
+    const end = Math.min(u8.length, offset + cch);
+    return decode8BitBytes(u8.subarray(offset, end), codepage);
+  }
+  if (offset >= u8.length) return "";
+  const flags = u8[offset++];
+  const fHigh = (flags & 1) !== 0;
+  const fExt = (flags & 4) !== 0;
+  const fRich = (flags & 8) !== 0;
+  if (fRich) offset += 2;
+  if (fExt) offset += 4;
+  const byteLen = fHigh ? cch * 2 : cch;
+  const slice = u8.subarray(offset, Math.min(u8.length, offset + byteLen));
+  return fHigh ? decodeUtf16Le(slice) : decodeLatin1(slice);
+}
+
+function parseBiff8Sst(chunks) {
+  if (chunks.length === 0 || chunks[0].length < 8) return [];
+  const v0 = new DataView(chunks[0].buffer, chunks[0].byteOffset, chunks[0].byteLength);
+  const cstUnique = v0.getUint32(4, true);
+  const strings = [];
+
+  let ci = 0;
+  let pos = 8;
+
+  function ensureAvailable() {
+    while (ci < chunks.length && pos >= chunks[ci].length) {
+      ci++;
+      pos = 0;
+    }
+    return ci < chunks.length;
+  }
+
+  function readRawBytes(n) {
+    const out = new Uint8Array(n);
+    let filled = 0;
+    while (filled < n && ensureAvailable()) {
+      const avail = chunks[ci].length - pos;
+      const take = Math.min(n - filled, avail);
+      out.set(chunks[ci].subarray(pos, pos + take), filled);
+      pos += take;
+      filled += take;
+    }
+    return out;
+  }
+
+  function skipRawBytes(n) {
+    let rem = n;
+    while (rem > 0 && ensureAvailable()) {
+      const avail = chunks[ci].length - pos;
+      const take = Math.min(rem, avail);
+      pos += take;
+      rem -= take;
+    }
+  }
+
+  function readU16() {
+    const b = readRawBytes(2);
+    return b[0] | (b[1] << 8);
+  }
+
+  function readU32() {
+    const b = readRawBytes(4);
+    return (b[0] | (b[1] << 8) | (b[2] << 16) | (b[3] << 24)) >>> 0;
+  }
+
+  function readU8() {
+    if (!ensureAvailable()) return 0;
+    return chunks[ci][pos++];
+  }
+
+  for (let idx = 0; idx < cstUnique && ensureAvailable(); idx++) {
+    const cch = readU16();
+    const flags = readU8();
+    let fHigh = (flags & 1) !== 0;
+    const fExt = (flags & 4) !== 0;
+    const fRich = (flags & 8) !== 0;
+    const cRun = fRich ? readU16() : 0;
+    const cbExt = fExt ? readU32() : 0;
+
+    let str = "";
+    let rem = cch;
+    while (rem > 0) {
+      if (ci >= chunks.length) break;
+      if (pos >= chunks[ci].length) {
+        ci++;
+        pos = 0;
+        if (ci >= chunks.length) break;
+        fHigh = (chunks[ci][pos++] & 1) !== 0;
+      }
+      const avail = chunks[ci].length - pos;
+      const step = fHigh ? Math.min(rem, Math.floor(avail / 2)) : Math.min(rem, avail);
+      if (step <= 0) {
+        pos = chunks[ci].length;
+        continue;
+      }
+      const byteLen = fHigh ? step * 2 : step;
+      const slice = chunks[ci].subarray(pos, pos + byteLen);
+      str += fHigh ? decodeUtf16Le(slice) : decodeLatin1(slice);
+      pos += byteLen;
+      rem -= step;
+    }
+
+    if (cRun > 0) skipRawBytes(cRun * 4);
+    if (cbExt > 0) skipRawBytes(cbExt);
+    strings.push(str);
+  }
+
+  return strings;
+}
+
+function parseBiffXlsFile(arrayBuffer) {
+  const wb = extractOle2WorkbookStream(arrayBuffer);
+  const view = new DataView(wb.buffer, wb.byteOffset, wb.byteLength);
+
+  let pos = 0;
+  let isBiff8 = true;
+  let codepage = 1250;
+  let is1904 = false;
+  const customFmts = new Map();
+  const xfFmtIds = [];
+  const sheets = [];
+  let sst = [];
+
+  while (pos + 4 <= wb.length) {
+    const recId = view.getUint16(pos, true);
+    const recLen = view.getUint16(pos + 2, true);
+    const dataStart = pos + 4;
+    const dataEnd = Math.min(wb.length, dataStart + recLen);
+    pos = dataEnd;
+
+    if (recId === 0x0809 && recLen >= 4) {
+      const ver = view.getUint16(dataStart, true);
+      isBiff8 = (ver >= 0x0600);
+    } else if (recId === 0x0042 && recLen >= 2) {
+      codepage = view.getUint16(dataStart, true);
+    } else if (recId === 0x0022 && recLen >= 2) {
+      is1904 = view.getUint16(dataStart, true) === 1;
+    } else if (recId === 0x041E && recLen >= 4) {
+      const fmtId = view.getUint16(dataStart, true);
+      const fmtStr = readBiffString(wb.subarray(dataStart, dataEnd), new DataView(wb.buffer, wb.byteOffset + dataStart, dataEnd - dataStart), 2, false, isBiff8, codepage);
+      customFmts.set(fmtId, fmtStr);
+    } else if (recId === 0x00E0 && recLen >= 4) {
+      const fmtId = view.getUint16(dataStart + 2, true);
+      xfFmtIds.push(fmtId);
+    } else if (recId === 0x0085 && recLen >= 8) {
+      const lbPlyPos = view.getUint32(dataStart, true);
+      const shType = wb[dataStart + 5];
+      const shName = readBiffString(wb.subarray(dataStart, dataEnd), new DataView(wb.buffer, wb.byteOffset + dataStart, dataEnd - dataStart), 6, true, isBiff8, codepage);
+      if (shType === 0) {
+        sheets.push({ name: shName || ("Arkusz" + (sheets.length + 1)), offset: lbPlyPos });
+      }
+    } else if (recId === 0x00FC) {
+      const chunks = [wb.subarray(dataStart, dataEnd)];
+      while (pos + 4 <= wb.length && view.getUint16(pos, true) === 0x003C) {
+        const cLen = view.getUint16(pos + 2, true);
+        const cStart = pos + 4;
+        const cEnd = Math.min(wb.length, cStart + cLen);
+        chunks.push(wb.subarray(cStart, cEnd));
+        pos = cEnd;
+      }
+      sst = parseBiff8Sst(chunks);
+    } else if (recId === 0x000A) {
+      break;
+    }
+  }
+
+  const dateXfFlags = xfFmtIds.map(id => BUILTIN_DATE_FMTS.has(id) || isDateFormatCode(customFmts.get(id)));
+
+  function formatBiffNum(num, xf, colIdx) {
+    const isDateCell = (xf < dateXfFlags.length && dateXfFlags[xf]) ||
+      ((colIdx === 3 || colIdx === 12 || colIdx === 14 || colIdx === 15 || colIdx === 22 || colIdx === 23) && num > 25000 && num < 80000);
+    if (isDateCell && num > 1000 && num < 100000) {
+      return excelSerialToString(num, is1904);
+    }
+    return String(num);
+  }
+
+  function parseWorksheetAt(startOffset) {
+    const rows = [];
+    let p = startOffset;
+    let lastFormulaPos = null;
+
+    function setCell(r, c, val) {
+      if (r < 0 || c < 0 || r > 50000 || c > 200) return;
+      while (rows.length <= r) rows.push([]);
+      const row = rows[r];
+      while (row.length <= c) row.push("");
+      row[c] = val;
+    }
+
+    while (p + 4 <= wb.length) {
+      const recId = view.getUint16(p, true);
+      const recLen = view.getUint16(p + 2, true);
+      const ds = p + 4;
+      const de = Math.min(wb.length, ds + recLen);
+      p = de;
+
+      if (recId === 0x000A) break;
+      if (recId === 0x00FD && recLen >= 10) {
+        const r = view.getUint16(ds, true);
+        const c = view.getUint16(ds + 2, true);
+        const isst = view.getUint32(ds + 6, true);
+        setCell(r, c, sst[isst] !== undefined ? sst[isst] : "");
+      } else if ((recId === 0x0204 || recId === 0x00D6) && recLen >= 8) {
+        const r = view.getUint16(ds, true);
+        const c = view.getUint16(ds + 2, true);
+        const s = readBiffString(wb.subarray(ds, de), new DataView(wb.buffer, wb.byteOffset + ds, de - ds), 6, false, isBiff8, codepage);
+        setCell(r, c, s);
+      } else if (recId === 0x0203 && recLen >= 14) {
+        const r = view.getUint16(ds, true);
+        const c = view.getUint16(ds + 2, true);
+        const xf = view.getUint16(ds + 4, true);
+        const num = view.getFloat64(ds + 6, true);
+        setCell(r, c, formatBiffNum(num, xf, c));
+      } else if (recId === 0x027E && recLen >= 10) {
+        const r = view.getUint16(ds, true);
+        const c = view.getUint16(ds + 2, true);
+        const xf = view.getUint16(ds + 4, true);
+        const rk = view.getUint32(ds + 6, true);
+        setCell(r, c, formatBiffNum(decodeRkValue(rk), xf, c));
+      } else if (recId === 0x00BD && recLen >= 12) {
+        const r = view.getUint16(ds, true);
+        const cFirst = view.getUint16(ds + 2, true);
+        const cLast = view.getUint16(de - 2, true);
+        let q = ds + 4;
+        for (let c = cFirst; c <= cLast && q + 6 <= de - 2; c++, q += 6) {
+          const xf = view.getUint16(q, true);
+          const rk = view.getUint32(q + 2, true);
+          setCell(r, c, formatBiffNum(decodeRkValue(rk), xf, c));
+        }
+      } else if (recId === 0x0006 && recLen >= 14) {
+        const r = view.getUint16(ds, true);
+        const c = view.getUint16(ds + 2, true);
+        const xf = view.getUint16(ds + 4, true);
+        const marker = view.getUint16(ds + 12, true);
+        if (marker === 0xFFFF) {
+          const kind = wb[ds + 6];
+          if (kind === 0) {
+            lastFormulaPos = { r, c };
+          } else if (kind === 1) {
+            setCell(r, c, wb[ds + 8] ? "TRUE" : "FALSE");
+          } else {
+            setCell(r, c, "");
+          }
+        } else {
+          const num = view.getFloat64(ds + 6, true);
+          setCell(r, c, formatBiffNum(num, xf, c));
+        }
+      } else if (recId === 0x0207 && lastFormulaPos) {
+        const s = readBiffString(wb.subarray(ds, de), new DataView(wb.buffer, wb.byteOffset + ds, de - ds), 0, false, isBiff8, codepage);
+        setCell(lastFormulaPos.r, lastFormulaPos.c, s);
+        lastFormulaPos = null;
+      } else if (recId === 0x0205 && recLen >= 8) {
+        const r = view.getUint16(ds, true);
+        const c = view.getUint16(ds + 2, true);
+        const isErr = wb[ds + 7];
+        if (!isErr) setCell(r, c, wb[ds + 6] ? "TRUE" : "FALSE");
+      }
+    }
+
+    while (rows.length > 0 && rows[rows.length - 1].every(c => !String(c || "").trim())) {
+      rows.pop();
+    }
+    return rows;
+  }
+
+  if (sheets.length === 0) {
+    return { sheetName: "Arkusz1", rows: parseWorksheetAt(0) };
+  }
+
+  const ordered = [
+    ...sheets.filter(s => /swd|baza/i.test(s.name)),
+    ...sheets.filter(s => !/swd|baza/i.test(s.name))
+  ];
+  let fallback = null;
+  for (const sh of ordered) {
+    const rows = parseWorksheetAt(sh.offset);
+    if (!fallback && rows.length > 0) fallback = { sheetName: sh.name, rows };
+    if (looksLikeSwdSheet(rows)) return { sheetName: sh.name, rows };
+  }
+  if (fallback) return fallback;
+  throw new Error("Nie znaleziono danych w pliku .xls.");
+}
+
+// =========================================================================
+// OFFLINE .XLSX PARSER (NATIVE ZIP + XML, ZERO EXTERNAL DEPENDENCIES)
+// =========================================================================
+async function unzipArchive(arrayBuffer) {
+  const u8 = new Uint8Array(arrayBuffer);
+  const view = new DataView(arrayBuffer);
+  let eocd = -1;
+  const minPos = Math.max(0, u8.length - 65557);
+  for (let i = u8.length - 22; i >= minPos; i--) {
+    if (view.getUint32(i, true) === 0x06054b50) {
+      eocd = i;
+      break;
+    }
+  }
+  if (eocd < 0) throw new Error("Plik nie jest prawidłowym archiwum .xlsx (brak sygnatury ZIP).");
+
+  const totalEntries = view.getUint16(eocd + 10, true);
+  const cdOffset = view.getUint32(eocd + 16, true);
+  const entries = new Map();
+  let ptr = cdOffset;
+  const td = new TextDecoder("utf-8");
+
+  for (let e = 0; e < totalEntries; e++) {
+    if (ptr + 46 > u8.length || view.getUint32(ptr, true) !== 0x02014b50) break;
+    const method = view.getUint16(ptr + 10, true);
+    const compSize = view.getUint32(ptr + 20, true);
+    const nameLen = view.getUint16(ptr + 28, true);
+    const extraLen = view.getUint16(ptr + 30, true);
+    const commentLen = view.getUint16(ptr + 32, true);
+    const localOffset = view.getUint32(ptr + 42, true);
+    const name = td.decode(u8.subarray(ptr + 46, ptr + 46 + nameLen));
+    ptr += 46 + nameLen + extraLen + commentLen;
+
+    if (localOffset + 30 <= u8.length && view.getUint32(localOffset, true) === 0x04034b50) {
+      const lNameLen = view.getUint16(localOffset + 26, true);
+      const lExtraLen = view.getUint16(localOffset + 28, true);
+      const dataStart = localOffset + 30 + lNameLen + lExtraLen;
+      entries.set(name, { method, compData: u8.subarray(dataStart, dataStart + compSize) });
+    }
+  }
+
+  async function readText(path) {
+    const norm = path.replace(/^\/+/, "");
+    const entry = entries.get(norm);
+    if (!entry) return null;
+    let rawBytes;
+    if (entry.method === 0) {
+      rawBytes = entry.compData;
+    } else if (entry.method === 8) {
+      if (typeof DecompressionStream === "undefined") {
+        throw new Error("Ta przeglądarka nie obsługuje dekompresji .xlsx. Zaktualizuj przeglądarkę albo wczytaj plik .csv / .xls.");
+      }
+      const ds = new DecompressionStream("deflate-raw");
+      const stream = new Blob([entry.compData]).stream().pipeThrough(ds);
+      const buf = await new Response(stream).arrayBuffer();
+      rawBytes = new Uint8Array(buf);
+    } else {
+      throw new Error("Nieobsługiwana kompresja ZIP: " + entry.method);
+    }
+    return new TextDecoder("utf-8").decode(rawBytes);
+  }
+
+  return { entries, readText };
+}
+
+function colRefToIndex(ref) {
+  const letters = (ref || "").replace(/\d+/g, "").toUpperCase();
+  let idx = 0;
+  for (let i = 0; i < letters.length; i++) {
+    idx = idx * 26 + (letters.charCodeAt(i) - 64);
+  }
+  return idx - 1;
+}
+
+function parseStylesDateFlags(stylesXml) {
+  const isDateXf = [];
+  if (!stylesXml) return isDateXf;
+  const doc = new DOMParser().parseFromString(stylesXml, "application/xml");
+  const customFmt = new Map();
+  doc.querySelectorAll("numFmts numFmt").forEach(nf => {
+    customFmt.set(parseInt(nf.getAttribute("numFmtId"), 10), nf.getAttribute("formatCode") || "");
+  });
+  const cellXfs = doc.querySelector("cellXfs");
+  if (cellXfs) {
+    Array.from(cellXfs.children).forEach(xf => {
+      if (xf.localName !== "xf") return;
+      const id = parseInt(xf.getAttribute("numFmtId") || "0", 10);
+      isDateXf.push(BUILTIN_DATE_FMTS.has(id) || isDateFormatCode(customFmt.get(id)));
+    });
+  }
+  return isDateXf;
+}
+
+function parseSheetXml(sheetXml, sharedStrings, dateXfFlags, is1904) {
+  const doc = new DOMParser().parseFromString(sheetXml, "application/xml");
+  const rowNodes = doc.querySelectorAll("sheetData > row");
+  const rows = [];
+
+  rowNodes.forEach(rowEl => {
+    const rAttr = parseInt(rowEl.getAttribute("r"), 10);
+    const rIdx = !isNaN(rAttr) ? rAttr - 1 : rows.length;
+    while (rows.length <= rIdx) rows.push([]);
+    const rowArr = rows[rIdx];
+
+    Array.from(rowEl.children).forEach(cEl => {
+      if (cEl.localName !== "c") return;
+      const ref = cEl.getAttribute("r");
+      const cIdx = ref ? colRefToIndex(ref) : rowArr.length;
+      if (cIdx < 0) return;
+      while (rowArr.length <= cIdx) rowArr.push("");
+
+      const t = cEl.getAttribute("t") || "";
+      const sIdx = parseInt(cEl.getAttribute("s"), 10);
+      let val = "";
+
+      if (t === "inlineStr") {
+        const tNodes = cEl.querySelectorAll("is t");
+        val = Array.from(tNodes).map(n => n.textContent || "").join("");
+      } else {
+        const vEl = cEl.querySelector("v");
+        const vText = vEl ? (vEl.textContent || "") : "";
+        if (t === "s") {
+          const ssIdx = parseInt(vText, 10);
+          val = (!isNaN(ssIdx) && sharedStrings[ssIdx] !== undefined) ? sharedStrings[ssIdx] : "";
+        } else if (t === "str" || t === "e") {
+          val = vText;
+        } else if (t === "b") {
+          val = vText === "1" ? "TRUE" : "FALSE";
+        } else if (vText !== "") {
+          const num = Number(vText);
+          const isDateCell = (!isNaN(sIdx) && dateXfFlags[sIdx]) ||
+            ((cIdx === 3 || cIdx === 12 || cIdx === 14 || cIdx === 15 || cIdx === 22 || cIdx === 23) && num > 25000 && num < 80000);
+          if (!isNaN(num) && isDateCell && num > 1000 && num < 100000) {
+            val = excelSerialToString(num, is1904);
+          } else {
+            val = vText;
+          }
+        }
+      }
+      rowArr[cIdx] = val;
+    });
+  });
+
+  while (rows.length > 0 && rows[rows.length - 1].every(c => !String(c || "").trim())) {
+    rows.pop();
+  }
+  return rows;
+}
+
+async function parseXlsxFile(arrayBuffer) {
+  const zip = await unzipArchive(arrayBuffer);
+  const sharedStrings = [];
+  const ssXml = await zip.readText("xl/sharedStrings.xml");
+  if (ssXml) {
+    const ssDoc = new DOMParser().parseFromString(ssXml, "application/xml");
+    ssDoc.querySelectorAll("sst > si").forEach(si => {
+      let txt = "";
+      Array.from(si.children).forEach(ch => {
+        if (ch.localName === "t") txt += ch.textContent || "";
+        else if (ch.localName === "r") {
+          const t = ch.querySelector("t");
+          if (t) txt += t.textContent || "";
+        }
+      });
+      sharedStrings.push(txt);
+    });
+  }
+
+  const stylesXml = await zip.readText("xl/styles.xml");
+  const dateXfFlags = parseStylesDateFlags(stylesXml);
+  const wbXml = await zip.readText("xl/workbook.xml");
+  const relsXml = await zip.readText("xl/_rels/workbook.xml.rels");
+  const sheets = [];
+  let is1904 = false;
+
+  if (wbXml && relsXml) {
+    const relMap = new Map();
+    const relDoc = new DOMParser().parseFromString(relsXml, "application/xml");
+    relDoc.querySelectorAll("Relationship").forEach(rel => {
+      relMap.set(rel.getAttribute("Id"), rel.getAttribute("Target") || "");
+    });
+
+    const wbDoc = new DOMParser().parseFromString(wbXml, "application/xml");
+    const wbPr = wbDoc.querySelector("workbookPr");
+    if (wbPr && wbPr.getAttribute("date1904") === "1") is1904 = true;
+
+    wbDoc.querySelectorAll("sheets > sheet").forEach(sh => {
+      const name = sh.getAttribute("name") || "Arkusz";
+      const rId = sh.getAttribute("r:id") || sh.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
+      let target = relMap.get(rId) || "";
+      if (target) {
+        target = target.replace(/^\/+/, "");
+        if (!target.startsWith("xl/")) target = "xl/" + target;
+        sheets.push({ name, target });
+      }
+    });
+  }
+
+  if (sheets.length === 0) sheets.push({ name: "Sheet1", target: "xl/worksheets/sheet1.xml" });
+
+  const ordered = [
+    ...sheets.filter(s => /swd|baza/i.test(s.name)),
+    ...sheets.filter(s => !/swd|baza/i.test(s.name))
+  ];
+  let fallback = null;
+  for (const sh of ordered) {
+    const xml = await zip.readText(sh.target);
+    if (!xml) continue;
+    const rows = parseSheetXml(xml, sharedStrings, dateXfFlags, is1904);
+    if (!fallback && rows.length > 0) fallback = { sheetName: sh.name, rows };
+    if (looksLikeSwdSheet(rows)) return { sheetName: sh.name, rows };
+  }
+  if (fallback) return fallback;
+  throw new Error("Nie znaleziono danych w pliku .xlsx.");
+}
+
+function parseSpreadsheetML(xmlText) {
+  const doc = new DOMParser().parseFromString(xmlText, "application/xml");
+  const rows = [];
+  doc.querySelectorAll("Row").forEach(rowEl => {
+    const arr = [];
+    let col = 0;
+    Array.from(rowEl.children).forEach(cellEl => {
+      if (cellEl.localName !== "Cell") return;
+      const idxAttr = cellEl.getAttribute("ss:Index") || cellEl.getAttribute("Index");
+      if (idxAttr) col = parseInt(idxAttr, 10) - 1;
+      while (arr.length < col) arr.push("");
+      const dataEl = cellEl.querySelector("Data");
+      arr[col] = dataEl ? (dataEl.textContent || "") : "";
+      col++;
+    });
+    if (arr.length > 0) rows.push(arr);
+  });
+  return rows;
+}
+
+// =========================================================================
+// HTML TABLE & DELIMITED (CSV / TSV) PARSERS
+// =========================================================================
+function parseHtmlTable(html) {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const tables = Array.from(doc.querySelectorAll("table"));
+  if (tables.length === 0) return null;
+  let best = tables[0];
+  let bestRows = 0;
+  tables.forEach(t => {
+    const cnt = t.querySelectorAll("tr").length;
+    if (cnt > bestRows) { bestRows = cnt; best = t; }
+  });
+  const rows = [];
+  best.querySelectorAll("tr").forEach(tr => {
+    const cells = [];
+    tr.querySelectorAll("th, td").forEach(td => {
+      const clone = td.cloneNode(true);
+      clone.querySelectorAll("br").forEach(br => br.replaceWith("\n"));
+      cells.push((clone.textContent || "").replace(/\u00A0/g, " ").trim());
+    });
+    if (cells.length > 0) rows.push(cells);
+  });
+  return rows.length > 0 ? rows : null;
+}
+
+function detectDelimiter(text) {
+  let tabs = 0, semis = 0, commas = 0;
+  let inQ = false;
+  const limit = Math.min(text.length, 5000);
+  let lines = 0;
+  for (let i = 0; i < limit && lines < 5; i++) {
+    const ch = text[i];
+    if (ch === '"') inQ = !inQ;
+    else if (!inQ) {
+      if (ch === "\t") tabs++;
+      else if (ch === ";") semis++;
+      else if (ch === ",") commas++;
+      else if (ch === "\n") lines++;
+    }
+  }
+  if (tabs >= semis && tabs >= commas && tabs > 0) return "\t";
+  if (semis >= commas && semis > 0) return ";";
+  return ",";
+}
+
+function parseDelimited(text, delimiter) {
+  if (!text || !text.trim()) return [];
+  if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+  if (!delimiter) delimiter = detectDelimiter(text);
+
+  const rows = [];
+  let row = [];
+  let field = "";
+  let inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    const next = text[i + 1];
+    if (inQuotes) {
+      if (ch === '"' && next === '"') {
+        field += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        field += ch;
+      }
+    } else {
+      if (ch === '"' && field === "") {
+        inQuotes = true;
+      } else if (ch === delimiter) {
+        row.push(field);
+        field = "";
+      } else if (ch === "\r" && next === "\n") {
+        row.push(field);
+        rows.push(row);
+        row = [];
+        field = "";
+        i++;
+      } else if (ch === "\n" || ch === "\r") {
+        row.push(field);
+        rows.push(row);
+        row = [];
+        field = "";
+      } else {
+        field += ch;
+      }
+    }
+  }
+  row.push(field);
+  if (row.some(c => c !== "")) rows.push(row);
+  return rows;
+}
+
+function rowsToTsv(rows) {
+  return rows.map(r => r.map(c => {
+    const s = String(c ?? "");
+    return /[\t\n\r"]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }).join("\t")).join("\n");
+}
+
+// =========================================================================
+// UNIFIED FILE LOADER (.XLS BINARY, .XLS HTML/XML, .XLSX, .CSV, .TSV, .TXT)
+// =========================================================================
+function decodeTextBuffer(u8) {
+  if (u8.length >= 2 && u8[0] === 0xFF && u8[1] === 0xFE) {
+    return new TextDecoder("utf-16le").decode(u8.subarray(2));
+  }
+  if (u8.length >= 2 && u8[0] === 0xFE && u8[1] === 0xFF) {
+    return new TextDecoder("utf-16be").decode(u8.subarray(2));
+  }
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(u8);
+  } catch (_) {
+    try {
+      return new TextDecoder("windows-1250").decode(u8);
+    } catch (__) {
+      return new TextDecoder("utf-8").decode(u8);
+    }
+  }
+}
+
+async function loadUploadedFile(file) {
+  if (!file) return;
+  const fb = document.getElementById("importFeedback");
+  try {
+    const buf = await file.arrayBuffer();
+    const u8 = new Uint8Array(buf);
+    let parsedRows = [];
+    let sheetInfo = "";
+
+    if (u8.length >= 4 && u8[0] === 0x50 && u8[1] === 0x4B && u8[2] === 0x03 && u8[3] === 0x04) {
+      const res = await parseXlsxFile(buf);
+      parsedRows = res.rows;
+      sheetInfo = res.sheetName + " (.xlsx)";
+    } else if (u8.length >= 8 && u8[0] === 0xD0 && u8[1] === 0xCF && u8[2] === 0x11 && u8[3] === 0xE0) {
+      const res = parseBiffXlsFile(buf);
+      parsedRows = res.rows;
+      sheetInfo = res.sheetName + " (.xls)";
+    } else {
+      const text = decodeTextBuffer(u8);
+      if (/<table[\s>]/i.test(text)) {
+        parsedRows = parseHtmlTable(text) || [];
+        sheetInfo = "Tabela HTML (.xls)";
+      } else if (/<Workbook[\s>]/i.test(text) && /<Row[\s>]/i.test(text)) {
+        parsedRows = parseSpreadsheetML(text);
+        sheetInfo = "XML Spreadsheet";
+      } else {
+        parsedRows = parseDelimited(text);
+        sheetInfo = "CSV/TXT";
+      }
+    }
+
+    if (!parsedRows || parsedRows.length === 0) {
+      throw new Error("Nie udało się odczytać żadnych wierszy z wybranego pliku.");
+    }
+
+    state.rows = parsedRows;
+    state.loadedFileName = file.name;
+    state.loadedSheetName = sheetInfo;
+    syncTextareas(rowsToTsv(parsedRows));
+    recalculateAll();
+  } catch (err) {
+    fb.className = "import-feedback err";
+    fb.innerHTML = `<span>Błąd wczytywania pliku: ${escapeHtml(err.message || String(err))}</span>`;
+  }
+}
+
+function handleFileInput(input) {
+  const file = input.files && input.files[0];
+  if (file) loadUploadedFile(file);
+  input.value = "";
+}
+
+// =========================================================================
+// DATE & TEXT HELPERS
+// =========================================================================
+function parseSwdDateTime(str) {
+  if (!str) return null;
+  const s = String(str).trim();
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/);
+  if (m) return new Date(+m[1], +m[2] - 1, +m[3], m[4] ? +m[4] : 0, m[5] ? +m[5] : 0, 0, 0);
+  m = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})(?:[ T](\d{1,2}):(\d{2}))?/);
+  if (m) return new Date(+m[3], +m[2] - 1, +m[1], m[4] ? +m[4] : 0, m[5] ? +m[5] : 0, 0, 0);
+  return null;
+}
+
+function parseIsoDate(iso) {
+  if (!iso) return null;
+  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return null;
+  return new Date(+m[1], +m[2] - 1, +m[3], 0, 0, 0, 0);
+}
+
+function fmtDatePL(d) {
+  if (!d) return "";
+  return String(d.getDate()).padStart(2, "0") + "." + String(d.getMonth() + 1).padStart(2, "0") + "." + d.getFullYear();
+}
+
+function fmtDateIso(d) {
+  if (!d) return "";
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+
+function fmtDateTimePL(d) {
+  if (!d) return "";
+  return fmtDatePL(d) + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+}
+
+function getShiftDayKey(dt) {
+  const shifted = new Date(dt.getTime() - (7 * 60 + 30) * 60 * 1000);
+  return fmtDateIso(shifted);
+}
+
+function toTitleCasePL(str) {
+  return str.toLocaleLowerCase("pl-PL").replace(/(^|[\s-])(\p{L})/gu, (m, sep, ch) => sep + ch.toLocaleUpperCase("pl-PL"));
+}
+
+function detectSalutation(firstName) {
+  if (!firstName) return "";
+  const low = firstName.trim().toLocaleLowerCase("pl-PL");
+  const maleExceptions = ["kuba", "barnaba", "kosma", "bonawentura"];
+  if (low.endsWith("a") && !maleExceptions.includes(low)) return "Pani";
+  return "Pan";
+}
+
+// =========================================================================
+// DYNAMIC COLUMN DETECTION + CORE CALCULATION ENGINE
+// =========================================================================
+function detectSwdColumns(rows) {
+  const cols = {
+    headerRow: 0,
+    stopien: 1,
+    nazwisko: 2,
+    p: 4,
+    mz: 5,
+    af: 6,
+    zal: 8,
+    czasO: 14,
+    meld: 18,
+    funkcja: 20,
+    czasW: 22
+  };
+
+  for (let r = 0; r < Math.min(rows.length, 10); r++) {
+    const row = rows[r] || [];
+    const norm = row.map(c => String(c || "").trim().toLowerCase());
+    const hasMeld = norm.some(h => h.includes("meldunk"));
+    const hasZal = norm.some(h => h.includes("0.5") || h.includes("0,5") || h.includes("zalicz"));
+    const hasFn = norm.some(h => h.includes("funkcj"));
+    if (hasMeld || (hasZal && hasFn)) {
+      cols.headerRow = r;
+      norm.forEach((h, idx) => {
+        if (!h) return;
+        if (h.includes("stopie")) cols.stopien = idx;
+        else if (h.includes("nazwisko")) cols.nazwisko = idx;
+        else if (h === "p") cols.p = idx;
+        else if (h === "mz") cols.mz = idx;
+        else if (h === "af") cols.af = idx;
+        else if (h.includes("0.5") || h.includes("0,5") || h.includes("zalicz")) cols.zal = idx;
+        else if (h.includes("czas rozpocz")) cols.czasO = idx;
+        else if (h.includes("meldunk")) cols.meld = idx;
+        else if (h.includes("funkcj")) cols.funkcja = idx;
+        else if (h === "czas od") cols.czasW = idx;
+      });
+      return cols;
+    }
+  }
+  return cols;
+}
+
+function processSwdData() {
+  const rows = state.rows || [];
+  const dFrom = parseIsoDate(state.dateFrom);
+  const dTo = parseIsoDate(state.dateTo);
+  const cols = detectSwdColumns(rows);
+  const startRow = rows.length > 0 ? cols.headerRow + 1 : 1;
+
+  let stopien = "";
+  let rawName = "";
+  for (let i = startRow; i < Math.min(rows.length, startRow + 12); i++) {
+    const r = rows[i] || [];
+    if (!stopien && r[cols.stopien] && String(r[cols.stopien]).trim()) stopien = String(r[cols.stopien]).trim();
+    if (!rawName && r[cols.nazwisko] && String(r[cols.nazwisko]).trim()) rawName = String(r[cols.nazwisko]).trim();
+    if (stopien && rawName) break;
+  }
+
+  let imieNazwisko = "";
+  let firstName = "";
+  if (rawName) {
+    const parts = rawName.split(/\s+/);
+    if (parts.length >= 2) {
+      const nazw = parts[0];
+      const imiona = parts.slice(1).join(" ");
+      firstName = toTitleCasePL(parts[1]);
+      imieNazwisko = toTitleCasePL(imiona + " " + nazw);
+    } else {
+      imieNazwisko = toTitleCasePL(rawName);
+      firstName = imieNazwisko;
+    }
+  }
+  const zwrot = detectSalutation(firstName);
+
+  let currMeld = "";
+  let currRodzaj = "";
+  let currCzasO = "";
+
+  const seenShifts = new Set();
+  const cardEntries = [];
+  const allAudit = [];
+  let totalEventsInFile = 0;
+  let totalTakAllDates = 0;
+  let minDateFound = null;
+  let maxDateFound = null;
+
+  for (let i = startRow; i < rows.length; i++) {
+    const r = rows[i] || [];
+    const sVal = String(r[cols.meld] || "").trim();
+    const uVal = String(r[cols.funkcja] || "").trim();
+
+    if (sVal) {
+      totalEventsInFile++;
+      currMeld = sVal;
+      const eVal = String(r[cols.p] || "").trim();
+      const fVal = String(r[cols.mz] || "").trim();
+      const gVal = String(r[cols.af] || "").trim();
+      currRodzaj = (eVal === "1" || eVal === "1.0") ? "P" : ((fVal === "1" || fVal === "1.0") ? "MZ" : ((gVal === "1" || gVal === "1.0") ? "AF" : ""));
+      currCzasO = String(r[cols.czasO] || "").trim();
+    }
+
+    if (uVal) {
+      const wVal = String(r[cols.czasW] || "").trim();
+      const rawTime = wVal || currCzasO;
+      const dt = parseSwdDateTime(rawTime);
+      const zal = String(r[cols.zal] || "").trim();
+      const zalUp = zal.toUpperCase();
+      const isTak = (zalUp === "TAK" || zalUp === "1" || zalUp === "1.0");
+      const isPMZ = (currRodzaj === "P" || currRodzaj === "MZ");
+
+      let dateOnly = dt ? new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()) : null;
+      if (dateOnly) {
+        if (!minDateFound || dateOnly < minDateFound) minDateFound = dateOnly;
+        if (!maxDateFound || dateOnly > maxDateFound) maxDateFound = dateOnly;
+      }
+      if (isPMZ && isTak) totalTakAllDates++;
+
+      let shiftKey = dt ? getShiftDayKey(dt) : "";
+      let inRange = Boolean(dateOnly && dFrom && dTo && dateOnly >= dFrom && dateOnly <= dTo);
+
+      let status = "Pominięty";
+      let rowClass = "skip-row";
+      let lp = "";
+      let colPodst = "", colSpec = "", colKdr = "";
+
+      if (isPMZ && isTak && inRange) {
+        if (!seenShifts.has(shiftKey)) {
+          seenShifts.add(shiftKey);
+          lp = cardEntries.length + 1;
+
+          const fnUp = uVal.toUpperCase();
+          if (fnUp.includes("KDR") || fnUp.includes("DOWÓDC") || fnUp.includes("DOWODC") || fnUp.includes("KIERUJ")) {
+            colKdr = "X";
+          } else if (fnUp.includes("SPECJALIST") || fnUp.includes("SGR")) {
+            colSpec = "X";
+          } else {
+            colPodst = "X";
+          }
+
+          status = lp <= 30 ? "NA KARCIE" : "Poza limitem 30";
+          rowClass = lp <= 30 ? "ok-row" : "skip-row";
+          cardEntries.push({
+            lp,
+            date: dateOnly,
+            rodzaj: currRodzaj,
+            podst: colPodst,
+            spec: colSpec,
+            kdr: colKdr,
+            meldunek: currMeld
+          });
+        } else {
+          status = "Dubel doby 7:30";
+          rowClass = "dup-row";
+        }
+      } else {
+        if (!isPMZ) status = currRodzaj === "AF" ? "Alarm fałszywy" : "Inny rodzaj";
+        else if (!isTak) status = "SWD: NIE";
+        else if (!inRange) status = "Poza zakresem dat";
+      }
+
+      allAudit.push({
+        lp: lp && lp <= 30 ? lp : "",
+        status,
+        rowClass,
+        meldunek: currMeld,
+        rodzaj: currRodzaj,
+        dtStr: dt ? fmtDateTimePL(dt) : rawTime,
+        shiftKey,
+        zal,
+        funkcja: uVal,
+        colX: colKdr ? "KDR (6)" : (colSpec ? "Specjalist. (5)" : (colPodst ? "Podstawowe (4)" : ""))
+      });
+    }
+  }
+
+  return {
+    stopien,
+    imieNazwisko,
+    zwrot,
+    dFrom,
+    dTo,
+    minDateFound,
+    maxDateFound,
+    totalEventsInFile,
+    totalTakAllDates,
+    totalQualified: cardEntries.length,
+    cardEntries: cardEntries.slice(0, 30),
+    allAudit
+  };
+}
+
+// =========================================================================
+// RENDERING
+// =========================================================================
+function escapeHtml(s) {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function buildPageHtml(pageNum, entriesSlice, meta) {
+  const year = meta.dFrom ? meta.dFrom.getFullYear() : "";
+  const periodStr = (meta.dFrom && meta.dTo)
+    ? `w roku ${year} (${fmtDatePL(meta.dFrom)} - ${fmtDatePL(meta.dTo)})`
+    : "w roku ........";
+
+  const osobaParts = [meta.stopien, meta.imieNazwisko].filter(Boolean).join(" ");
+  const fullPerson = state.stanowisko.trim()
+    ? (osobaParts ? osobaParts + ", " + state.stanowisko.trim() : state.stanowisko.trim())
+    : osobaParts;
+
+  let tbodyRows = "";
+  for (let i = 0; i < 15; i++) {
+    const entry = entriesSlice[i];
+    const lpVal = entry ? entry.lp : "";
+    const dtVal = entry ? fmtDatePL(entry.date) : "";
+    const rodzVal = entry ? entry.rodzaj : "";
+    const podstVal = entry ? entry.podst : "";
+    const specVal = entry ? entry.spec : "";
+    const kdrVal = entry ? entry.kdr : "";
+    const meldVal = entry ? entry.meldunek : "";
+
+    tbodyRows += `
+      <tr class="data-row">
+        <td contenteditable="true">${escapeHtml(lpVal)}</td>
+        <td contenteditable="true">${escapeHtml(dtVal)}</td>
+        <td contenteditable="true">${escapeHtml(rodzVal)}</td>
+        <td class="col-x" contenteditable="true">${escapeHtml(podstVal)}</td>
+        <td class="col-x" contenteditable="true">${escapeHtml(specVal)}</td>
+        <td class="col-x" contenteditable="true">${escapeHtml(kdrVal)}</td>
+        <td contenteditable="true">${escapeHtml(meldVal)}</td>
+        <td contenteditable="true"></td>
+      </tr>`;
+  }
+
+  return `
+    <div class="karta-page">
+      <div class="karta-top-row">
+        <div>
+          <div class="pieczatka"></div>
+          <div class="pieczatka-lbl">(pieczątka jednostki)</div>
+        </div>
+        <div class="page-num">Strona ${pageNum} z 2</div>
+      </div>
+
+      <div class="karta-title">
+        Roczna karta ewidencji bezpośredniego udziału strażaka w działaniach ratowniczych, w tym ratowniczo-gaśniczych lub bezpośredniego kierowania tymi działaniami na miejscu zdarzenia
+      </div>
+      <div class="karta-period" contenteditable="true">${escapeHtml(periodStr)}</div>
+
+      <div class="karta-person-row">
+        <span contenteditable="true">${escapeHtml(meta.zwrot || "Pan")}</span>
+        <span class="karta-person-line" contenteditable="true">${escapeHtml(fullPerson)}</span>
+      </div>
+      <div class="karta-person-sub">(stopień, tytuł, imię, nazwisko, stanowisko)</div>
+
+      <table class="karta-tbl">
+        <colgroup>
+          <col class="c1"><col class="c2"><col class="c3"><col class="c4">
+          <col class="c5"><col class="c6"><col class="c7"><col class="c8">
+        </colgroup>
+        <thead>
+          <tr>
+            <th rowspan="2">Lp.</th>
+            <th rowspan="2">Data</th>
+            <th rowspan="2">Rodzaj zdarzenia<br>(pożar, miejscowe zagrożenie)</th>
+            <th colspan="3">Wykonywanie zadań*</th>
+            <th rowspan="2">Nazwa dokumentu źródłowego<br>(nr meldunku - inf. ze zdarzenia)</th>
+            <th rowspan="2" class="th-normal">Podpis strażaka biorącego udział w działaniach ratowniczych, w tym ratowniczo-gaśniczych lub bezpośrednio kierującego tymi działaniami na miejscu zdarzenia</th>
+          </tr>
+          <tr>
+            <th class="th-normal">podstawowych</th>
+            <th class="th-normal">specjalistycznych**</th>
+            <th class="th-normal">kierowanie działaniami ratowniczymi</th>
+          </tr>
+          <tr class="col-nums">
+            <td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td>
+          </tr>
+        </thead>
+        <tbody>
+          ${tbodyRows}
+        </tbody>
+      </table>
+
+      <div class="karta-footer">
+        <div class="foot-val" contenteditable="true">${escapeHtml(state.miejscowosc)}</div>
+        <div class="foot-plain">dnia ……………………………</div>
+        <div class="foot-sign-title">Sprawdził:</div>
+        <div class="foot-sign-title">Zatwierdził:</div>
+
+        <div class="foot-sub">(miejscowość)</div>
+        <div class="foot-sub"></div>
+        <div class="foot-sub">(podpis i pieczątka kierownika komórki operacyjnej lub dowódcy jednostki ratowniczo-gaśniczej)</div>
+        <div class="foot-sub">(podpis i pieczątka kierownika jednostki organizacyjnej)</div>
+      </div>
+
+      <div class="karta-notes">
+        <div class="notes-title">Objaśnienia:</div>
+        <div>* - wpisać znak X</div>
+        <div>** - dotyczy udziału w działaniach ratowniczych w ramach specjalistycznych grup roboczych</div>
+      </div>
+    </div>`;
+}
+
+function applySuggestedDates(isoFrom, isoTo) {
+  document.getElementById("inpDateFrom").value = isoFrom;
+  document.getElementById("inpDateTo").value = isoTo;
+  recalculateAll();
+}
+
+function openKartaTab() {
+  const btn = document.querySelector('.tab-btn[data-tab="tab-karta"]');
+  if (btn) switchTab("tab-karta", btn);
+}
+
+function recalculateAll() {
+  state.dateFrom = document.getElementById("inpDateFrom").value;
+  state.dateTo = document.getElementById("inpDateTo").value;
+  state.stanowisko = document.getElementById("inpStanowisko").value;
+  state.miejscowosc = document.getElementById("inpMiejscowosc").value;
+  state.krok1 = document.getElementById("inpKrok1").value;
+  document.getElementById("krok1Display").textContent = state.krok1;
+
+  const dFrom = parseIsoDate(state.dateFrom);
+  const dTo = parseIsoDate(state.dateTo);
+  const errEl = document.getElementById("dateError");
+  errEl.style.display = (dFrom && dTo && dTo < dFrom) ? "block" : "none";
+
+  const meta = processSwdData();
+
+  const pill = document.getElementById("statusPill");
+  if (meta.totalEventsInFile === 0) {
+    pill.textContent = "Brak wczytanych danych SWD";
+    pill.className = "status-pill empty";
+  } else if (meta.totalQualified >= 30) {
+    pill.textContent = `Na karcie: 30/30 dni (w zakresie: ${meta.totalQualified})`;
+    pill.className = "status-pill ok";
+  } else {
+    pill.textContent = `Na karcie: ${meta.totalQualified}/30 dni (brakuje: ${30 - meta.totalQualified})`;
+    pill.className = "status-pill warn";
+  }
+
+  const fb = document.getElementById("importFeedback");
+  if (meta.totalEventsInFile > 0) {
+    const who = [meta.stopien, meta.imieNazwisko].filter(Boolean).join(" ") || "nie wykryto nazwiska";
+    const src = state.loadedFileName ? ` (${state.loadedFileName}${state.loadedSheetName ? " -> " + state.loadedSheetName : ""})` : " (wklejone ze schowka)";
+    fb.className = meta.totalQualified > 0 ? "import-feedback ok" : "import-feedback warn";
+    fb.innerHTML = `
+      <span>Wczytano: <strong>${escapeHtml(who)}</strong>${escapeHtml(src)} — zdarzeń: ${meta.totalEventsInFile}, na karcie: <strong>${meta.cardEntries.length}/30</strong></span>
+      <span style="display:flex; gap:8px;">
+        <button class="btn btn-green" onclick="openKartaTab()">Otwórz Kartę do druku &rarr;</button>
+        <button class="btn btn-light" onclick="clearSwd()">Wyczyść</button>
+      </span>`;
+  } else {
+    fb.className = "import-feedback";
+    fb.innerHTML = "";
+  }
+
+  const sugEl = document.getElementById("dateSuggest");
+  if (meta.minDateFound && meta.maxDateFound && meta.totalTakAllDates > meta.totalQualified) {
+    const isoMin = fmtDateIso(meta.minDateFound);
+    const isoMax = fmtDateIso(meta.maxDateFound);
+    sugEl.style.display = "flex";
+    sugEl.innerHTML = `
+      <span>W wczytanym raporcie SWD są zdarzenia z okresu <strong>${fmtDatePL(meta.minDateFound)} – ${fmtDatePL(meta.maxDateFound)}</strong> (łącznie ${meta.totalTakAllDates} zaliczonych; w wybranym zakresie: ${meta.totalQualified}).</span>
+      <button class="btn btn-amber" onclick="applySuggestedDates('${isoMin}','${isoMax}')">Ustaw zakres z pliku</button>`;
+  } else {
+    sugEl.style.display = "none";
+    sugEl.innerHTML = "";
+  }
+
+  document.getElementById("bazaSummary").textContent =
+    `Zdarzenia w SWD: ${meta.totalEventsInFile} | Zaliczone dni w zakresie: ${meta.totalQualified} | Na karcie: ${meta.cardEntries.length}/30`;
+
+  const tbody = document.getElementById("previewBody");
+  if (meta.allAudit.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:18px; color:#64748B;">Brak danych. Wczytaj plik .xls/.xlsx/.csv/.txt albo wklej raport z systemu SWD PSP.</td></tr>';
+  } else {
+    tbody.innerHTML = meta.allAudit.map(a => `
+      <tr class="${a.rowClass}">
+        <td><strong>${escapeHtml(a.lp)}</strong></td>
+        <td>${escapeHtml(a.status)}</td>
+        <td>${escapeHtml(a.meldunek)}</td>
+        <td>${escapeHtml(a.rodzaj)}</td>
+        <td>${escapeHtml(a.dtStr)}</td>
+        <td>${escapeHtml(a.shiftKey)}</td>
+        <td>${escapeHtml(a.zal)}</td>
+        <td>${escapeHtml(a.funkcja)}</td>
+        <td>${escapeHtml(a.colX)}</td>
+      </tr>`).join("");
+  }
+
+  const p1 = buildPageHtml(1, meta.cardEntries.slice(0, 15), meta);
+  const p2 = buildPageHtml(2, meta.cardEntries.slice(15, 30), meta);
+  document.getElementById("printPages").innerHTML = p1 + p2;
+}
+
+// =========================================================================
+// UI INTERACTIONS & DRAG-AND-DROP
+// =========================================================================
+function switchTab(tabId, btn) {
+  document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+  document.getElementById(tabId).classList.add("active");
+  btn.classList.add("active");
+}
+
+function printCard() {
+  window.print();
+}
+
+function clearSwd() {
+  state.rows = [];
+  state.loadedFileName = "";
+  state.loadedSheetName = "";
+  syncTextareas("");
+  recalculateAll();
+}
+
+function handlePasteEvent(e, targetEl) {
+  const cb = e.clipboardData || window.clipboardData;
+  if (!cb) return;
+  const html = cb.getData("text/html");
+  const plain = cb.getData("text/plain");
+  if (html && html.includes("<table")) {
+    const parsed = parseHtmlTable(html);
+    if (parsed && parsed.length > 0) {
+      e.preventDefault();
+      state.rows = parsed;
+      state.loadedFileName = "";
+      state.loadedSheetName = "";
+      syncTextareas(rowsToTsv(parsed));
+      recalculateAll();
+      return;
+    }
+  }
+  if (plain) {
+    setTimeout(() => {
+      const txt = targetEl.value;
+      state.rows = parseDelimited(txt);
+      state.loadedFileName = "";
+      state.loadedSheetName = "";
+      syncTextareas(txt);
+      recalculateAll();
+    }, 0);
+  }
+}
+
+["pasteBox", "quickPasteBox"].forEach(id => {
+  const el = document.getElementById(id);
+  el.addEventListener("paste", e => handlePasteEvent(e, el));
+});
+
+document.getElementById("pasteBox").addEventListener("input", function() {
+  state.rows = parseDelimited(this.value);
+  state.loadedFileName = "";
+  recalculateAll();
+});
+
+const dz = document.getElementById("dropZone");
+["dragenter", "dragover"].forEach(evt => {
+  dz.addEventListener(evt, e => { e.preventDefault(); dz.classList.add("dragover"); });
+});
+["dragleave", "drop"].forEach(evt => {
+  dz.addEventListener(evt, e => { e.preventDefault(); dz.classList.remove("dragover"); });
+});
+dz.addEventListener("drop", e => {
+  const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (file) loadUploadedFile(file);
+});
+
+["inpDateFrom", "inpDateTo", "inpStanowisko", "inpMiejscowosc", "inpKrok1"].forEach(id => {
+  document.getElementById(id).addEventListener("input", recalculateAll);
+  document.getElementById(id).addEventListener("change", recalculateAll);
+});
+
+// =========================================================================
+// EXPORT SELF-CONTAINED HTML FILE
+// =========================================================================
+function exportHtml(cleanTemplate) {
+  const newConfig = {
+    dateFrom: document.getElementById("inpDateFrom").value,
+    dateTo: document.getElementById("inpDateTo").value,
+    stanowisko: cleanTemplate ? "" : document.getElementById("inpStanowisko").value,
+    miejscowosc: cleanTemplate ? "" : document.getElementById("inpMiejscowosc").value,
+    krok1: document.getElementById("inpKrok1").value,
+    rawTsv: cleanTemplate ? "" : rowsToTsv(state.rows)
+  };
+  const encoded = JSON.stringify(newConfig).replace(/<\//g, "<\\/");
+
+  const clone = document.documentElement.cloneNode(true);
+  clone.querySelector("#embeddedConfig").textContent = encoded;
+  clone.querySelector("#pasteBox").textContent = "";
+  clone.querySelector("#quickPasteBox").textContent = "";
+  clone.querySelector("#previewBody").innerHTML = "";
+  clone.querySelector("#printPages").innerHTML = "";
+  clone.querySelector("#importFeedback").className = "import-feedback";
+  clone.querySelector("#importFeedback").innerHTML = "";
+  clone.querySelector("#inpKrok1").style.display = "none";
+  clone.querySelector("#templateSaveBar").style.display = "none";
+  clone.querySelector("#btnToggleKrok1").textContent = "Edytuj KROK 1";
+  clone.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+  clone.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+  clone.querySelector("#tab-panel").classList.add("active");
+  clone.querySelector('.tab-btn[data-tab="tab-panel"]').classList.add("active");
+
+  const finalHtml = "<!DOCTYPE html>\n" + clone.outerHTML;
+  const blob = new Blob([finalHtml], { type: "text/html;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = cleanTemplate ? "Karta Ewidencji.html" : "Karta Ewidencji - kopia.html";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+loadInitialState();
+</script>
+</body>
+</html>

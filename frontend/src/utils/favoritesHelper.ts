@@ -98,6 +98,18 @@ export function getFavoriteVisual(
         color: '#00897B',
         typeLabel: 'Biuro',
       };
+    case 'biuro-test-sprawnosci':
+      return {
+        icon: 'fitness',
+        color: '#E65100',
+        typeLabel: 'Biuro',
+      };
+    case 'biuro-dokumenty':
+      return {
+        icon: 'documents',
+        color: '#5C6BC0',
+        typeLabel: 'Biuro',
+      };
     case 'biuro-kalendarz':
       return {
         icon: 'calendar',
@@ -206,6 +218,12 @@ export function navigateToFavorite(
       break;
     case 'biuro-moje-materialy':
       router.push(item.route || '/biuro/moje-materialy', navOptions);
+      break;
+    case 'biuro-test-sprawnosci':
+      router.push(item.route || '/biuro/test-sprawnosci', navOptions);
+      break;
+    case 'biuro-dokumenty':
+      router.push(item.route || '/biuro/dokumenty', navOptions);
       break;
     case 'biuro-kalendarz':
       router.push(item.route || '/biuro/kalendarz-psp', navOptions);

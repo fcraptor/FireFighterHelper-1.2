@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FileSystem from 'expo-file-system/legacy';
+import * as Location from 'expo-location';
 import { Platform } from 'react-native';
 import { devLog, devWarn } from '../utils/devLog';
 import {
@@ -11,6 +12,7 @@ import {
   findVoivodeshipEntry,
   getVoivodeshipOverlayFileName,
   getVoivodeshipOverlayUrl,
+  guessVoivodeshipByCoords,
   parseVoivodeshipOverlayJson,
 } from '../utils/mapOverlays';
 import { fetchWithTimeout } from '../utils/networkTimeout';
@@ -66,20 +68,51 @@ export async function resolveVoivodeshipFromLocation(
   lat: number,
   lng: number,
 ): Promise<VoivodeshipEntry | null> {
+  // 1. Najpierw natywny geokoder systemu (Android/iOS) — bez limitów Nominatim
+  if (Platform.OS !== 'web') {
+    try {
+      const results = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng });
+      if (Array.isArray(results)) {
+        for (const r of results) {
+          const candidates = [r.region, r.subregion, r.district].filter(Boolean) as string[];
+          for (const candidate of candidates) {
+            const matched = findVoivodeshipEntry(candidate);
+            if (matched) return matched;
+          }
+        }
+      }
+    } catch (err) {
+      devWarn('[MapOverlays] Native reverseGeocodeAsync failed, trying Nominatim:', err);
+    }
+  }
+
+  // 2. Fallback: Nominatim (state + kod ISO3166-2-lvl4 np. PL-24)
   try {
     const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&addressdetails=1&accept-language=pl`;
     const response = await fetchWithTimeout(
       url,
-      { headers: { 'User-Agent': 'FireFighterHelper' } },
+      {
+        headers: {
+          'User-Agent': 'FireFighterHelper/1.0 (https://github.com/fcraptor/FireFighterHelper-1.2)',
+        },
+      },
       8000,
     );
-    if (!response.ok) return null;
-    const data = await response.json();
-    const state = data?.address?.state || data?.address?.region || '';
-    return findVoivodeshipEntry(String(state));
+    if (response.ok) {
+      const data = await response.json();
+      const addr = data?.address || {};
+      const stateCandidates = [addr['ISO3166-2-lvl4'], addr.state, addr.region].filter(Boolean);
+      for (const candidate of stateCandidates) {
+        const matched = findVoivodeshipEntry(String(candidate));
+        if (matched) return matched;
+      }
+    }
   } catch {
-    return null;
+    // Przejdź do fallbacku po współrzędnych
   }
+
+  // 3. Ostateczny fallback offline po współrzędnych w Polsce
+  return guessVoivodeshipByCoords(lat, lng);
 }
 
 export interface VoivodeshipLoadResult<T> {
@@ -95,16 +128,48 @@ const downloadVoivodeshipFile = async <T extends AedPoint | RoadMilestone>(
 ): Promise<T[] | null> => {
   const url = getVoivodeshipOverlayUrl(kind, voivodeship.slug);
   const fileName = getVoivodeshipOverlayFileName(kind, voivodeship.slug);
+  const dir = await ensureOverlaysDir();
+
+  // Na Androidzie/iOS FileSystem.downloadAsync natywnie i niezawodnie obsługuje przekierowania GitHub CDN
+  if (dir && Platform.OS !== 'web') {
+    const targetPath = `${dir}${fileName}`;
+    const tmpPath = `${dir}${fileName}.tmp`;
+    try {
+      devLog(`[MapOverlays] Native download ${url}`);
+      const dl = await FileSystem.downloadAsync(url, tmpPath, {
+        headers: {
+          Accept: 'application/json,application/octet-stream,*/*',
+          'User-Agent': 'FireFighterHelper/1.0',
+        },
+      });
+      if (dl.status >= 200 && dl.status < 300) {
+        const text = await FileSystem.readAsStringAsync(tmpPath);
+        const parsed = parseVoivodeshipOverlayJson<T>(text, kind);
+        if (parsed) {
+          await FileSystem.deleteAsync(targetPath, { idempotent: true });
+          await FileSystem.moveAsync({ from: tmpPath, to: targetPath });
+          await saveMetaEntry(fileName, parsed.length);
+          return parsed;
+        }
+      }
+      await FileSystem.deleteAsync(tmpPath, { idempotent: true });
+    } catch (dlErr) {
+      devWarn(`[MapOverlays] Native downloadAsync failed for ${fileName}, trying fetch:`, dlErr);
+      try {
+        await FileSystem.deleteAsync(tmpPath, { idempotent: true });
+      } catch {}
+    }
+  }
 
   try {
-    devLog(`[MapOverlays] Downloading ${url}`);
+    devLog(`[MapOverlays] Fetch download ${url}`);
     const response = await fetchWithTimeout(
       url,
       {
         method: 'GET',
         headers: {
           Accept: 'application/json,application/octet-stream,*/*',
-          'User-Agent': 'FireFighterHelper',
+          'User-Agent': 'FireFighterHelper/1.0',
         },
       },
       15000,
@@ -122,7 +187,6 @@ const downloadVoivodeshipFile = async <T extends AedPoint | RoadMilestone>(
       return null;
     }
 
-    const dir = await ensureOverlaysDir();
     if (dir) {
       try {
         await FileSystem.writeAsStringAsync(`${dir}${fileName}`, text);

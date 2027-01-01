@@ -47,6 +47,7 @@ import { PrivacyPolicyModal } from '../src/components/PrivacyPolicyModal';
 import { AboutAppData } from '../src/types';
 
 const SUPPORT_EMAIL = 'pomocnik.strazaka@gmail.com';
+const PANEL_SK_URL = 'https://panel-sk-kdr.web.app';
 
 const THEME_OPTIONS: { value: ThemePreference; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
   { value: 'system', label: 'Systemowy', icon: 'phone-portrait-outline' },
@@ -82,6 +83,8 @@ export default function UstawieniaScreen() {
   // KDR / SK connection config
   const [skConfig, setSkConfig] = useState<SkConnectionConfig>({ skCode: '', kdrName: '' });
   const [skModalVisible, setSkModalVisible] = useState(false);
+  const [skInfoExpanded, setSkInfoExpanded] = useState(false);
+  const [skUrlCopied, setSkUrlCopied] = useState(false);
 
   // Keep screen awake during action
   const [keepAwakeAction, setKeepAwakeAction] = useState(false);
@@ -132,6 +135,29 @@ export default function UstawieniaScreen() {
 
   const openSkModal = () => {
     setSkModalVisible(true);
+  };
+
+  const handleOpenPanelSk = async () => {
+    try {
+      await Linking.openURL(PANEL_SK_URL);
+    } catch {
+      Alert.alert('Panel SK', `Otwórz w przeglądarce na komputerze:\n\n${PANEL_SK_URL}`);
+    }
+  };
+
+  const handleCopyPanelSkUrl = async () => {
+    try {
+      await Clipboard.setStringAsync(PANEL_SK_URL);
+      if (!isMountedRef.current) return;
+      setSkUrlCopied(true);
+      setTimeout(() => {
+        if (isMountedRef.current) {
+          setSkUrlCopied(false);
+        }
+      }, 2000);
+    } catch {
+      Alert.alert('Panel SK', PANEL_SK_URL);
+    }
   };
 
   const handleSkConfigCompleted = (result: ApplySkConfigChangeResult) => {
@@ -404,6 +430,114 @@ export default function UstawieniaScreen() {
             </View>
             <Ionicons name="chevron-forward" size={22} color={colors.textSecondary} />
           </TouchableOpacity>
+
+          <View style={[styles.divider, { backgroundColor: colors.border }]} />
+
+          <TouchableOpacity
+            style={styles.settingRow}
+            onPress={() => setSkInfoExpanded((prev) => !prev)}
+            activeOpacity={0.75}
+            testID="settings-panel-sk-info-toggle"
+          >
+            <View style={styles.settingInfo}>
+              <Ionicons name="desktop-outline" size={22} color={colors.text} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.settingLabel, { color: colors.text }]}>
+                  Jak działa Panel SK?
+                </Text>
+                <Text style={[styles.settingHint, { color: colors.textSecondary }]}>
+                  Podgląd notatek KDR na żywo na komputerze w Stanowisku Kierowania
+                </Text>
+              </View>
+            </View>
+            <Ionicons
+              name={skInfoExpanded ? 'chevron-up' : 'chevron-down'}
+              size={22}
+              color={colors.textSecondary}
+            />
+          </TouchableOpacity>
+
+          {skInfoExpanded && (
+            <View
+              style={[
+                styles.skInfoBody,
+                { backgroundColor: colors.surface, borderTopColor: colors.border },
+              ]}
+              testID="settings-panel-sk-info-body"
+            >
+              <Text style={[styles.skInfoIntro, { color: colors.text }]}>
+                Panel SK pozwala dyspozytorowi podglądać na komputerze dane z Notatki KDR w czasie
+                rzeczywistym i kopiować je jednym kliknięciem do SWD.
+              </Text>
+
+              <View style={styles.skInfoSteps}>
+                <Text style={[styles.skInfoStep, { color: colors.textSecondary }]}>
+                  <Text style={{ color: colors.text, fontWeight: '700' }}>1. Konto w SK: </Text>
+                  Stanowisko Kierowania zakłada konto na stronie Panelu SK (e-mail, unikalny Kod SK
+                  i hasło). Kod SK jest na stałe przypisany do tego konta — inne jednostki nie mają
+                  dostępu do notatek.
+                </Text>
+                <Text style={[styles.skInfoStep, { color: colors.textSecondary }]}>
+                  <Text style={{ color: colors.text, fontWeight: '700' }}>2. Konfiguracja KDR: </Text>
+                  Wpisz w pozycji powyżej otrzymany Kod SK oraz swój Kryptonim KDR.
+                </Text>
+                <Text style={[styles.skInfoStep, { color: colors.textSecondary }]}>
+                  <Text style={{ color: colors.text, fontWeight: '700' }}>3. Synchronizacja: </Text>
+                  Podczas akcji dane z Notatki KDR przesyłają się automatycznie. Bez zasięgu
+                  zapisują się w telefonie i trafią do SK po powrocie sieci.
+                </Text>
+                <Text style={[styles.skInfoStep, { color: colors.textSecondary }]}>
+                  <Text style={{ color: colors.text, fontWeight: '700' }}>4. Prywatność: </Text>
+                  Zdjęcia z akcji nigdy nie opuszczają telefonu, a kopie notatek na serwerze są
+                  automatycznie usuwane po 180 dniach.
+                </Text>
+              </View>
+
+              <View
+                style={[
+                  styles.skLinkRow,
+                  { backgroundColor: colors.card, borderColor: colors.border },
+                ]}
+              >
+                <TouchableOpacity
+                  style={styles.skLinkPress}
+                  onPress={handleOpenPanelSk}
+                  activeOpacity={0.75}
+                  testID="settings-panel-sk-open-url"
+                >
+                  <Ionicons name="globe-outline" size={18} color={colors.primary} />
+                  <Text
+                    style={[styles.skLinkText, { color: colors.primary }]}
+                    numberOfLines={1}
+                  >
+                    panel-sk-kdr.web.app
+                  </Text>
+                  <Ionicons name="open-outline" size={16} color={colors.primary} />
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.skCopyBtn,
+                    {
+                      backgroundColor: skUrlCopied ? colors.success : colors.primary,
+                    },
+                  ]}
+                  onPress={handleCopyPanelSkUrl}
+                  activeOpacity={0.8}
+                  testID="settings-panel-sk-copy-url"
+                >
+                  <Ionicons
+                    name={skUrlCopied ? 'checkmark' : 'copy-outline'}
+                    size={15}
+                    color="#FFFFFF"
+                  />
+                  <Text style={styles.skCopyBtnText}>
+                    {skUrlCopied ? 'Skopiowano' : 'Kopiuj'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
 
           <View style={[styles.divider, { backgroundColor: colors.border }]} />
 
@@ -805,5 +939,61 @@ const styles = StyleSheet.create({
   brandNoteText: {
     fontSize: 12,
     lineHeight: 18,
+  },
+  skInfoBody: {
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 10,
+  },
+  skInfoIntro: {
+    fontSize: 13,
+    lineHeight: 19,
+    fontWeight: '500',
+  },
+  skInfoSteps: {
+    gap: 7,
+  },
+  skInfoStep: {
+    fontSize: 12.5,
+    lineHeight: 18.5,
+  },
+  skLinkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingLeft: 12,
+    paddingRight: 6,
+    paddingVertical: 6,
+    gap: 8,
+    marginTop: 2,
+  },
+  skLinkPress: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 4,
+  },
+  skLinkText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    textDecorationLine: 'underline',
+    flexShrink: 1,
+  },
+  skCopyBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 8,
+  },
+  skCopyBtnText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
   },
 });

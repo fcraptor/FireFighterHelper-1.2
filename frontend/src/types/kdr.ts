@@ -84,7 +84,8 @@ export interface KdrNote {
   dataZdarzenia?: string;
   czasyZdarzenia?: KdrActionTimes;
 
-  // 33.1 Dane opisowe i notatka głosowa
+  // Notatka głosowa (dyktowanie z parserem) i 33.1 Dane opisowe (szablony)
+  notatkaGlosowa: string;
   opis: string;
 
   // 4. Rodzaj zdarzenia
@@ -180,6 +181,7 @@ export const createEmptyKdrNote = (): KdrNote => ({
   syncStatus: 'pending',
   dataZdarzenia: '',
   czasyZdarzenia: {},
+  notatkaGlosowa: '',
   opis: '',
   adres: '',
   pogoda: '',

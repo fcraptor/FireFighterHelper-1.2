@@ -13,10 +13,14 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 
 import { useTheme } from '../../src/contexts/ThemeContext';
+import { useKeyboardScroll } from '../../src/hooks/useKeyboardScroll';
 import {
+  buildChatGptPhotoPrompt,
+  buildChatGptPhotoUrl,
   buildChatGptPrompt,
   buildChatGptUrl,
   buildKartyRatowniczeUrl,
@@ -31,6 +35,11 @@ export default function KartyRatowniczeScreen() {
   const [mode, setMode] = useState<RescueSearchMode>('model');
   const [query, setQuery] = useState('');
   const [error, setError] = useState('');
+  const {
+    scrollViewRef,
+    keyboardPaddingBottom,
+    scrollViewProps: keyboardScrollProps,
+  } = useKeyboardScroll();
 
   const placeholder = mode === 'model'
     ? 'Wpisz marke i model + rok jak znasz'
@@ -82,6 +91,18 @@ export default function KartyRatowniczeScreen() {
     await openExternalUrl(buildChatGptUrl(trimmed));
   };
 
+  const handleChatGptPhotoSearch = async () => {
+    setError('');
+
+    try {
+      await Clipboard.setStringAsync(buildChatGptPhotoPrompt());
+    } catch {
+      // Ignore clipboard error and continue to open ChatGPT.
+    }
+
+    await openExternalUrl(buildChatGptPhotoUrl());
+  };
+
   const handleRescueCodeSearch = async () => {
     const trimmed = validate();
     if (!trimmed) return;
@@ -125,10 +146,15 @@ export default function KartyRatowniczeScreen() {
         style={styles.flex}
       >
         <ScrollView
+          ref={scrollViewRef}
           style={styles.flex}
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[
+            styles.content,
+            keyboardPaddingBottom > 0 && { paddingBottom: keyboardPaddingBottom },
+          ]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
+          {...keyboardScrollProps}
         >
           <View style={[styles.segmentedControl, { backgroundColor: colors.surface, borderColor: colors.border }]}> 
             <Pressable
@@ -189,8 +215,22 @@ export default function KartyRatowniczeScreen() {
                   <Text style={styles.primaryButtonText}>Szukaj w ChatGPT</Text>
                 </Pressable>
 
-                <Text style={[styles.noteText, { color: noteColor }]}> 
-                  Po przekierowaniu do ChatGPT możesz też dodać zdjęcie pojazdu — AI często pomaga znaleźć kartę ratowniczą po fotografii.
+                <Pressable
+                  onPress={handleChatGptPhotoSearch}
+                  style={[
+                    styles.photoButton,
+                    { backgroundColor: colors.surface, borderColor: colors.primary },
+                  ]}
+                  testID="search-chatgpt-photo-button"
+                >
+                  <Ionicons name="camera-outline" size={20} color={colors.primary} />
+                  <Text style={[styles.photoButtonText, { color: colors.primary }]}>
+                    Wyszukaj po zdjęciu (ChatGPT)
+                  </Text>
+                </Pressable>
+
+                <Text style={[styles.noteText, { color: noteColor }]}>
+                  Po otwarciu ChatGPT dodaj zdjęcie pojazdu ikoną „+” / aparatu i wyślij gotowe zapytanie.
                 </Text>
 
                 <Pressable
@@ -280,6 +320,21 @@ const styles = StyleSheet.create({
   primaryButtonText: {
     color: '#FFFFFF',
     fontSize: 16,
+    fontWeight: '800',
+  },
+  photoButton: {
+    alignItems: 'center',
+    borderRadius: 16,
+    borderWidth: 1.5,
+    flexDirection: 'row',
+    gap: 8,
+    justifyContent: 'center',
+    marginTop: 12,
+    minHeight: 54,
+    paddingHorizontal: 18,
+  },
+  photoButtonText: {
+    fontSize: 15.5,
     fontWeight: '800',
   },
   noteText: {

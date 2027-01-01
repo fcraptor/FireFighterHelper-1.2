@@ -56,6 +56,18 @@ export default function BiuroLayout() {
         }}
       />
       <Stack.Screen
+        name="test-sprawnosci"
+        options={{
+          title: 'Test sprawności fizycznej',
+        }}
+      />
+      <Stack.Screen
+        name="dokumenty"
+        options={{
+          title: 'Dokumenty dla strażaków',
+        }}
+      />
+      <Stack.Screen
         name="testy-kpp"
         options={{
           headerShown: false,

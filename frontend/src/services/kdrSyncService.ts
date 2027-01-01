@@ -387,6 +387,8 @@ export const normalizeKdrNote = (raw?: Partial<KdrNote> | null): KdrNote => {
   return {
     ...base,
     ...raw,
+    notatkaGlosowa: String(raw.notatkaGlosowa ?? ''),
+    opis: String(raw.opis ?? ''),
     podrodzajeMz: Array.isArray(raw.podrodzajeMz)
       ? migrateStringList(raw.podrodzajeMz, LEGACY_PODRODZAJE_MZ_MAP)
       : base.podrodzajeMz,
@@ -584,6 +586,7 @@ export const buildIncidentFirebasePayload = (
     photos: _photos,
     syncStatus: _noteSyncStatus,
     manuallyEdited: _manuallyEdited,
+    notatkaGlosowa: _notatkaGlosowa,
     ...textNote
   } = incident.note;
   return sanitizeFirebasePayload({
@@ -1157,6 +1160,7 @@ export const buildKdrShareFirebasePayload = (
     photos: _photos,
     syncStatus: _noteSyncStatus,
     manuallyEdited: _manuallyEdited,
+    notatkaGlosowa: _notatkaGlosowa,
     ...textNote
   } = incident.note;
   return sanitizeFirebasePayload({

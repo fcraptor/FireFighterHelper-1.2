@@ -82,7 +82,7 @@ export const buildKdrHtml = (note: KdrNote, meta?: KdrExportMeta): string => {
     row('Baza', czasy.baza),
   ].join('');
 
-  const card33_1 = row('33.1. Dane opisowe i notatka głosowa', note.opis);
+  const card33_1 = row('33.1. Dane opisowe', note.opis);
 
   const card4_7 = [
     row('4. Rodzaj zdarzenia', note.incidentType),
@@ -249,7 +249,7 @@ export const buildKdrHtml = (note: KdrNote, meta?: KdrExportMeta): string => {
   </style></head><body>
     <h1>${esc(pdfTitle)}</h1><div class="date">${esc(date)}</div>
     ${section('Czasy zdarzenia', cardTimes)}
-    ${section('33.1. Dane opisowe i notatka głosowa', card33_1)}
+    ${section('33.1. Dane opisowe', card33_1)}
     ${section('4–7. Rodzaj zdarzenia, lokalizacja i obiekt', card4_7)}
     ${section('14–18. Siły i środki, działania, sprzęt i miejsce', card14_18)}
     ${section('19–20. Użyte środki, zaopatrzenie wodne i Nr ONZ', card19_20)}

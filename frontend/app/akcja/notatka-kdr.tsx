@@ -24,6 +24,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { useTheme } from '../../src/contexts/ThemeContext';
 import { useActionKeepAwake } from '../../src/services/keepAwakeSettings';
+import { useKeyboardScroll } from '../../src/hooks/useKeyboardScroll';
 import {
   ActionTimeKey,
   createEmptyCommanderEntry,
@@ -85,6 +86,14 @@ import {
 import { KdrTemplatesModal } from '../../src/components/kdr/KdrTemplatesModal';
 import { KdrPcShareModal } from '../../src/components/kdr/KdrPcShareModal';
 import { SkConnectionModal } from '../../src/components/kdr/SkConnectionModal';
+import { KdrCrewDatabaseModal } from '../../src/components/kdr/KdrCrewDatabaseModal';
+import { KdrCrewPickerModal } from '../../src/components/kdr/KdrCrewPickerModal';
+import { loadCrewDatabase } from '../../src/services/kdrCrewDatabaseStorage';
+import {
+  appendRescuersCommaSeparated,
+  KdrCrewMember,
+  KdrCrewRole,
+} from '../../src/utils/kdrCrewHelpers';
 
 const ACTION_TIME_BUTTONS: { key: ActionTimeKey; label: string; color: string }[] = [
   { key: 'wyjazd', label: 'Wyjazd', color: '#616161' },
@@ -205,8 +214,8 @@ interface TextSelectionRange {
 
 const DEFAULT_DICTATION_TARGET: DictationTarget = {
   kind: 'note',
-  field: 'opis',
-  label: '33.1. Dane opisowe',
+  field: 'notatkaGlosowa',
+  label: 'Notatka głosowa',
 };
 
 const insertTextAtSelection = (
@@ -615,6 +624,7 @@ const SubSectionBox = ({ title, children }: { title: string; children: React.Rea
 const hasMeaningfulNoteContent = (n: KdrNote): boolean => {
   if (n.manuallyEdited && Object.keys(n.manuallyEdited).length > 0) return true;
   if (
+    n.notatkaGlosowa?.trim() ||
     n.opis?.trim() ||
     n.adres?.trim() ||
     n.pogoda?.trim() ||
@@ -678,8 +688,26 @@ const KdrScreen = () => {
   const [pcShareModalVisible, setPcShareModalVisible] = useState(false);
   const [pcShareSession, setPcShareSession] = useState<KdrPcShareSession | null>(null);
   const [pcShareLoading, setPcShareLoading] = useState(false);
+  const [crewDatabase, setCrewDatabase] = useState<KdrCrewMember[]>([]);
+  const [crewPickerRole, setCrewPickerRole] = useState<KdrCrewRole | null>(null);
+  const [crewDbModalVisible, setCrewDbModalVisible] = useState(false);
+  const [crewDbInitialRole, setCrewDbInitialRole] = useState<KdrCrewRole | null>(null);
   const [pcShareError, setPcShareError] = useState<string | null>(null);
   const pcShareSyncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const anyModalOpen =
+    crewDbModalVisible ||
+    crewPickerRole !== null ||
+    skModalVisible ||
+    templatesModalVisible ||
+    photosModalVisible ||
+    pcShareModalVisible;
+
+  const {
+    scrollViewRef,
+    keyboardPaddingBottom,
+    scrollFocusedInputIntoView,
+    scrollViewProps: keyboardScrollProps,
+  } = useKeyboardScroll({ enabled: !anyModalOpen });
 
   const getTargetKey = (target: DictationTarget) =>
     target.kind === 'commander'
@@ -693,7 +721,8 @@ const KdrScreen = () => {
     if (!selectionByFieldRef.current[nextKey]) {
       selectionByFieldRef.current[nextKey] = { start: currentText.length, end: currentText.length };
     }
-  }, []);
+    scrollFocusedInputIntoView(90);
+  }, [scrollFocusedInputIntoView]);
 
   const updateDictationSelection = useCallback((targetKey: string, selection: TextSelectionRange) => {
     selectionByFieldRef.current[targetKey] = selection;
@@ -912,8 +941,10 @@ const KdrScreen = () => {
       );
       selectionByFieldRef.current[targetKey] = { start: nextCursor, end: nextCursor };
 
-      if (target.field === 'opis') {
-        return ensureActionDate(parseKdrDictation(nextVal, { ...current, opis: nextVal }).note);
+      if (target.field === 'notatkaGlosowa') {
+        return ensureActionDate(
+          parseKdrDictation(nextVal, { ...current, notatkaGlosowa: nextVal }).note,
+        );
       }
 
       return ensureActionDate({
@@ -997,14 +1028,6 @@ const KdrScreen = () => {
         liczbaPradow: total > 0 ? String(total) : '',
       };
     });
-  };
-
-  const runOpisParser = () => {
-    if (!note.opis.trim()) {
-      Alert.alert('Auto uzupełnianie', 'Najpierw wpisz lub dyktuj dane opisowe.');
-      return;
-    }
-    setNote((current) => ensureActionDate(parseKdrDictation(current.opis, current).note));
   };
 
   const startDictation = async () => {
@@ -1212,20 +1235,23 @@ const KdrScreen = () => {
     updateCommanderField(index, 'name', callsign);
   };
 
-  const copyKdrCallsignToCommander = () => {
-    const callsign = skConfig.kdrName.trim();
-    if (!callsign) {
-      Alert.alert(
-        'Brak kryptonimu KDR',
-        'Najpierw wpisz swój Kryptonim / KDR w ustawieniach „Połączenie z SK”.',
-        [
-          { text: 'Anuluj', style: 'cancel' },
-          { text: 'Ustaw SK', onPress: openSkModal },
-        ],
-      );
-      return;
+  const handleSelectCrewSingle = (displayName: string) => {
+    if (crewPickerRole === 'dowodca') {
+      updateCrewField('dowodca', displayName);
+    } else if (crewPickerRole === 'kierowca') {
+      updateCrewField('kierowca', displayName);
     }
-    updateCrewField('dowodca', callsign);
+  };
+
+  const handleAddCrewRescuers = (displayNames: string[]) => {
+    const nextValue = appendRescuersCommaSeparated(note.obsada?.ratownicy || '', displayNames);
+    updateCrewField('ratownicy', nextValue);
+  };
+
+  const handleOpenCrewDatabase = (preselectedRole: KdrCrewRole | null = null) => {
+    setCrewPickerRole(null);
+    setCrewDbInitialRole(preselectedRole);
+    setCrewDbModalVisible(true);
   };
 
   const fetchTimeForCommander = (index: number) => {
@@ -1388,9 +1414,13 @@ const KdrScreen = () => {
     isMountedRef.current = true;
     let mounted = true;
     const initialize = async () => {
-      const config = await loadSkConnectionConfig();
+      const [config, savedCrew] = await Promise.all([
+        loadSkConnectionConfig(),
+        loadCrewDatabase(),
+      ]);
       if (!mounted) return;
       setSkConfig(config);
+      setCrewDatabase(savedCrew);
       setSkConfigLoaded(true);
 
       if (requestedIncidentId) {
@@ -1998,7 +2028,7 @@ const KdrScreen = () => {
               <Text style={styles.dictationText}>{recognizing ? 'Zatrzymaj' : 'Dyktuj'}</Text>
             </TouchableOpacity>
           </View>
-          {dictationTarget.kind !== 'note' || dictationTarget.field !== 'opis' ? (
+          {dictationTarget.kind !== 'note' || dictationTarget.field !== 'notatkaGlosowa' ? (
             <View
               style={[
                 styles.dictationTargetChip,
@@ -2011,7 +2041,7 @@ const KdrScreen = () => {
               <TouchableOpacity
                 onPress={resetDictationTargetToOpis}
                 hitSlop={6}
-                accessibilityLabel="Wróć z dyktowaniem do 33.1 Dane opisowe"
+                accessibilityLabel="Wróć z dyktowaniem do Notatka głosowa"
               >
                 <Ionicons name="close-circle" size={16} color={colors.textSecondary} />
               </TouchableOpacity>
@@ -2019,43 +2049,36 @@ const KdrScreen = () => {
           ) : null}
         </View>
 
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          {/* 33.1. Dane opisowe i notatka głosowa */}
-          <Card title="33.1. Dane opisowe i notatka głosowa">
-            <View style={styles.fieldWrap}>
-              <View style={styles.opisInputWrap}>
-                <TextInput
-                  value={note.opis}
-                  onChangeText={(value) => setField('opis', value)}
-                  onFocus={() => registerDictationFocus(DEFAULT_DICTATION_TARGET, note.opis)}
-                  onSelectionChange={(e) => {
-                    const sel = e?.nativeEvent?.selection;
-                    if (sel && typeof sel.start === 'number' && typeof sel.end === 'number') {
-                      updateDictationSelection('note:opis', { start: sel.start, end: sel.end });
-                    }
-                  }}
-                  multiline
-                  style={[
-                    styles.input,
-                    styles.textArea,
-                    {
-                      color: colors.text,
-                      backgroundColor: colors.background,
-                      borderColor: note.manuallyEdited.opis ? colors.primary : colors.border,
-                    },
-                  ]}
-                />
-                {!note.opis ? (
-                  <Text pointerEvents="none" style={styles.opisPlaceholder}>
-                    Dyktuj notatkę używając zwrotów zapisanych identycznie jak w notatce, np. „Powierzchnia zdarzenia 34 m2”. NIE używaj sloganów, np. „paliło się 34 m2”.
-                  </Text>
-                ) : null}
-              </View>
-            </View>
-            <TouchableOpacity onPress={runOpisParser} style={[styles.autoParseButton, { backgroundColor: colors.primary }]}>
-              <Ionicons name="sparkles-outline" size={18} color="#fff" />
-              <Text style={styles.autoParseButtonText}>Auto uzupełnianie z danych opisowych</Text>
-            </TouchableOpacity>
+        <ScrollView
+          ref={scrollViewRef}
+          style={styles.scroll}
+          contentContainerStyle={[
+            styles.content,
+            keyboardPaddingBottom > 0 && { paddingBottom: keyboardPaddingBottom },
+          ]}
+          keyboardShouldPersistTaps="handled"
+          {...keyboardScrollProps}
+        >
+          {/* Notatka głosowa (dyktowanie + automatyczny parser) */}
+          <Card title="Notatka głosowa">
+            <Field
+              field="notatkaGlosowa"
+              dictationLabel="Notatka głosowa"
+              placeholder="Dyktuj zwrotami jak w notatce, np. „Powierzchnia zdarzenia 34 m2”..."
+              autoGrow
+              noBottomMargin
+            />
+          </Card>
+
+          {/* 33.1. Dane opisowe (szablony) */}
+          <Card title="33.1. Dane opisowe (naciśnij w wybrane miejsce i dyktuj)">
+            <Field
+              field="opis"
+              dictationLabel="33.1. Dane opisowe"
+              placeholder="Wpisz dane opisowe lub użyj przycisku Szablony..."
+              autoGrow
+              noBottomMargin
+            />
           </Card>
 
           {/* 4. Rodzaj zdarzenia */}
@@ -2561,11 +2584,13 @@ const KdrScreen = () => {
                 ]}
               />
               <TouchableOpacity
-                onPress={copyKdrCallsignToCommander}
-                style={[styles.inlineActionBtn, { backgroundColor: colors.primary }]}
-                testID="kdr-crew-commander-auto-btn"
+                onPress={() => setCrewPickerRole('dowodca')}
+                activeOpacity={0.8}
+                style={[styles.crewAddBtn, { backgroundColor: colors.primary }]}
+                accessibilityLabel="Wybierz dowódcę z bazy"
+                testID="kdr-crew-add-dowodca-btn"
               >
-                <Text style={styles.inlineActionBtnText}>Auto</Text>
+                <Ionicons name="add" size={20} color="#FFFFFF" />
               </TouchableOpacity>
             </View>
 
@@ -2598,38 +2623,74 @@ const KdrScreen = () => {
                   },
                 ]}
               />
+              <TouchableOpacity
+                onPress={() => setCrewPickerRole('kierowca')}
+                activeOpacity={0.8}
+                style={[styles.crewAddBtn, { backgroundColor: colors.primary }]}
+                accessibilityLabel="Wybierz kierowcę z bazy"
+                testID="kdr-crew-add-kierowca-btn"
+              >
+                <Ionicons name="add" size={20} color="#FFFFFF" />
+              </TouchableOpacity>
             </View>
 
-            <View style={[styles.fieldWrap, styles.noBottomMargin]}>
+            <View style={styles.fieldWrap}>
               <Text style={[styles.label, { color: colors.textSecondary }]}>Ratownicy</Text>
-              <TextInput
-                value={note.obsada?.ratownicy || ''}
-                onChangeText={(value) => updateCrewField('ratownicy', value)}
-                onFocus={() =>
-                  registerDictationFocus(
-                    { kind: 'crew', field: 'ratownicy', label: '33.6. Ratownicy' },
-                    note.obsada?.ratownicy || '',
-                  )
-                }
-                onSelectionChange={(e) => {
-                  const sel = e?.nativeEvent?.selection;
-                  if (sel && typeof sel.start === 'number' && typeof sel.end === 'number') {
-                    updateDictationSelection('crew:ratownicy', { start: sel.start, end: sel.end });
+              <View style={styles.crewRescuersRow}>
+                <TextInput
+                  value={note.obsada?.ratownicy || ''}
+                  onChangeText={(value) => updateCrewField('ratownicy', value)}
+                  onFocus={() =>
+                    registerDictationFocus(
+                      { kind: 'crew', field: 'ratownicy', label: '33.6. Ratownicy' },
+                      note.obsada?.ratownicy || '',
+                    )
                   }
-                }}
-                placeholder="Wpisz ratowników biorących udział w działaniach..."
-                placeholderTextColor={colors.textSecondary}
-                multiline
-                style={[
-                  styles.autoGrowInput,
-                  {
-                    color: colors.text,
-                    backgroundColor: colors.background,
-                    borderColor: note.manuallyEdited.obsada ? colors.primary : colors.border,
-                  },
-                ]}
-              />
+                  onSelectionChange={(e) => {
+                    const sel = e?.nativeEvent?.selection;
+                    if (sel && typeof sel.start === 'number' && typeof sel.end === 'number') {
+                      updateDictationSelection('crew:ratownicy', { start: sel.start, end: sel.end });
+                    }
+                  }}
+                  placeholder="Wpisz ratowników biorących udział w działaniach..."
+                  placeholderTextColor={colors.textSecondary}
+                  multiline
+                  style={[
+                    styles.autoGrowInput,
+                    styles.crewRescuersInput,
+                    {
+                      color: colors.text,
+                      backgroundColor: colors.background,
+                      borderColor: note.manuallyEdited.obsada ? colors.primary : colors.border,
+                    },
+                  ]}
+                />
+                <TouchableOpacity
+                  onPress={() => setCrewPickerRole('ratownik')}
+                  activeOpacity={0.8}
+                  style={[styles.crewAddBtn, { backgroundColor: colors.primary }]}
+                  accessibilityLabel="Dodaj ratowników z bazy"
+                  testID="kdr-crew-add-ratownicy-btn"
+                >
+                  <Ionicons name="add" size={20} color="#FFFFFF" />
+                </TouchableOpacity>
+              </View>
             </View>
+
+            <TouchableOpacity
+              onPress={() => handleOpenCrewDatabase(null)}
+              activeOpacity={0.8}
+              style={[
+                styles.crewDbBtn,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+              testID="kdr-crew-database-btn"
+            >
+              <Ionicons name="people-outline" size={18} color={colors.primary} />
+              <Text style={[styles.crewDbBtnText, { color: colors.text }]}>
+                Baza ratowników{crewDatabase.length > 0 ? ` (${crewDatabase.length})` : ''}
+              </Text>
+            </TouchableOpacity>
           </Card>
 
           <TouchableOpacity
@@ -2697,6 +2758,34 @@ const KdrScreen = () => {
           onGenerateNewCode={handleGenerateNewPcShareCode}
           onStopSharing={() => {
             void handleStopPcShare();
+          }}
+        />
+
+        {/* Modal: Wybór obsady z bazy (pkt 33.6) */}
+        <KdrCrewPickerModal
+          visible={crewPickerRole !== null}
+          role={crewPickerRole}
+          members={crewDatabase}
+          crew={{
+            dowodca: note.obsada?.dowodca || '',
+            kierowca: note.obsada?.kierowca || '',
+            ratownicy: note.obsada?.ratownicy || '',
+          }}
+          onClose={() => setCrewPickerRole(null)}
+          onSelectSingle={handleSelectCrewSingle}
+          onAddMultiple={handleAddCrewRescuers}
+          onOpenDatabase={(role) => handleOpenCrewDatabase(role)}
+        />
+
+        {/* Modal: Baza ratowników (pkt 33.6) */}
+        <KdrCrewDatabaseModal
+          visible={crewDbModalVisible}
+          members={crewDatabase}
+          initialRole={crewDbInitialRole}
+          onMembersChange={setCrewDatabase}
+          onClose={() => {
+            setCrewDbModalVisible(false);
+            setCrewDbInitialRole(null);
           }}
         />
 
@@ -3030,16 +3119,12 @@ const styles = StyleSheet.create({
   },
   cardTitle: { fontSize: 15.5, fontWeight: '800', marginBottom: 10 },
   cardTitleInRow: { flex: 1, marginBottom: 0 },
-  autoParseButton: { height: 44, borderRadius: 9, marginTop: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  autoParseButtonText: { color: '#fff', fontSize: 14, fontWeight: '800' },
   fieldWrap: { marginBottom: 10 },
   noBottomMargin: { marginBottom: 0 },
   label: { fontSize: 13, fontWeight: '700', marginBottom: 5 },
   input: { borderWidth: 1, borderRadius: 9, minHeight: 44, paddingHorizontal: 12, paddingVertical: 9, fontSize: 14.5 },
   textArea: { minHeight: 82, textAlignVertical: 'top' },
   autoGrowInput: { borderWidth: 1, borderRadius: 9, minHeight: 40, paddingHorizontal: 10, paddingVertical: 9, fontSize: 14, lineHeight: 20, textAlignVertical: 'center' },
-  opisInputWrap: { position: 'relative' },
-  opisPlaceholder: { position: 'absolute', top: 10, left: 13, right: 13, color: '#888888', fontStyle: 'italic', fontSize: 13, lineHeight: 18 },
   inlineFieldWrap: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 8 },
   inlineLabel: { fontSize: 13, fontWeight: '700', lineHeight: 17 },
   inlineLabelText: { width: '43%' },
@@ -3047,6 +3132,35 @@ const styles = StyleSheet.create({
   inlineLabelNumeric: { flex: 1 },
   inlineLabelCompact: { minWidth: 48 },
   crewLabel: { width: 78 },
+  crewAddBtn: {
+    width: 38,
+    height: 40,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  crewRescuersRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  crewRescuersInput: {
+    flex: 1,
+  },
+  crewDbBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    height: 40,
+    borderRadius: 10,
+    borderWidth: 1,
+    marginTop: 2,
+  },
+  crewDbBtnText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
   categoryBox: { borderWidth: 1, borderRadius: 10, padding: 10, marginBottom: 8 },
   categoryTitle: { fontSize: 12.5, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.3, marginBottom: 8 },
   inlineInput: { borderWidth: 1, borderRadius: 9, minHeight: 40, paddingHorizontal: 10, paddingVertical: 7, fontSize: 14 },

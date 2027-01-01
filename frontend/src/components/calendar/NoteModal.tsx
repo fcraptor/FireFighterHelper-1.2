@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { formatLongDate } from '../../utils/calendarPsp';
+import { useKeyboardHeight } from '../../hooks/useKeyboardScroll';
 
 interface Props {
   visible: boolean;
@@ -25,6 +26,7 @@ interface Props {
 
 export function NoteModal({ visible, date, initialText, isDark, onClose, onSave, onDelete }: Props) {
   const [text, setText] = useState(initialText);
+  const keyboardHeight = useKeyboardHeight(visible);
 
   useEffect(() => {
     if (visible) setText(initialText);
@@ -34,7 +36,11 @@ export function NoteModal({ visible, date, initialText, isDark, onClose, onSave,
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.backdrop}
+        style={[
+          styles.backdrop,
+          Platform.OS === 'android' &&
+            keyboardHeight > 0 && { paddingBottom: keyboardHeight + 8 },
+        ]}
       >
         <Pressable style={StyleSheet.absoluteFillObject} onPress={onClose} />
         <View style={[styles.card, { backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF' }]}>
