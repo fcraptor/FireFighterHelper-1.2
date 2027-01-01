@@ -4,13 +4,18 @@ Synchronizes frontend/assets/app-version.json with the version actually live in 
 
 How it works:
 1. Reads target build version from frontend/app.json and currently published version
-   from frontend/assets/app-version.json.
-2. If published_version >= target_version, exits immediately (no pending release).
-3. Otherwise fetches the public Google Play listing for com.firefighter.helper
-   (checking Polish store gl=PL first, then global gl=US fallback) and extracts
-   the live version string.
-4. Updates frontend/assets/app-version.json ONLY when Google Play already shows a version
-   strictly greater than published_version and not greater than target_version.
+   (plus last synced `playStoreUpdatedAt` Unix timestamp) from frontend/assets/app-version.json.
+2. Fetches the public Google Play listing for com.firefighter.helper
+   (checking Polish store gl=PL first, then global gl=US fallback).
+3. If published_version >= target_version, keeps the baseline `playStoreUpdatedAt`
+   up to date (if Google Play shows a newer release timestamp) and exits without changing version.
+4. Otherwise checks:
+   a) explicit live version string in HTML (strictly greater than published_version
+      and not greater than target_version), OR
+   b) fallback for AAB releases where Google Play's web HTML omits field "140" (version string):
+      compares Google Play's release timestamp (field "146") against `playStoreUpdatedAt`.
+      When Google Play reports a strictly newer release timestamp, promotes `version`
+      to `target_version` and records the new `playStoreUpdatedAt`.
 5. Never fails scheduled runs if Google Play is still reviewing or temporarily unreachable.
 """
 
@@ -154,6 +159,56 @@ def extract_play_store_version_candidates(
     return candidates
 
 
+def extract_play_store_updated_at(
+    html: str,
+    package_name: str = DEFAULT_PACKAGE_NAME,
+) -> Optional[int]:
+    """
+    Extracts the release Unix timestamp (seconds) from Google Play's ds:5 field "146",
+    e.g. `"146":[["Dec 30, 2026",[1798667212,86000000]]]`.
+    Google Play's web storefront reliably publishes this timestamp even when it omits
+    the explicit app version string for Android App Bundle (.aab) releases.
+    """
+    if not html:
+        return None
+
+    callback_blocks = [
+        m.group(1)
+        for m in re.finditer(r"AF_initDataCallback\((\{.*?\})\)\s*;?", html, re.DOTALL)
+    ]
+
+    prioritized_blocks = [
+        block
+        for block in callback_blocks
+        if (
+            "'ds:5'" in block
+            or '"ds:5"' in block
+            or (package_name and f'"{package_name}"' in block)
+        )
+    ]
+    search_targets = prioritized_blocks if prioritized_blocks else [html]
+
+    patterns = (
+        r'"146"\s*:\s*\[\s*\[\s*"[^"]+"\s*,\s*\[\s*(\d{9,11})(?:\s*,\s*\d+)?\s*\]',
+        r'"146"\s*:\s*\[[^\}]{0,120}\[\s*(\d{9,11})(?:\s*,\s*\d+)?\s*\]',
+    )
+
+    for target in search_targets:
+        for pattern in patterns:
+            match = re.search(pattern, target)
+            if not match:
+                continue
+            try:
+                ts = int(match.group(1))
+            except ValueError:
+                continue
+            # Sanity bounds: between 2017 and 2049
+            if 1_500_000_000 <= ts <= 2_500_000_000:
+                return ts
+
+    return None
+
+
 def select_live_release_version(
     candidates: List[str],
     published_version: str,
@@ -179,24 +234,32 @@ def select_live_release_version(
     return best
 
 
-def resolve_live_play_store_version(
+def resolve_live_play_store_release(
     package_name: str,
     published_version: str,
     target_version: str,
+    last_known_updated_at: Optional[int] = None,
     locales: Tuple[Tuple[str, str], ...] = STORE_LOCALES,
-) -> Tuple[Optional[str], List[str], bool]:
+) -> Tuple[Optional[str], Optional[int], List[str], bool, Optional[str]]:
     """
     Checks configured Play Store locales in order and returns:
-      (live_version, all_seen_candidates, any_page_fetched)
+      (live_version, live_updated_at, all_seen_candidates, any_page_fetched, matched_by)
+    where `matched_by` is 'version', 'updated_at', or None.
     """
     all_candidates: List[str] = []
     any_fetched = False
+    best_updated_at: Optional[int] = None
 
     for hl, gl in locales:
         html = fetch_play_store_html(package_name, hl=hl, gl=gl)
         if not html:
             continue
         any_fetched = True
+
+        updated_at = extract_play_store_updated_at(html, package_name=package_name)
+        if updated_at is not None and (best_updated_at is None or updated_at > best_updated_at):
+            best_updated_at = updated_at
+
         candidates = extract_play_store_version_candidates(html, package_name=package_name)
         for cand in candidates:
             if cand not in all_candidates:
@@ -205,9 +268,49 @@ def resolve_live_play_store_version(
         live_version = select_live_release_version(candidates, published_version, target_version)
         if live_version:
             print(f"[INFO] Matched live version {live_version} on Google Play ({hl}-{gl}).")
-            return live_version, all_candidates, True
+            return live_version, best_updated_at, all_candidates, True, "version"
 
-    return None, all_candidates, any_fetched
+    if (
+        best_updated_at is not None
+        and isinstance(last_known_updated_at, int)
+        and last_known_updated_at > 0
+        and best_updated_at > last_known_updated_at
+        and compare_versions(target_version, published_version) > 0
+    ):
+        print(
+            f"[INFO] Detected newer Google Play release timestamp "
+            f"({best_updated_at} > {last_known_updated_at}); promoting to {target_version}."
+        )
+        return target_version, best_updated_at, all_candidates, True, "updated_at"
+
+    return None, best_updated_at, all_candidates, any_fetched, None
+
+
+def resolve_live_play_store_version(
+    package_name: str,
+    published_version: str,
+    target_version: str,
+    locales: Tuple[Tuple[str, str], ...] = STORE_LOCALES,
+) -> Tuple[Optional[str], List[str], bool]:
+    """
+    Backwards-compatible wrapper returning (live_version, all_seen_candidates, any_page_fetched).
+    """
+    live_version, _, all_candidates, any_fetched, _ = resolve_live_play_store_release(
+        package_name=package_name,
+        published_version=published_version,
+        target_version=target_version,
+        last_known_updated_at=None,
+        locales=locales,
+    )
+    return live_version, all_candidates, any_fetched
+
+
+def write_app_version_json(data: dict) -> None:
+    tmp_path = f"{APP_VERSION_JSON_PATH}.tmp"
+    with open(tmp_path, "w", encoding="utf-8") as handle:
+        json.dump(data, handle, ensure_ascii=False, indent=2)
+        handle.write("\n")
+    os.replace(tmp_path, APP_VERSION_JSON_PATH)
 
 
 def main() -> int:
@@ -236,8 +339,30 @@ def main() -> int:
         }
 
     published_version = str(app_version_data.get("version") or "0.0.0").strip()
+    raw_updated_at = app_version_data.get("playStoreUpdatedAt")
+    last_known_updated_at = (
+        int(raw_updated_at)
+        if isinstance(raw_updated_at, (int, float)) and int(raw_updated_at) > 0
+        else None
+    )
 
     if compare_versions(published_version, target_version) >= 0:
+        # Keep the Play Store release timestamp baseline synced even after manual publish.
+        html = fetch_play_store_html(package_name, hl=STORE_LOCALES[0][0], gl=STORE_LOCALES[0][1])
+        live_updated_at = extract_play_store_updated_at(html, package_name=package_name) if html else None
+        if live_updated_at is not None and (
+            last_known_updated_at is None or live_updated_at > last_known_updated_at
+        ):
+            app_version_data["playStoreUpdatedAt"] = live_updated_at
+            write_app_version_json(app_version_data)
+            msg = (
+                f"Zaktualizowano bazowy znacznik czasu Google Play "
+                f"(playStoreUpdatedAt={live_updated_at}) dla wersji {published_version}."
+            )
+            print(f"[INFO] {msg}")
+            write_step_summary(f"ℹ️ **Google Play Version Sync:** {msg}")
+            return 0
+
         msg = (
             f"Brak oczekującej wersji do publikacji "
             f"(app-version.json={published_version}, app.json={target_version})."
@@ -247,14 +372,18 @@ def main() -> int:
         return 0
 
     print(
-        f"[INFO] Pending release detected: published={published_version}, target={target_version}. "
+        f"[INFO] Pending release detected: published={published_version}, target={target_version}, "
+        f"last_known_updated_at={last_known_updated_at}. "
         f"Checking Google Play for {package_name} across locales {STORE_LOCALES}..."
     )
 
-    live_version, all_candidates, any_fetched = resolve_live_play_store_version(
-        package_name=package_name,
-        published_version=published_version,
-        target_version=target_version,
+    live_version, live_updated_at, all_candidates, any_fetched, matched_by = (
+        resolve_live_play_store_release(
+            package_name=package_name,
+            published_version=published_version,
+            target_version=target_version,
+            last_known_updated_at=last_known_updated_at,
+        )
     )
 
     if not any_fetched:
@@ -269,7 +398,8 @@ def main() -> int:
     if not live_version:
         msg = (
             f"Wersja {target_version} nie jest jeszcze widoczna w Google Play "
-            f"(znalezione kandydaty: {all_candidates[:8]}). "
+            f"(kandydaty: {all_candidates[:8]}, playStoreUpdatedAt: {live_updated_at} "
+            f"vs zapisany: {last_known_updated_at}). "
             f"Zachowano app-version.json={published_version}."
         )
         print(f"[INFO] {msg}")
@@ -277,14 +407,13 @@ def main() -> int:
         return 0
 
     app_version_data["version"] = live_version
-    tmp_path = f"{APP_VERSION_JSON_PATH}.tmp"
-    with open(tmp_path, "w", encoding="utf-8") as handle:
-        json.dump(app_version_data, handle, ensure_ascii=False, indent=2)
-        handle.write("\n")
-    os.replace(tmp_path, APP_VERSION_JSON_PATH)
+    if live_updated_at is not None:
+        app_version_data["playStoreUpdatedAt"] = live_updated_at
+    write_app_version_json(app_version_data)
 
+    source_note = "po dacie aktualizacji w Google Play" if matched_by == "updated_at" else "z numeru wersji w Google Play"
     msg = (
-        f"Wykryto opublikowaną wersję {live_version} w Google Play! "
+        f"Wykryto opublikowaną wersję {live_version} ({source_note})! "
         f"Zaktualizowano frontend/assets/app-version.json."
     )
     print(f"[OK] {msg}")

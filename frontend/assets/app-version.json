@@ -1,5 +1,6 @@
 {
-  "version": "1.0.17",
+  "version": "1.0.21",
   "storeUrl": "https://play.google.com/store/apps/details?id=com.firefighter.helper",
-  "message": "Dostępna jest nowa wersja aplikacji FireFighter Helper. Zaktualizuj aplikację, aby korzystać z najnowszych funkcji i poprawek."
+  "message": "Dostępna jest nowa wersja aplikacji FireFighter Helper. Zaktualizuj aplikację, aby korzystać z najnowszych funkcji i poprawek.",
+  "playStoreUpdatedAt": 1798667212
 }
