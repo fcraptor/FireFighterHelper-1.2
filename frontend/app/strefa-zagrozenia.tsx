@@ -34,6 +34,7 @@ import {
   getNearestHydrants,
   resolveCountyFromLocation,
   ensurePowiatDataExists,
+  isPowiatDataStale,
   loadHydrantsFromPowiatGeoJSON,
   findPowiatEntry,
   PowiatEntry,
@@ -877,6 +878,23 @@ export default function StrefaZagrozenia() {
               : 'Brak hydrantów w tym obszarze';
           showMapToast(msg, 'water', '#C8102E');
         }
+
+        // Jeśli lokalny plik powiatu jest starszy niż 14 dni, odśwież cicho w tle z nowej bazy
+        void isPowiatDataStale(powiat.fileNameGeoJSON).then(async (stale) => {
+          if (!stale) return;
+          const refreshedPath = await ensurePowiatDataExists(powiat.fileNameGeoJSON, {
+            forceDownload: true,
+          });
+          if (!refreshedPath) return;
+          const refreshedHydrants = await loadHydrantsFromPowiatGeoJSON(refreshedPath);
+          if (refreshedHydrants.length === 0) return;
+          hydrantsRef.current = refreshedHydrants;
+          setHydrants(refreshedHydrants);
+          if (activeMapModeRef.current === 'hydrants') {
+            const refreshedPayload = refreshedHydrants.map((h) => ({ id: h.id, lat: h.lat, lng: h.lng }));
+            injectWebViewScript(`renderHydrants(${JSON.stringify(refreshedPayload)});`);
+          }
+        });
       } else {
         await fetchHydrantsForCurrentBounds({ force: true });
         setHydrantsError('Nie udało się pobrać paczki GeoJSON, więc pokazano dane z OSM dla bieżącego obszaru.');

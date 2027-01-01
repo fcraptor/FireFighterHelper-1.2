@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FileSystem from 'expo-file-system/legacy';
 import { Platform } from 'react-native';
 import { devError, devLog, devWarn } from './devLog';
@@ -240,14 +241,51 @@ export interface PowiatEntry {
   hydrantsCount?: number;
 }
 
+const HYDRANTS_AUTO_REPOSITORY = 'https://github.com/fcraptor/FireFighterHelper-1.2';
+const HYDRANTS_AUTO_RELEASE_TAG = 'hydrants-powiaty-pl';
+const HYDRANTS_AUTO_DOWNLOAD_BASE_URL = `${HYDRANTS_AUTO_REPOSITORY}/releases/download/${HYDRANTS_AUTO_RELEASE_TAG}/`;
+
 const HYDRANTS_GEOJSON_REPOSITORY = 'https://github.com/fcraptor/hydranty-data';
 const HYDRANTS_GEOJSON_RELEASE_TAG = 'Hyd_pow_1';
-export const HYDRANTS_GEOJSON_RELEASE_URL = `${HYDRANTS_GEOJSON_REPOSITORY}/releases/tag/${HYDRANTS_GEOJSON_RELEASE_TAG}`;
+export const HYDRANTS_GEOJSON_RELEASE_URL = `${HYDRANTS_AUTO_REPOSITORY}/releases/tag/${HYDRANTS_AUTO_RELEASE_TAG}`;
 const POWIAT_GEOJSON_DOWNLOAD_BASE_URL = `${HYDRANTS_GEOJSON_REPOSITORY}/releases/download/${HYDRANTS_GEOJSON_RELEASE_TAG}/`;
 const POWIAT_GEOJSON_RAW_BASE_URLS = [
   `https://raw.githubusercontent.com/fcraptor/hydranty-data/main/`,
   `https://raw.githubusercontent.com/fcraptor/hydranty-data/master/`,
 ];
+
+const HYDRANTS_POWIAT_META_KEY = 'ffh_hydrants_powiat_meta_v1';
+export const HYDRANTS_POWIAT_CACHE_TTL_MS = 14 * 24 * 60 * 60 * 1000; // 14 dni
+
+type PowiatMetaRecord = Record<string, { fetchedAt: number }>;
+
+const loadPowiatMeta = async (): Promise<PowiatMetaRecord> => {
+  try {
+    const raw = await AsyncStorage.getItem(HYDRANTS_POWIAT_META_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as PowiatMetaRecord) : {};
+  } catch {
+    return {};
+  }
+};
+
+const savePowiatMetaEntry = async (fileNameGeoJSON: string): Promise<void> => {
+  try {
+    const meta = await loadPowiatMeta();
+    meta[fileNameGeoJSON] = { fetchedAt: Date.now() };
+    await AsyncStorage.setItem(HYDRANTS_POWIAT_META_KEY, JSON.stringify(meta));
+  } catch {
+    // Non-critical
+  }
+};
+
+export async function isPowiatDataStale(fileNameGeoJSON: string): Promise<boolean> {
+  const meta = await loadPowiatMeta();
+  const fetchedAt = meta[fileNameGeoJSON]?.fetchedAt ?? 0;
+  if (!fetchedAt) return true;
+  return Date.now() - fetchedAt > HYDRANTS_POWIAT_CACHE_TTL_MS;
+}
 
 const powiatIndex = require('../../assets/powiat_index.json');
 
@@ -373,58 +411,34 @@ async function tryFetchGeojsonContent(url: string): Promise<string | null> {
   }
 }
 
-export async function ensurePowiatDataExists(fileNameGeoJSON: string): Promise<string | null> {
+export async function ensurePowiatDataExists(
+  fileNameGeoJSON: string,
+  options?: { forceDownload?: boolean },
+): Promise<string | null> {
   const geojsonFolder = getGeojsonDirectory();
   const localFilePath = geojsonFolder ? `${geojsonFolder}${fileNameGeoJSON}` : '';
   sendDebug(`ensurePowiatDataExists: geojsonFolder=${geojsonFolder}, localFilePath=${localFilePath}`);
 
   if (localFilePath) {
     await ensureGeojsonDirExists(geojsonFolder);
-    try {
-      const fileInfo = await FileSystem.getInfoAsync(localFilePath);
-      if (fileInfo.exists) {
-        sendDebug(`Plik GEOJSON już istnieje lokalnie: ${localFilePath}`);
-        return localFilePath;
-      }
-    } catch (fileInfoError: any) {
-      sendDebug(`Nie można odczytać informacji o pliku lokalnym: ${String(fileInfoError)}`);
-      // ignore and continue with download
-    }
-  }
-
-  const githubApiReleaseUrl = `https://api.github.com/repos/fcraptor/hydranty-data/releases/tags/${HYDRANTS_GEOJSON_RELEASE_TAG}`;
-  try {
-    devLog(`[Hydranty] Sprawdzanie release API: ${githubApiReleaseUrl}`);
-    const apiResp = await fetchWithTimeout(
-      githubApiReleaseUrl,
-      { headers: { 'User-Agent': 'FireFighterHelper', Accept: 'application/vnd.github.v3+json' } },
-      10000
-    );
-    if (apiResp.ok) {
-      const releaseJson = await apiResp.json();
-      const assets = Array.isArray(releaseJson.assets) ? releaseJson.assets : [];
-      const match = assets.find((a: any) => a && a.name === fileNameGeoJSON && a.browser_download_url);
-      if (match) {
-        devLog(`[Hydranty] Znalazłem asset w release: ${match.browser_download_url}`);
-        if (localFilePath) {
-          const ok = await tryFetchAndWriteGeojson(match.browser_download_url, localFilePath);
-          if (ok) return localFilePath;
-        } else {
-          const content = await tryFetchGeojsonContent(match.browser_download_url);
-          if (content !== null) return match.browser_download_url;
+    if (!options?.forceDownload) {
+      try {
+        const fileInfo = await FileSystem.getInfoAsync(localFilePath);
+        if (fileInfo.exists) {
+          sendDebug(`Plik GEOJSON już istnieje lokalnie: ${localFilePath}`);
+          return localFilePath;
         }
-        devWarn('[Hydranty] Pobranie z release asset zakończone niepowodzeniem, przechodzę do fallbacków.');
-      } else {
-        devWarn('[Hydranty] Asset nieznaleziony w release API, przechodzę do fallbacków.');
+      } catch (fileInfoError: any) {
+        sendDebug(`Nie można odczytać informacji o pliku lokalnym: ${String(fileInfoError)}`);
+        // ignore and continue with download
       }
-    } else {
-      devWarn(`[Hydranty] Release API zwróciło status ${apiResp.status}`);
     }
-  } catch (error: any) {
-    devWarn('[Hydranty] Błąd podczas zapytania GitHub Release API:', error);
   }
 
+  // 1. Najpierw nasza samoaktualizująca się baza (Release hydrants-powiaty-pl),
+  // 2. W razie jej braku — dotychczasowe repozytorium hydranty-data jako fallback.
   const candidateUrls = [
+    HYDRANTS_AUTO_DOWNLOAD_BASE_URL + fileNameGeoJSON,
     POWIAT_GEOJSON_DOWNLOAD_BASE_URL + fileNameGeoJSON,
     ...POWIAT_GEOJSON_RAW_BASE_URLS.map((baseUrl) => baseUrl + fileNameGeoJSON),
   ];
@@ -432,7 +446,10 @@ export async function ensurePowiatDataExists(fileNameGeoJSON: string): Promise<s
   for (const url of candidateUrls) {
     if (localFilePath) {
       const success = await tryFetchAndWriteGeojson(url, localFilePath);
-      if (success) return localFilePath;
+      if (success) {
+        await savePowiatMetaEntry(fileNameGeoJSON);
+        return localFilePath;
+      }
     } else {
       const content = await tryFetchGeojsonContent(url);
       if (content !== null) return url;

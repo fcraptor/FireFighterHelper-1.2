@@ -1,0 +1,79 @@
+name: Update Hydrants Database (380 Powiatów PL)
+
+on:
+  schedule:
+    # 1. i 15. dnia każdego miesiąca o 03:00 UTC odświeża bazę hydrantów dla wszystkich 380 powiatów Polski
+    - cron: '0 3 1,15 * *'
+  workflow_dispatch:
+
+concurrency:
+  group: update-hydrants-powiaty-pl
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-publish-hydrants:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Install osmium-tool, pyosmium and shapely
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq osmium-tool
+          pip install --no-cache-dir osmium shapely
+
+      - name: Build 380 county GeoJSON hydrant files
+        run: python backend/scripts/build_hydrants_powiaty_pl.py --output-dir build_hydrants
+
+      - name: Publish files to GitHub Release (hydrants-powiaty-pl)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="hydrants-powiaty-pl"
+          TITLE="Baza hydrantów PL (380 powiatów GeoJSON)"
+          NOTES="Automatycznie aktualizowana baza hydrantów OpenStreetMap w podziale na 380 powiatów Polski (zgodna z powiat_index.json)."
+
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" build_hydrants/manifest.json \
+              --title "$TITLE" \
+              --notes "$NOTES"
+          else
+            gh release upload "$TAG" build_hydrants/manifest.json --clobber
+            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES"
+          fi
+
+          # Upload 380 county .geojson files in batches of 50 with retry for reliability
+          shopt -s nullglob
+          files=(build_hydrants/*.geojson)
+          total=${#files[@]}
+          batch_size=50
+          echo "Uploading $total county GeoJSON files in batches of $batch_size..."
+
+          for ((i=0; i<total; i+=batch_size)); do
+            batch=("${files[@]:i:batch_size}")
+            attempt=1
+            while true; do
+              if gh release upload "$TAG" "${batch[@]}" --clobber; then
+                break
+              fi
+              if [ "$attempt" -ge 3 ]; then
+                echo "Failed to upload batch starting at index $i after $attempt attempts"
+                exit 1
+              fi
+              attempt=$((attempt + 1))
+              echo "Retrying batch at index $i (attempt $attempt)..."
+              sleep 5
+            done
+          done
+          echo "Uploaded all $total county GeoJSON files to release $TAG."

@@ -26,8 +26,11 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install pyosmium
-        run: pip install --no-cache-dir osmium
+      - name: Install osmium-tool and pyosmium
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq osmium-tool
+          pip install --no-cache-dir osmium
 
       - name: Build voivodeship AED & road milestone JSON files
         run: python backend/scripts/build_map_overlays_pl.py --output-dir build_overlays

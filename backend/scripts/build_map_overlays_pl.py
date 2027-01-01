@@ -12,6 +12,8 @@ import argparse
 import datetime as dt
 import json
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import urllib.request
@@ -116,6 +118,27 @@ def build_overlay_document(
         "count": len(items),
         "items": items,
     }
+
+
+def prefilter_pbf_with_osmium(
+    input_pbf: str,
+    output_pbf: str,
+    filter_expressions: List[str],
+) -> str:
+    """
+    Uses osmium-tool (C++) when available to strip a ~200 MB voivodeship PBF down to
+    only matching tags (~1 MB) in ~1-2 seconds before pyosmium processes it.
+    Falls back to input_pbf if osmium-tool is not installed.
+    """
+    osmium_bin = shutil.which("osmium")
+    if not osmium_bin:
+        return input_pbf
+
+    subprocess.run(
+        [osmium_bin, "tags-filter", "--overwrite", "-o", output_pbf, input_pbf, *filter_expressions],
+        check=True,
+    )
+    return output_pbf
 
 
 def extract_overlays_from_pbf(pbf_path: str) -> Tuple[List[dict], List[dict]]:
@@ -229,17 +252,31 @@ def process_voivodeships(
         for slug, display_name in targets:
             url = get_geofabrik_pbf_url(slug)
             pbf_path = os.path.join(tmp_dir, f"{slug}.osm.pbf")
+            filtered_path = os.path.join(tmp_dir, f"{slug}_filtered.osm.pbf")
             print(f"[INFO] Downloading {slug} from {url}...", flush=True)
             download_file(url, pbf_path)
 
-            print(f"[INFO] Extracting AED & milestones for {slug}...", flush=True)
-            aeds, milestones = extract_overlays_from_pbf(pbf_path)
+            print(f"[INFO] Filtering & extracting AED & milestones for {slug}...", flush=True)
+            parse_target = prefilter_pbf_with_osmium(
+                pbf_path,
+                filtered_path,
+                ["nw/emergency=defibrillator", "n/highway=milestone"],
+            )
+            # Remove raw PBF immediately after filtering to keep disk usage minimal
+            if parse_target != pbf_path:
+                try:
+                    os.remove(pbf_path)
+                except OSError:
+                    pass
 
-            # Remove PBF immediately to keep runner disk usage low
-            try:
-                os.remove(pbf_path)
-            except OSError:
-                pass
+            aeds, milestones = extract_overlays_from_pbf(parse_target)
+
+            for temp_file in (pbf_path, filtered_path):
+                try:
+                    if os.path.exists(temp_file):
+                        os.remove(temp_file)
+                except OSError:
+                    pass
 
             aed_file = f"aed_{slug}.json"
             ms_file = f"milestones_{slug}.json"
