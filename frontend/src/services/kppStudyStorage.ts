@@ -2,6 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   KppAllSavedProgress,
   KppAnswerKeyProgress,
+  KppExamHistoryItem,
+  KppOptionKey,
   KppStudyMode,
   KppStudySession,
 } from '../types/kppTests';
@@ -17,6 +19,9 @@ const STUDY_SESSION_KEYS: Record<KppStudyMode, string> = {
 };
 
 const ANSWER_KEY_PROGRESS_KEY = '@firefighter_kpp_answer_key_progress_v1';
+const EXAM_HISTORY_KEY = '@firefighter_kpp_exam_history_v1';
+const MAX_EXAM_HISTORY_ITEMS = 100;
+const VALID_KPP_OPTIONS = new Set<KppOptionKey>(['A', 'B', 'C', 'D', 'E']);
 
 function parseStudySession(
   raw: string | null,
@@ -174,4 +179,134 @@ export async function loadAllSavedKppProgress(): Promise<KppAllSavedProgress> {
     random,
     answer_key: answerKey,
   };
+}
+
+function parseExamHistory(raw: string | null): KppExamHistoryItem[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+
+    const valid: KppExamHistoryItem[] = [];
+    for (const entry of parsed) {
+      if (!entry || typeof entry !== 'object') continue;
+      const e = entry as Partial<KppExamHistoryItem>;
+      if (
+        typeof e.id !== 'string' ||
+        !e.id.trim() ||
+        !Array.isArray(e.questionIds) ||
+        e.questionIds.length === 0
+      ) {
+        continue;
+      }
+
+      const questionIds = e.questionIds.filter(
+        (id): id is number => typeof id === 'number' && Number.isInteger(id),
+      );
+      if (questionIds.length === 0) continue;
+
+      const answers: Record<number, KppOptionKey> = {};
+      if (e.answers && typeof e.answers === 'object') {
+        for (const [k, v] of Object.entries(e.answers)) {
+          const numKey = Number(k);
+          if (Number.isInteger(numKey) && VALID_KPP_OPTIONS.has(v as KppOptionKey)) {
+            answers[numKey] = v as KppOptionKey;
+          }
+        }
+      }
+
+      const total =
+        typeof e.total === 'number' && Number.isFinite(e.total) && e.total > 0
+          ? Math.floor(e.total)
+          : questionIds.length;
+      const correctCount =
+        typeof e.correctCount === 'number' && Number.isFinite(e.correctCount)
+          ? Math.max(0, Math.min(total, Math.floor(e.correctCount)))
+          : 0;
+      const wrongCount =
+        typeof e.wrongCount === 'number' && Number.isFinite(e.wrongCount)
+          ? Math.max(0, Math.min(total, Math.floor(e.wrongCount)))
+          : Math.max(0, total - correctCount);
+
+      valid.push({
+        id: e.id.trim(),
+        completedAt:
+          typeof e.completedAt === 'number' && Number.isFinite(e.completedAt)
+            ? e.completedAt
+            : Date.now(),
+        questionIds,
+        answers,
+        total,
+        correctCount,
+        wrongCount,
+        passed: Boolean(e.passed),
+        durationSeconds:
+          typeof e.durationSeconds === 'number' && Number.isFinite(e.durationSeconds)
+            ? Math.max(0, Math.floor(e.durationSeconds))
+            : 0,
+      });
+    }
+
+    return valid.sort((a, b) => b.completedAt - a.completedAt);
+  } catch (error) {
+    devError('Error parsing KPP exam history:', error);
+    return [];
+  }
+}
+
+export async function loadExamHistory(): Promise<KppExamHistoryItem[]> {
+  try {
+    const raw = await AsyncStorage.getItem(EXAM_HISTORY_KEY);
+    return parseExamHistory(raw);
+  } catch (error) {
+    devError('Error loading KPP exam history:', error);
+    return [];
+  }
+}
+
+export async function loadExamHistoryItemById(
+  id: string,
+): Promise<KppExamHistoryItem | null> {
+  if (!id) return null;
+  const all = await loadExamHistory();
+  return all.find((item) => item.id === id) || null;
+}
+
+export async function saveExamToHistory(
+  entry: Omit<KppExamHistoryItem, 'id'>,
+): Promise<KppExamHistoryItem> {
+  const newItem: KppExamHistoryItem = {
+    ...entry,
+    id: `kpp-exam-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+  };
+
+  try {
+    const existing = await loadExamHistory();
+    const updated = [newItem, ...existing].slice(0, MAX_EXAM_HISTORY_ITEMS);
+    await AsyncStorage.setItem(EXAM_HISTORY_KEY, JSON.stringify(updated));
+  } catch (error) {
+    devError('Error saving KPP exam to history:', error);
+  }
+
+  return newItem;
+}
+
+export async function deleteExamHistoryItem(id: string): Promise<KppExamHistoryItem[]> {
+  try {
+    const existing = await loadExamHistory();
+    const updated = existing.filter((item) => item.id !== id);
+    await AsyncStorage.setItem(EXAM_HISTORY_KEY, JSON.stringify(updated));
+    return updated;
+  } catch (error) {
+    devError('Error deleting KPP exam history item:', error);
+    return loadExamHistory();
+  }
+}
+
+export async function clearExamHistory(): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(EXAM_HISTORY_KEY);
+  } catch (error) {
+    devError('Error clearing KPP exam history:', error);
+  }
 }

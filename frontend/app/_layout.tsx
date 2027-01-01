@@ -11,6 +11,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
 import { View, StyleSheet, Keyboard, Platform } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Notifications from 'expo-notifications';
 import { AppUpdateDialog } from '../src/components/AppUpdateDialog';
 import { resetAllNestedStacks, resetNestedTabStack } from '../src/utils/navigationHelpers';
 import {
@@ -18,6 +19,11 @@ import {
   fetchLatestAppVersion,
   getCurrentAppVersion,
 } from '../src/services/appUpdateService';
+import {
+  handleAppUpdateNotificationResponse,
+  markAppUpdateVersionNotified,
+  registerAppUpdateBackgroundCheck,
+} from '../src/services/appUpdateBackgroundTask';
 
 function AppUpdateGate() {
   const [showUpdateDialog, setShowUpdateDialog] = useState(false);
@@ -27,6 +33,25 @@ function AppUpdateGate() {
 
   useEffect(() => {
     let isMounted = true;
+
+    void registerAppUpdateBackgroundCheck();
+
+    const responseSub =
+      Platform.OS !== 'web'
+        ? Notifications.addNotificationResponseReceivedListener((response) => {
+            void handleAppUpdateNotificationResponse(response);
+          })
+        : null;
+
+    if (Platform.OS !== 'web') {
+      Notifications.getLastNotificationResponseAsync()
+        .then((lastResponse) => {
+          if (lastResponse) {
+            void handleAppUpdateNotificationResponse(lastResponse);
+          }
+        })
+        .catch(() => {});
+    }
 
     const runVersionCheck = async () => {
       const latestVersionPayload = await fetchLatestAppVersion();
@@ -41,6 +66,7 @@ function AppUpdateGate() {
         return;
       }
 
+      void markAppUpdateVersionNotified(targetVersion);
       setLatestVersion(targetVersion);
       setDialogMessage(latestVersionPayload.message);
       setStoreUrl(latestVersionPayload.storeUrl);
@@ -51,6 +77,7 @@ function AppUpdateGate() {
 
     return () => {
       isMounted = false;
+      responseSub?.remove();
     };
   }, []);
 
@@ -95,7 +122,8 @@ function TabLayout() {
     (segments.includes('testy-kpp') || segments.includes('testy-psp')) &&
     (segments.includes('symulator') ||
       segments.includes('nauka-sesja') ||
-      segments.includes('klucz'));
+      segments.includes('klucz') ||
+      segments.includes('historia-podglad'));
 
   // Reset nested stacks of Akcja & Biuro when switching to Główna
   const resetStacksOnTabPress = ({ navigation }: { navigation: any }) => ({

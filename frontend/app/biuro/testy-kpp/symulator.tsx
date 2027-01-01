@@ -21,6 +21,7 @@ import {
   formatExamDuration,
 } from '../../../src/utils/kppHelpers';
 import { KppOptionKey } from '../../../src/types/kppTests';
+import { saveExamToHistory } from '../../../src/services/kppStudyStorage';
 import { KppQuestionView } from '../../../src/components/kpp/KppQuestionView';
 import { KppBottomNavBar } from '../../../src/components/kpp/KppBottomNavBar';
 import { KppConfirmModal } from '../../../src/components/kpp/KppConfirmModal';
@@ -317,6 +318,17 @@ export default function TestyKppExamSimulatorScreen() {
   const handleNextOrFinish = () => {
     if (!currentSelected) return;
     if (isLastQuestion) {
+      const evaluated = evaluateExamAnswers(questionIds, answers, KPP_QUESTIONS_BY_ID);
+      void saveExamToHistory({
+        completedAt: Date.now(),
+        questionIds,
+        answers: { ...answers },
+        total: evaluated.total,
+        correctCount: evaluated.correctCount,
+        wrongCount: evaluated.wrongCount,
+        passed: evaluated.passed,
+        durationSeconds: elapsedSeconds,
+      });
       setPhase('summary');
     } else {
       setCurrentIndex((prev) => Math.min(questionIds.length - 1, prev + 1));

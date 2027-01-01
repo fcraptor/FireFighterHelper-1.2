@@ -42,7 +42,7 @@ const getConfiguredBackendUpdateUrl = (): string => {
   return `${backendUrl.replace(/\/+$/, '')}/api/app-version`;
 };
 
-const getVersionCheckCandidates = (): VersionEndpointCandidate[] => {
+const getVersionCheckCandidates = (includeBackendFallback: boolean = true): VersionEndpointCandidate[] => {
   const candidates: VersionEndpointCandidate[] = [];
   const seen = new Set<string>();
 
@@ -56,7 +56,9 @@ const getVersionCheckCandidates = (): VersionEndpointCandidate[] => {
     pushUnique(staticUrl, STATIC_VERSION_TIMEOUT);
   }
 
-  pushUnique(getConfiguredBackendUpdateUrl(), BACKEND_VERSION_TIMEOUT);
+  if (includeBackendFallback) {
+    pushUnique(getConfiguredBackendUpdateUrl(), BACKEND_VERSION_TIMEOUT);
+  }
   return candidates;
 };
 
@@ -104,7 +106,9 @@ export const getCurrentAppVersion = (): string => {
   return Constants.expoConfig?.version ?? '0.0.0';
 };
 
-export const fetchLatestAppVersion = async (): Promise<AppVersionPayload | null> => {
+export const fetchLatestAppVersion = async (options?: {
+  includeBackendFallback?: boolean;
+}): Promise<AppVersionPayload | null> => {
   try {
     const networkState = await NetInfo.fetch();
     const isOnline = Boolean(networkState.isConnected) && networkState.isInternetReachable !== false;
@@ -115,7 +119,7 @@ export const fetchLatestAppVersion = async (): Promise<AppVersionPayload | null>
     // Kontynuuj, jeśli NetInfo niedostępny
   }
 
-  const candidates = getVersionCheckCandidates();
+  const candidates = getVersionCheckCandidates(options?.includeBackendFallback ?? true);
   const cacheBuster = Date.now();
 
   for (const candidate of candidates) {

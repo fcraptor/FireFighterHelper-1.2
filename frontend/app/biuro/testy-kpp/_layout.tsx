@@ -29,6 +29,13 @@ export default function TestyKppLayout() {
           gestureEnabled: false,
         }}
       />
+      <Stack.Screen name="historia" />
+      <Stack.Screen
+        name="historia-podglad"
+        options={{
+          gestureEnabled: false,
+        }}
+      />
     </Stack>
   );
 }

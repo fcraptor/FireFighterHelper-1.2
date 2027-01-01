@@ -72,6 +72,7 @@
           "sounds": []
         }
       ],
+      "expo-background-task",
       "react-native-blob-util",
       "expo-speech-recognition"
     ],

@@ -41,6 +41,7 @@ import {
   fetchLatestAppVersion,
   getCurrentAppVersion,
 } from '../src/services/appUpdateService';
+import { markAppUpdateVersionNotified } from '../src/services/appUpdateBackgroundTask';
 import { AppUpdateDialog } from '../src/components/AppUpdateDialog';
 import { PrivacyPolicyModal } from '../src/components/PrivacyPolicyModal';
 import { AboutAppData } from '../src/types';
@@ -236,6 +237,7 @@ export default function UstawieniaScreen() {
       }
 
       if (compareVersions(currentVersion, payload.version) < 0) {
+        void markAppUpdateVersionNotified(payload.version);
         setLatestVersion(payload.version);
         setUpdateMessage(payload.message);
         setUpdateStoreUrl(payload.storeUrl);

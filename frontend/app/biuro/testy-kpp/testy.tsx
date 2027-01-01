@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -14,19 +14,34 @@ import { useTheme } from '../../../src/contexts/ThemeContext';
 import { getKppPalette } from '../../../src/utils/kppTheme';
 import { KPP_EXAM_PASS_THRESHOLD, KPP_EXAM_QUESTION_COUNT } from '../../../src/utils/kppHelpers';
 import { KPP_TOTAL_QUESTIONS } from '../../../src/data/kppQuestions';
+import { loadExamHistory } from '../../../src/services/kppStudyStorage';
 
 export default function TestyKppMenuScreen() {
   const { colors, theme } = useTheme();
   const palette = useMemo(() => getKppPalette(theme, colors), [theme, colors]);
   const router = useRouter();
+  const [historyStats, setHistoryStats] = useState<{ total: number; passed: number }>({
+    total: 0,
+    passed: 0,
+  });
 
   useFocusEffect(
     useCallback(() => {
+      let active = true;
+      void loadExamHistory().then((items) => {
+        if (!active) return;
+        const passed = items.filter((item) => item.passed).length;
+        setHistoryStats({ total: items.length, passed });
+      });
+
       const sub = BackHandler.addEventListener('hardwareBackPress', () => {
         router.back();
         return true;
       });
-      return () => sub.remove();
+      return () => {
+        active = false;
+        sub.remove();
+      };
     }, [router]),
   );
 
@@ -100,6 +115,33 @@ export default function TestyKppMenuScreen() {
             <Text style={[styles.cardTitle, { color: palette.text }]}>Symulator Egzaminu</Text>
             <Text style={[styles.cardSubtitle, { color: palette.textSecondary }]}>
               {KPP_EXAM_QUESTION_COUNT} losowych pytań ze stoperem • próg zaliczenia {KPP_EXAM_PASS_THRESHOLD}/{KPP_EXAM_QUESTION_COUNT}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={24} color={palette.textSecondary} />
+        </TouchableOpacity>
+
+        {/* Przycisk 3: Historia egzaminów */}
+        <TouchableOpacity
+          activeOpacity={0.82}
+          onPress={() => router.push('/biuro/testy-kpp/historia' as any)}
+          style={[
+            styles.menuCard,
+            {
+              backgroundColor: palette.card,
+              borderColor: palette.border,
+            },
+          ]}
+          testID="kpp-menu-historia-btn"
+        >
+          <View style={[styles.iconCircle, { backgroundColor: '#6A1B9A' }]}>
+            <Ionicons name="time" size={34} color="#FFFFFF" />
+          </View>
+          <View style={styles.cardBody}>
+            <Text style={[styles.cardTitle, { color: palette.text }]}>Historia egzaminów</Text>
+            <Text style={[styles.cardSubtitle, { color: palette.textSecondary }]}>
+              {historyStats.total > 0
+                ? `Zapisane egzaminy: ${historyStats.total} • Zdane: ${historyStats.passed} • Podgląd odpowiedzi`
+                : 'Przeglądaj wykonane wcześniej egzaminy, wyniki oraz swoje odpowiedzi'}
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={24} color={palette.textSecondary} />

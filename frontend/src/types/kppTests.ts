@@ -50,3 +50,10 @@ export interface KppExamSummary {
   passed: boolean;
   durationSeconds: number;
 }
+
+export interface KppExamHistoryItem extends KppExamSummary {
+  id: string;
+  completedAt: number;
+  questionIds: number[];
+  answers: Record<number, KppOptionKey>;
+}
